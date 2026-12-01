@@ -142,7 +142,7 @@ prepend it to your briefs, or have each brief point to it.
 | `relay view watch [--all] [--everywhere] [--every SECONDS]` | The status live in a terminal UI, every pane scrolling on its own ([the board](#the-board)); `u` swaps it for the quota rows ([usage](#usage)), `c` there for the chart |
 | `relay view events` | The merged event log |
 | `relay view stats [--since DURATION]` | Per profile and model: jobs by outcome, spend, retries, decisions, checks, reviews, waits, and each account's share ([stats](#stats)) |
-| `relay view usage [--meter NAME] [--account H:L] [--harness H] [--since DURATION] [--chart] [--watch]` | Each account's quota as a row: gauge, sparkline, pace, and what the pace comes to by the reset ([usage](#usage)); `--chart` the line chart over time instead; inside a project, its accounts from every project's readings; outside one, every account. `--watch` opens `view watch` on the rows, redrawn as readings land |
+| `relay view usage [--meter NAME] [--account H:L] [--harness H] [--since DURATION] [--chart] [--watch]` | Each account's quota as a row: gauge, sparkline, pace, and what the pace comes to by the reset ([usage](#usage)); `--chart` the line chart over time instead; inside a project, its accounts from every project's readings; outside one, every account. `--watch` opens `view watch` on the rows, read again every 10 seconds |
 | `relay view cost [--by day\|week] [--since DURATION] [--account LABEL] [--project NAME] [--model ID] [--split account\|project\|model]` | API-equivalent cost of every Claude account on this machine, at the list prices in the policy's `[prices]` (the accounts are subscriptions): today, this week and a row per day or week, from the transcripts, never from `claude` ([cost](#cost)) |
 | `relay quota show` / `refresh` / `enable L` / `disable L` | Account room for the configured model, with a `for <model>` sub-row for each other model a queued or running job asks of it, judged as the dispatcher judges it (a full account is `busy`, not `ready`); `show` starts a reading of each stale account and says `refreshing`. A fresh reading (one under way anywhere on the machine is waited for); switches |
 | `relay land fetch NAME` / `land clean NAME` | Copy the job's branch into your repository (no checkout), noting when no review has accepted its tip / delete its clone and records |
@@ -207,7 +207,7 @@ makes that pass at once.
 ## The board
 
 `relay view watch` draws `view status` live, read again every `--every` seconds
-(10) for every project: the jobs, any decisions waiting, the selected job, and the accounts.
+(10) for every project, the selected job every 2: the jobs, any decisions waiting, the selected job, and the accounts.
 
 - **Panes.** Each pane scrolls on its own and shows a scrollbar and its position
   (`10-29 of 164`; the jobs say `14 of 47`) when it does not all fit. Tab and
@@ -278,8 +278,8 @@ makes that pass at once.
   project starts none: a reading is taken by a project's rules.
 - **The quota rows.** `u` swaps the board for the rows of [`view usage`](#usage), drawn
   by the same code, and `u` again brings the board back; `c` there turns the rows into the
-  line chart and back. They refold as quota readings
-  land on any project's bus, for the same accounts `view usage` shows (inside a project
+  line chart and back. They are read again every
+  `--every` seconds from every project's bus, for the same accounts `view usage` shows (inside a project
   its own; outside one, every account). While they show, only `q`, `?`, `u` and `c` do anything,
   and it reads the buses and nothing else: no reading is started (the board's accounts pane
   does that), and nothing is written. `relay view usage --watch` opens on the rows,

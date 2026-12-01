@@ -37,6 +37,9 @@ use ui::{Action, Ui, View};
 /// How often the board reads when nobody says: an idle look at it, not a hot loop.
 pub const EVERY: Duration = Duration::from_secs(10);
 
+/// How often the selected job's own files are read between two reads of the board.
+const FOLLOW: Duration = Duration::from_secs(2);
+
 /// Why the board closed.
 enum Close {
     Quit,
@@ -220,6 +223,7 @@ fn board_loop(
     let mut good_at = "never".to_owned();
     let mut stale = true;
     let mut read_at = Instant::now();
+    let mut followed_at = read_at;
     let mut drawn: Option<i64> = None;
     let mut changed = true;
     loop {
@@ -240,6 +244,10 @@ fn board_loop(
                 ui.sync(&board);
             }
             (read_at, changed) = (Instant::now(), true);
+        }
+        if read_at.elapsed() >= FOLLOW && followed_at.elapsed() >= FOLLOW {
+            ui.follow();
+            (followed_at, changed) = (Instant::now(), true);
         }
         if let Some(line) = cost.try_iter().last() {
             (ui.cost, changed) = (Some(line), true);

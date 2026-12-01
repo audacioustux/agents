@@ -77,7 +77,7 @@ pub enum Cmd {
         /// How far back (`12h`, `7d`, `2w`).
         #[arg(long, default_value = "7d")]
         since: String,
-        /// Live: open `view watch` on the rows, refolded as readings land (`c` the chart, `u` the job board, `q` quits).
+        /// Live: open `view watch` on the rows, read again every 10 seconds (`c` the chart, `u` the job board, `q` quits).
         #[arg(long)]
         watch: bool,
         /// The line chart of every account's level over the window, not the rows.

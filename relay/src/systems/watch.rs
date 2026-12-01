@@ -2,8 +2,9 @@
 //! `view status` reads, for this project or every project on the machine, and
 //! draws its panes to fit the window: the jobs, any decisions waiting, the
 //! selected job, and the accounts. Each pane scrolls on its own; `?` lists the
-//! keys. `u` swaps the board for the quota chart of `view usage`, refolded as readings land. Under the
-//! accounts, the API-equivalent cost of today and this week (`view cost`), from a thread of its own
+//! keys. `u` swaps the board for the quota chart of `view usage`. It reads again every `--every`
+//! seconds, not on each event: with many jobs running an event is always pending, and a read folds
+//! every project. Under the accounts, the API-equivalent cost of today and this week (`view cost`), from a thread of its own
 //! that refreshes the cost index at most once a minute. It writes no state but that index. A reinstalled relay takes over the window on its
 //! own, so nothing needs to restart the board after an upgrade.
 
@@ -33,6 +34,9 @@ use chart::Chart;
 pub use chart::Spec as ChartSpec;
 use ui::{Action, Ui, View};
 
+/// How often the board reads when nobody says: an idle look at it, not a hot loop.
+pub const EVERY: Duration = Duration::from_secs(10);
+
 /// Why the board closed.
 enum Close {
     Quit,
@@ -57,13 +61,9 @@ impl Drop for Mouse {
 }
 
 /// Runs the board until a quit key, or SIGTERM, SIGHUP or SIGINT, each of which gives the terminal
-/// back as `q` does (and exits with 128 plus its number). Redraws on every project's events (the accounts are shared), on any key, click
-/// or resize, and each second for the clock. With `chart`, it opens on the quota chart of those readings.
-pub fn run(scope: Scope<'_>, all: bool, everywhere: bool, chart: Option<ChartSpec>) -> Result<()> {
-    // A bus that cannot be watched is left out: the read names its project as unreadable.
-    let bell = crate::os::Doorbell::watch_readable(&crate::ctx::buses_in(scope.root))?;
-    let (tx, rang) = mpsc::channel();
-    std::thread::spawn(move || while tx.send(bell.wait(Duration::from_secs(60))).is_ok() {});
+/// back as `q` does (and exits with 128 plus its number). Reads every project (the accounts are shared) once per `every`,
+/// and redraws on any key, click or resize, and each second for the clock. With `chart`, it opens on the quota chart of those readings.
+pub fn run(scope: Scope<'_>, all: bool, everywhere: bool, every: Duration, chart: Option<ChartSpec>) -> Result<()> {
     let handoff = restore_on_signals()?;
     let cost = cost_feed();
     let close = ratatui::run(|terminal| {
@@ -73,7 +73,7 @@ pub fn run(scope: Scope<'_>, all: bool, everywhere: bool, chart: Option<ChartSpe
         if let Some(spec) = chart {
             (ui.usage, ui.view) = (spec, View::Usage);
         }
-        board_loop(terminal, scope, &mut ui, (&rang, &cost), &handoff)
+        board_loop(terminal, scope, &mut ui, every, &cost, &handoff)
     })?;
     match close {
         Close::Quit => Ok(()),
@@ -210,7 +210,8 @@ fn board_loop(
     terminal: &mut DefaultTerminal,
     scope: Scope<'_>,
     ui: &mut Ui,
-    (rang, cost): (&mpsc::Receiver<bool>, &mpsc::Receiver<String>),
+    every: Duration,
+    cost: &mpsc::Receiver<String>,
     handoff: &Handoff,
 ) -> Result<Close> {
     let version = crate::os::binary_version();
@@ -249,7 +250,7 @@ fn board_loop(
             terminal.draw(|f| draw::draw(f, &board, ui))?;
             (drawn, changed) = (Some(second), false);
         }
-        stale = read_at.elapsed() >= Duration::from_secs(3) || rang.try_iter().any(|r| r);
+        stale = read_at.elapsed() >= every;
         if !event::poll(Duration::from_millis(250))? {
             continue;
         }

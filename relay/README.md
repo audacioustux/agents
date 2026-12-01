@@ -139,7 +139,7 @@ prepend it to your briefs, or have each brief point to it.
 | `relay queue dequeue NAME` / `relay queue stop NAME` | Withdraw a queued job / end a running one (or a job the [disk floor](#disk) holds, which then stays stopped). A dequeued job never started, so its name is free: adding it again replaces every file of the old job (brief, logs, decision requests), and the event log keeps the history |
 | `relay view status [--all] [--everywhere]` | Jobs, decisions waiting and accounts. `--everywhere` lists every project on this machine, each job with its project; outside a project that is what it shows. With `--json`, the whole folded state (every project's, by name, with `--everywhere`) |
 | `relay view result NAME [--wait]` | Final report, status, cost, branch, log path; `--wait` first blocks until the job ends and its runner has exited (it may re-review or wake the dispatcher after the end), and exits 4 at once for a job that never will on its own (`waits for a (failed)`) |
-| `relay view watch [--all] [--everywhere]` | The status live in a terminal UI, every pane scrolling on its own ([the board](#the-board)); `u` swaps it for the quota rows ([usage](#usage)), `c` there for the chart |
+| `relay view watch [--all] [--everywhere] [--every SECONDS]` | The status live in a terminal UI, every pane scrolling on its own ([the board](#the-board)); `u` swaps it for the quota rows ([usage](#usage)), `c` there for the chart |
 | `relay view events` | The merged event log |
 | `relay view stats [--since DURATION]` | Per profile and model: jobs by outcome, spend, retries, decisions, checks, reviews, waits, and each account's share ([stats](#stats)) |
 | `relay view usage [--meter NAME] [--account H:L] [--harness H] [--since DURATION] [--chart] [--watch]` | Each account's quota as a row: gauge, sparkline, pace, and what the pace comes to by the reset ([usage](#usage)); `--chart` the line chart over time instead; inside a project, its accounts from every project's readings; outside one, every account. `--watch` opens `view watch` on the rows, redrawn as readings land |
@@ -206,8 +206,8 @@ makes that pass at once.
 
 ## The board
 
-`relay view watch` draws `view status` live, redrawn as events land in any
-project: the jobs, any decisions waiting, the selected job, and the accounts.
+`relay view watch` draws `view status` live, read again every `--every` seconds
+(10) for every project: the jobs, any decisions waiting, the selected job, and the accounts.
 
 - **Panes.** Each pane scrolls on its own and shows a scrollbar and its position
   (`10-29 of 164`; the jobs say `14 of 47`) when it does not all fit. Tab and
@@ -947,7 +947,7 @@ one that resets soonest first, so the top row is the one to act on.
   is the window.
 - **Live.** `--watch` opens [`view watch`](#the-board) on the rows (`--watch --chart`
   on the chart) with the same `--meter`, `--account`, `--harness` and `--since`; it is
-  redrawn as readings land, `c` switches between rows and chart, `u` to the job board
+  redrawn every 10 seconds, `c` switches between rows and chart, `u` to the job board
   and back, `q` quits. It cannot be combined with `--json`. Without `--watch`, the
   rows print once.
 - **Piped**, it is plain text with no colour. `--json` gives the readings:

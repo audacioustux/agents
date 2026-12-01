@@ -32,7 +32,7 @@ pub enum Cmd {
         #[arg(long)]
         everywhere: bool,
     },
-    /// Live: the status in a terminal UI, redrawn as events land, with the
+    /// Live: the status in a terminal UI, read again every few seconds, with the
     /// selected job's latest output and answer. `?` lists its keys; `q` ends it.
     /// Outside a project, every project on this machine.
     Watch {
@@ -40,6 +40,10 @@ pub enum Cmd {
         all: bool,
         #[arg(long)]
         everywhere: bool,
+        /// Seconds between reads of the jobs and accounts; a key still answers at once.
+        #[arg(long, value_name = "SECONDS", default_value_t = crate::systems::watch::EVERY.as_secs(),
+              value_parser = clap::value_parser!(u64).range(1..=3600))]
+        every: u64,
     },
     /// A job's final answer, branch, spend and log.
     Result {
@@ -133,7 +137,9 @@ pub fn run(ctx: &Ctx, cmd: Cmd) -> Result<()> {
     let scope = Scope { cfg: &ctx.cfg, home: Some(ctx), root: &ctx.state_root };
     match cmd {
         Cmd::Status { all, everywhere } => status(scope, ctx.json, all, everywhere),
-        Cmd::Watch { all, everywhere } => crate::systems::watch::run(scope, all, everywhere, None),
+        Cmd::Watch { all, everywhere, every } => {
+            crate::systems::watch::run(scope, all, everywhere, Duration::from_secs(every), None)
+        }
         Cmd::Result { name, wait } => result(ctx, &name, wait),
         Cmd::Stats { since } => stats::run(ctx, since.as_deref()),
         c @ Cmd::Cost { .. } => cost::run(ctx.json, &c.cost().expect("view cost")),
@@ -175,7 +181,9 @@ pub fn outside(json: bool, cmd: &Cmd) -> Result<()> {
     let scope = Scope { cfg: &cfg, home: None, root: &root };
     match cmd {
         Cmd::Status { all, .. } => status(scope, json, *all, true),
-        Cmd::Watch { all, .. } => crate::systems::watch::run(scope, *all, true, None),
+        Cmd::Watch { all, every, .. } => {
+            crate::systems::watch::run(scope, *all, true, Duration::from_secs(*every), None)
+        }
         Cmd::Usage { meter, accounts, harnesses, since, watch, chart } => {
             let filter = usage::Filter {
                 meter: meter.clone(),
@@ -816,6 +824,23 @@ mod tests {
         ] {
             assert_eq!(short_model(id), short, "{id}");
         }
+    }
+
+    #[test]
+    fn the_board_reads_every_ten_seconds_unless_told_and_never_without_a_pause() {
+        #[derive(clap::Parser)]
+        struct Cli {
+            #[command(subcommand)]
+            cmd: super::Cmd,
+        }
+        let every = |args: &[&str]| match <Cli as clap::Parser>::try_parse_from([&["view", "watch"], args].concat()) {
+            Ok(Cli { cmd: super::Cmd::Watch { every, .. } }) => Some(every),
+            _ => None,
+        };
+        assert_eq!(every(&[]), Some(10));
+        assert_eq!(every(&["--every", "1"]), Some(1));
+        assert_eq!(every(&["--every", "0"]), None);
+        assert_eq!(every(&["--every", "3601"]), None);
     }
 
     /// A project config with both harnesses on, each with a default model.

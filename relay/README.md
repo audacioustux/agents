@@ -139,10 +139,10 @@ prepend it to your briefs, or have each brief point to it.
 | `relay queue dequeue NAME` / `relay queue stop NAME` | Withdraw a queued job / end a running one (or a job the [disk floor](#disk) holds, which then stays stopped). A dequeued job never started, so its name is free: adding it again replaces every file of the old job (brief, logs, decision requests), and the event log keeps the history |
 | `relay view status [--all] [--everywhere]` | Jobs, decisions waiting and accounts. `--everywhere` lists every project on this machine, each job with its project; outside a project that is what it shows. With `--json`, the whole folded state (every project's, by name, with `--everywhere`) |
 | `relay view result NAME [--wait]` | Final report, status, cost, branch, log path; `--wait` first blocks until the job ends and its runner has exited (it may re-review or wake the dispatcher after the end), and exits 4 at once for a job that never will on its own (`waits for a (failed)`) |
-| `relay view watch [--all] [--everywhere]` | The status live in a terminal UI, every pane scrolling on its own ([the board](#the-board)); `u` swaps it for the quota rows ([usage](#usage)), `c` there for the chart |
+| `relay view watch [--all] [--everywhere] [--every SECONDS]` | The status live in a terminal UI, every pane scrolling on its own ([the board](#the-board)); `u` swaps it for the quota rows ([usage](#usage)), `c` there for the chart |
 | `relay view events` | The merged event log |
 | `relay view stats [--since DURATION]` | Per profile and model: jobs by outcome, spend, retries, decisions, checks, reviews, waits, and each account's share ([stats](#stats)) |
-| `relay view usage [--meter NAME] [--account H:L] [--harness H] [--since DURATION] [--chart] [--watch]` | Each account's quota as a row: gauge, sparkline, pace, and what the pace comes to by the reset ([usage](#usage)); `--chart` the line chart over time instead; inside a project, its accounts from every project's readings; outside one, every account. `--watch` opens `view watch` on the rows, redrawn as readings land |
+| `relay view usage [--meter NAME] [--account H:L] [--harness H] [--since DURATION] [--chart] [--watch]` | Each account's quota as a row: gauge, sparkline, pace, and what the pace comes to by the reset ([usage](#usage)); `--chart` the line chart over time instead; inside a project, its accounts from every project's readings; outside one, every account. `--watch` opens `view watch` on the rows, read again every 10 seconds |
 | `relay view cost [--by day\|week] [--since DURATION] [--account LABEL] [--project NAME] [--model ID] [--split account\|project\|model]` | API-equivalent cost of every Claude account on this machine, at the list prices in the policy's `[prices]` (the accounts are subscriptions): today, this week and a row per day or week, from the transcripts, never from `claude` ([cost](#cost)) |
 | `relay quota show` / `refresh` / `enable L` / `disable L` | Account room for the configured model, with a `for <model>` sub-row for each other model a queued or running job asks of it, judged as the dispatcher judges it (a full account is `busy`, not `ready`); `show` starts a reading of each stale account and says `refreshing`. A fresh reading (one under way anywhere on the machine is waited for); switches |
 | `relay land fetch NAME` / `land clean NAME` | Copy the job's branch into your repository (no checkout), noting when no review has accepted its tip / delete its clone and records |
@@ -206,8 +206,8 @@ makes that pass at once.
 
 ## The board
 
-`relay view watch` draws `view status` live, redrawn as events land in any
-project: the jobs, any decisions waiting, the selected job, and the accounts.
+`relay view watch` draws `view status` live, read again every `--every` seconds
+(10) for every project, the selected job every 2: the jobs, any decisions waiting, the selected job, and the accounts.
 
 - **Panes.** Each pane scrolls on its own and shows a scrollbar and its position
   (`10-29 of 164`; the jobs say `14 of 47`) when it does not all fit. Tab and
@@ -278,8 +278,8 @@ project: the jobs, any decisions waiting, the selected job, and the accounts.
   project starts none: a reading is taken by a project's rules.
 - **The quota rows.** `u` swaps the board for the rows of [`view usage`](#usage), drawn
   by the same code, and `u` again brings the board back; `c` there turns the rows into the
-  line chart and back. They refold as quota readings
-  land on any project's bus, for the same accounts `view usage` shows (inside a project
+  line chart and back. They are read again every
+  `--every` seconds from every project's bus, for the same accounts `view usage` shows (inside a project
   its own; outside one, every account). While they show, only `q`, `?`, `u` and `c` do anything,
   and it reads the buses and nothing else: no reading is started (the board's accounts pane
   does that), and nothing is written. `relay view usage --watch` opens on the rows,
@@ -947,7 +947,7 @@ one that resets soonest first, so the top row is the one to act on.
   is the window.
 - **Live.** `--watch` opens [`view watch`](#the-board) on the rows (`--watch --chart`
   on the chart) with the same `--meter`, `--account`, `--harness` and `--since`; it is
-  redrawn as readings land, `c` switches between rows and chart, `u` to the job board
+  redrawn every 10 seconds, `c` switches between rows and chart, `u` to the job board
   and back, `q` quits. It cannot be combined with `--json`. Without `--watch`, the
   rows print once.
 - **Piped**, it is plain text with no colour. `--json` gives the readings:
@@ -1350,7 +1350,14 @@ file are over all projects ([the machine's caps](#the-machines-caps)).
 
 When a session hits a limit, its account is closed until two minutes after the
 stated reset (or for 15 minutes if none is stated), and the job goes back in
-the queue. A session whose sign-in has expired, or a `/usage` reading whose output
+the queue. The reset is that of the full meter of the whole account (`five_hour`,
+`seven_day`). When only a model's own meter is full (the Fable week: `seven_day_fable`
+as `/usage` reads it, `seven_day_overage_included` as a session streams it), the limit
+is that model's: the account stays open, and the meter refuses only jobs on that
+model until it resets (a job on the home's default model, which relay cannot tell,
+closes the account for 15 minutes instead). A quota reading taken at least 15
+minutes after a limit that finds every meter of the whole account below 100% ends
+the limit early. A session whose sign-in has expired, or a `/usage` reading whose output
 says the session is expired, unauthorised or not signed in, marks its account
 signed out (`signed out since <time>` on the board; no extra call is made, and
 it is asked again only when a reading would be stale). It is used again once a

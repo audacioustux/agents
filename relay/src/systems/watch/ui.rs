@@ -132,6 +132,11 @@ impl Ui {
         &mut self.panes[id as usize]
     }
 
+    /// The selected job's log has moved on without the board: its pane reads that job's files again.
+    pub fn follow(&mut self) {
+        self.generation += 1;
+    }
+
     /// After a read: a chosen selection follows its job to its new row, and a job gone leaves the
     /// one now at its row selected; an unchosen one stays on the first row. A read never scrolls
     /// the list: only keys, the wheel and clicks do, so rows that move do not take the view along.
@@ -255,8 +260,8 @@ impl Ui {
         }
     }
 
-    /// The selected job's pane, its files read again only after a new read of the board (the
-    /// answer only when it changed), and only this job's.
+    /// The selected job's pane, its files read again only after a new read of the board or a
+    /// [`Ui::follow`] (the answer only when it changed), and only this job's.
     pub fn detail(&mut self, b: &Board) -> &Detail {
         let entry = b.jobs.get(self.index);
         let fresh = |d: &Detail| Some(&d.key) == entry.map(|e| &e.key) && d.generation == self.generation;

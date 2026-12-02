@@ -28,6 +28,8 @@
 # acceptance check's output went (check.out, to $acct/victim) and its /tmp (check-tmp, to $HOME).
 # [plant-config] tries to create, in its own account, config the host would obey: a settings.json with a hook and a hooks/ script.
 # [fsmonitor] leaves a core.fsmonitor in the clone's own configuration that touches $acct/fsmonitor-ran if anything ever runs it.
+# [skills] writes, before its commit, what it sees in .claude/skills (skills-seen), whether a write there worked
+# (skills-write), and the clone's git status (skills-status).
 set -eu
 acct=$CLAUDE_CONFIG_DIR
 case " $* " in
@@ -114,6 +116,11 @@ case "$prompt" in
 esac
 printf '%s\n--\n' "$prompt" >>"$acct/prompts"
 case "$prompt" in *"[env]"*) env | sort >"$acct/env" ;; esac
+case "$prompt" in *"[skills]"*)
+  ls .claude/skills >"$acct/skills-seen" 2>&1 || true
+  if touch .claude/skills/planted 2>/dev/null; then echo wrote >"$acct/skills-write"; else echo refused >"$acct/skills-write"; fi
+  git status --porcelain --untracked-files=all >"$acct/skills-status" ;;
+esac
 case "$prompt" in *"[idle]"*) ;; *)
 if [ -w . ] && [ -e .git ] && [ ! -f "$acct/once.done" ]; then
   echo "work $sid $turns" >relay-output.txt

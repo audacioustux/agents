@@ -12,7 +12,7 @@
 //! | 4 | `sandbox.caches`: relay's own directory for each, never the host's | writable |
 //! | 5 | `sandbox.hide_home` (credential stores) | hidden |
 //! | 6 | relay's own state and clones | hidden |
-//! | 7 | the job's own clone and directory; its inbox (what relay writes for it) | writable; read-only |
+//! | 7 | the job's own clone and directory; its inbox (what relay writes for it), and in a clone each of `session.skills` it lacks, from the repository | writable; read-only |
 //!
 //! Layer 3 is one layer, ordered by depth, so a protected directory that holds other homes (omp's
 //! `profiles`) is mounted before they are hidden inside it.
@@ -63,6 +63,9 @@ pub enum Mount {
     Writable,
     /// Writable, with this directory's contents instead of the host's.
     From(PathBuf),
+    /// Read-only, with this directory's contents: a skill directory of the repository, shown in a clone
+    /// that lacks it. The session reads nothing new there: the repository is mounted already.
+    ReadOnlyFrom(PathBuf),
     /// A hidden or read-only path that is not there, under a writable mount: made empty first (a
     /// directory, or a file; see [`seed`]), then mounted read-only, so the session cannot create it.
     Placeholder {
@@ -85,6 +88,9 @@ pub fn plan(ctx: &Ctx, user_home: &Path, m: &Mounts<'_>) -> Vec<(PathBuf, Mount)
     // there (a hidden store under the account) is a directory.
     let kinds: std::collections::BTreeMap<PathBuf, crate::harness::Kind> = own_protected.iter().cloned().collect();
     let all = |paths: Vec<PathBuf>, mount: Mount| paths.into_iter().map(|p| (p, mount.clone())).collect::<Vec<_>>();
+    let skills = m.workdir.into_iter().flat_map(move |clone| {
+        cfg.session.skills.iter().map(move |r| (clone.join(r), Mount::ReadOnlyFrom(cfg.repo.join(r))))
+    });
     let layers: [Vec<(PathBuf, Mount)>; 7] = [
         all(cfg.hidden_dirs().into_iter().chain([runtime_dir()]).chain(host_sockets()).collect(), Mount::Hidden),
         all([cfg.repo.clone()].into_iter().chain(ctx.git_dirs.iter().cloned()).collect(), Mount::ReadOnly),
@@ -99,6 +105,7 @@ pub fn plan(ctx: &Ctx, user_home: &Path, m: &Mounts<'_>) -> Vec<(PathBuf, Mount)
         all(m.workdir.into_iter().chain([m.scratch]).map(Path::to_path_buf).collect(), Mount::Writable)
             .into_iter()
             .chain(all(m.inbox.map(Path::to_path_buf).into_iter().collect(), Mount::ReadOnly))
+            .chain(skills)
             .collect(),
     ];
     let mut out: Vec<(PathBuf, Mount)> = Vec::new();
@@ -106,6 +113,14 @@ pub fn plan(ctx: &Ctx, user_home: &Path, m: &Mounts<'_>) -> Vec<(PathBuf, Mount)
         layer.sort_by_key(|(p, _)| p.components().count());
         layer
     }) {
+        if let Mount::ReadOnlyFrom(src) = &mount {
+            // Only a directory of the repository itself, and only where the clone has nothing of its own
+            // (a copy tracked on its branch wins).
+            if src.canonicalize().is_ok_and(|s| s.starts_with(&cfg.repo) && s.is_dir()) && lacks(&p) {
+                out.push((p, mount));
+            }
+            continue;
+        }
         if p.exists() {
             out.push((p, mount));
             continue;
@@ -138,6 +153,32 @@ fn seed(p: &Path, dir: bool) -> std::io::Result<()> {
         let file = rustix::fs::openat(&at, name, flags, Mode::from_raw_mode(0o644))?;
         if p.extension().is_some_and(|x| x == "json") {
             std::io::Write::write_all(&mut std::fs::File::from(file), b"{}\n")?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether a clone lacks `p`: nothing is there, or only the empty directory an earlier mount left.
+fn lacks(p: &Path) -> bool {
+    match std::fs::symlink_metadata(p) {
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+        Ok(meta) => meta.is_dir() && std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_none()),
+    }
+}
+
+/// Makes the directory `p` under the clone `root` exist, to mount on: each missing directory is made by
+/// [`seed`], and one that is there must be a real directory, so nothing a session left in its clone (a
+/// symlink) is followed.
+fn mount_point(root: &Path, p: &Path) -> std::io::Result<()> {
+    let rel = p.strip_prefix(root).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+    let mut at = root.to_path_buf();
+    for c in rel.components() {
+        at.push(c);
+        match std::fs::symlink_metadata(&at) {
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Err(std::io::ErrorKind::NotADirectory.into()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => seed(&at, true)?,
+            Err(e) => return Err(e),
         }
     }
     Ok(())
@@ -195,6 +236,11 @@ pub fn args(ctx: &Ctx, user_home: &Path, m: &Mounts<'_>, env: Vec<(OsString, OsS
                 let _ = std::fs::create_dir_all(src);
                 ("--bind", Some(src.as_path()))
             }
+            // Never left to bubblewrap, which would make the mount point through a symlink in the clone.
+            Mount::ReadOnlyFrom(src) => match m.workdir.map(|clone| mount_point(clone, &p)) {
+                Some(Ok(())) => ("--ro-bind", Some(src.as_path())),
+                _ => continue,
+            },
             // Made empty on the host, then mounted read-only like any protected path. Should that fail
             // (its parent is missing, or not a real directory), bubblewrap's own empty, read-only stand-in.
             Mount::Placeholder { dir } => match seed(&p, *dir) {
@@ -382,6 +428,82 @@ mod tests {
         assert_eq!(mount_of(&plan, &root.join("profiles")), Some(&Mount::ReadOnly));
         assert_eq!(mount_of(&plan, &root.join("profiles/work")), Some(&Mount::Hidden));
         assert!(at(&root.join("profiles")) < at(&root.join("profiles/work")), "hidden after, so it stays hidden");
+    }
+
+    /// A context whose project lists two skill directories, and the mounts of a build job's run in `clone`.
+    fn skills_ctx(root: &Path) -> Ctx {
+        let repo = root.join("repo");
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        let conf = "name = \"t\"\n[session]\nskills = [\".claude/skills\", \".omp/skills\"]\n\
+                    [sandbox]\nhide = []\ncaches = []\nhide_home = []\n";
+        let cfg = Config::parse(conf, &repo).unwrap();
+        Ctx::unclaimed(cfg, repo.join("relay.toml"), root.join("state"), root.join("data"))
+    }
+
+    fn in_clone<'a>(home: &'a Home, clone: &'a Path, tmp: &'a Path) -> Mounts<'a> {
+        Mounts { home, workdir: Some(clone), scratch: tmp, inbox: None, tmp, cwd: clone, account: false }
+    }
+
+    /// A build job's clone is made from git, so it lacks the skills a project keeps out of it: each
+    /// `session.skills` directory the repository has is shown there, read-only, from the repository.
+    #[test]
+    fn a_skill_directory_a_clone_lacks_is_the_repositorys_read_only() {
+        let d = Dir::new();
+        let ctx = skills_ctx(d.path());
+        let repo = ctx.cfg.repo.clone();
+        std::fs::create_dir_all(repo.join(".claude/skills/review")).unwrap();
+        std::fs::write(repo.join(".claude/skills/review/SKILL.md"), "x").unwrap();
+        // A symlink out of the repository is not the repository's to show.
+        std::fs::create_dir_all(repo.join(".omp")).unwrap();
+        std::fs::create_dir_all(d.path().join("outside")).unwrap();
+        std::os::unix::fs::symlink(d.path().join("outside"), repo.join(".omp/skills")).unwrap();
+        let (user, clone, tmp) = (d.path().join("user"), d.path().join("clone"), d.path().join("tmp"));
+        std::fs::create_dir_all(clone.join(".claude")).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        let home = Home { harness: "claude", label: "default".into(), dir: user.join(".claude") };
+        let m = in_clone(&home, &clone, &tmp);
+        let shown = clone.join(".claude/skills");
+        let plan_now = || plan(&ctx, &user, &m);
+        let p = plan_now();
+        assert_eq!(mount_of(&p, &shown), Some(&Mount::ReadOnlyFrom(repo.join(".claude/skills"))), "{p:?}");
+        assert!(mount_of(&p, &clone.join(".omp/skills")).is_none(), "{p:?}");
+        let at = |q: &Path| p.iter().position(|(x, _)| x == q).unwrap();
+        assert!(at(&clone) < at(&shown), "on top of the clone");
+        assert!(!shown.exists(), "nothing is created by planning");
+
+        let a = args(&ctx, &user, &m, Vec::new());
+        let bind = [OsString::from("--ro-bind"), repo.join(".claude/skills").into(), shown.clone().into()];
+        assert!(a.windows(3).any(|w| w == bind), "{a:?}");
+        assert!(shown.is_dir() && std::fs::read_dir(&shown).unwrap().next().is_none(), "an empty mount point");
+        assert_eq!(mount_of(&plan_now(), &shown), Some(&Mount::ReadOnlyFrom(repo.join(".claude/skills"))));
+
+        // The clone's own copy, tracked on its branch, is the job's: it is not covered.
+        std::fs::write(shown.join("own.md"), "x").unwrap();
+        assert!(mount_of(&plan_now(), &shown).is_none());
+        // A read-only job stands in the repository, which has them already.
+        let none = Mounts { workdir: None, cwd: &repo, ..in_clone(&home, &clone, &tmp) };
+        assert!(!plan(&ctx, &user, &none).iter().any(|(_, k)| matches!(k, Mount::ReadOnlyFrom(_))));
+    }
+
+    /// A session that left a symlink in its clone where a skill directory goes does not have the host
+    /// make a directory wherever it points: that directory is left out of the run instead.
+    #[test]
+    fn a_skill_directorys_mount_point_is_never_made_through_a_symlink() {
+        let d = Dir::new();
+        let ctx = skills_ctx(d.path());
+        let repo = ctx.cfg.repo.clone();
+        std::fs::create_dir_all(repo.join(".claude/skills/review")).unwrap();
+        let (user, clone, tmp) = (d.path().join("user"), d.path().join("clone"), d.path().join("tmp"));
+        let elsewhere = d.path().join("elsewhere");
+        for p in [&clone, &tmp, &elsewhere] {
+            std::fs::create_dir_all(p).unwrap();
+        }
+        std::os::unix::fs::symlink(&elsewhere, clone.join(".claude")).unwrap();
+        let home = Home { harness: "claude", label: "default".into(), dir: user.join(".claude") };
+        let a = args(&ctx, &user, &in_clone(&home, &clone, &tmp), Vec::new());
+        let source = repo.join(".claude/skills");
+        assert!(!a.iter().any(|x| x.as_os_str() == source.as_os_str()), "{a:?}");
+        assert!(!elsewhere.join("skills").exists(), "a directory was made through the symlink");
     }
 
     #[test]

@@ -407,6 +407,40 @@ fn protected_config_an_account_lacks_cannot_be_created_by_its_session() {
     assert!(!quota.contains("omp:evil"), "{quota}");
 }
 
+/// A build job's clone is made from git, so it lacks the skills a project keeps out of git, and every
+/// session ran with skills turned off. With `session.skills` its session gets the repository's,
+/// read-only and ignored in the clone, and is started without the flag that turns skills off.
+#[test]
+fn a_build_jobs_session_gets_the_projects_skills_read_only() {
+    if !have_bwrap() {
+        return;
+    }
+    let env = setup("skills", false);
+    let conf = std::fs::read_to_string(env.repo.join("relay.toml")).unwrap();
+    let conf = conf.replace("[session]\n", "[session]\nskills = [\".claude/skills\"]\n");
+    std::fs::write(env.repo.join("relay.toml"), conf).unwrap();
+    std::fs::create_dir_all(env.repo.join(".claude/skills/review")).unwrap();
+    std::fs::write(env.repo.join(".claude/skills/review/SKILL.md"), "---\nname: review\n---\n").unwrap();
+    // Out of git in the repository alone, as installed skills are: the clone has no rule for them.
+    std::fs::create_dir_all(env.repo.join(".git/info")).unwrap();
+    std::fs::write(env.repo.join(".git/info/exclude"), "/.claude/skills/\n").unwrap();
+    claude_account(&env.home, "a", 10, false);
+    ok(&relay(&env, &["probe"]), "probe");
+
+    ok(&relay(&env, &["queue", "add", "build", "--text", "[skills] Make a change."]), "queue");
+    let j = wait_for(&env, "build");
+    assert_eq!(j["status"], "done", "{j}");
+    let said = |f: &str| std::fs::read_to_string(env.home.join(".claude.a").join(f)).unwrap_or_default();
+    assert_eq!(said("skills-seen").trim(), "review", "the session sees the repository's skills");
+    assert_eq!(said("skills-write").trim(), "refused", "and cannot change them");
+    assert_eq!(said("skills-status"), "", "the clone's git status stays clean");
+    assert!(!said("argv").contains("--disable-slash-commands"), "{}", said("argv"));
+    // On the host the clone holds only the empty mount point: nothing was copied in.
+    let clone = PathBuf::from(j["workdir"].as_str().unwrap());
+    assert_eq!(std::fs::read_dir(clone.join(".claude/skills")).unwrap().count(), 0);
+    assert!(!env.repo.join(".claude/skills/planted").exists());
+}
+
 #[test]
 fn projects_on_one_machine_share_what_they_read_of_an_account() {
     let env = setup("shared", false);

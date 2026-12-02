@@ -482,6 +482,7 @@ fn invocation(
         name: Some(&name),
         events: true,
         lean: true,
+        skills: !ctx.cfg.session.skills.is_empty(),
         scratch: &work.scratch,
         inbox: work.inbox.path(),
     };
@@ -676,6 +677,7 @@ pub fn consult(
             name: Some(&name),
             events: true,
             lean: true,
+            skills: false,
             scratch: &scratch,
             inbox: inbox.path(),
         };
@@ -1395,6 +1397,7 @@ fn clone(
         switch.args(["switch", "--quiet", "-c", &branch]).args(start.as_deref());
         ok(&mut switch, "git switch")?;
         ok(Ctx::git(&dir).args(["remote", "set-url", "--push", "origin", "relay-jobs-do-not-push"]), "git remote")?;
+        exclude(&dir, &ctx.cfg.session.skills).context("excluding session.skills in the clone")?;
         // Where the branch started, for a job that starts fresh: the revert control runs the check here.
         Ok(if ran { None } else { checkpoint_rev(&dir, "HEAD") })
     })();
@@ -1404,10 +1407,60 @@ fn clone(
     made.map(|base| (SessionRepo::new(dir), branch, base))
 }
 
+/// Adds each of `skills` the new clone `dir` lacks to its `.git/info/exclude`, so git there ignores
+/// the repository's copy the sandbox shows in its place, whatever the project's own ignore rules say.
+/// One its branch tracks is left alone: that one is the job's to change.
+fn exclude(dir: &Path, skills: &[PathBuf]) -> std::io::Result<()> {
+    let missing: Vec<&PathBuf> = skills.iter().filter(|p| !dir.join(p).exists()).collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let info = dir.join(".git/info");
+    std::fs::create_dir_all(&info)?;
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(info.join("exclude"))?;
+    writeln!(file)?;
+    for p in missing {
+        writeln!(file, "/{}/", p.display())?;
+    }
+    Ok(())
+}
+
 /// The commit `rev` names in `dir`, a repository relay trusts (for a session's, [`SessionRepo::rev`]).
 fn checkpoint_rev(dir: &Path, rev: &str) -> Option<String> {
     let out = Ctx::git(dir).args(["rev-parse", "--verify", rev]).output().ok().filter(|o| o.status.success())?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+#[cfg(test)]
+mod exclude_tests {
+    use std::path::PathBuf;
+
+    use crate::ctx::Ctx;
+
+    /// What the sandbox shows of `session.skills` in a clone is ignored there, whatever the project's
+    /// own ignore rules; a directory the branch tracks is the job's, so git still sees what it adds there.
+    #[test]
+    fn a_shown_skill_directory_is_ignored_in_the_clone_and_a_tracked_one_is_not() {
+        let d = crate::config::tempdir::Dir::new();
+        let dir = d.path();
+        let git = |args: &[&str]| {
+            let o = Ctx::git(dir).args(args).env("GIT_CONFIG_GLOBAL", "/dev/null").output().unwrap();
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+            String::from_utf8_lossy(&o.stdout).into_owned()
+        };
+        git(&["init", "-q"]);
+        std::fs::create_dir_all(dir.join(".omp/skills")).unwrap();
+        std::fs::write(dir.join(".omp/skills/a.md"), "x").unwrap();
+        git(&["add", "."]);
+        super::exclude(dir, &[PathBuf::from(".claude/skills"), PathBuf::from(".omp/skills")]).unwrap();
+        std::fs::create_dir_all(dir.join(".claude/skills/review")).unwrap();
+        std::fs::write(dir.join(".claude/skills/review/SKILL.md"), "x").unwrap();
+        std::fs::write(dir.join(".omp/skills/b.md"), "x").unwrap();
+        assert_eq!(
+            git(&["status", "--porcelain", "--untracked-files=all"]),
+            "A  .omp/skills/a.md\n?? .omp/skills/b.md\n"
+        );
+    }
 }
 
 #[cfg(test)]

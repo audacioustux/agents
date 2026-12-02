@@ -74,6 +74,12 @@ env_shell = []
 # harness program's directory, then the system's). For Rust projects,
 # incremental dirs are a large share of target/:
 # env = { CARGO_INCREMENTAL = "0", PATH = "/home/me/.local/bin:/usr/bin:/bin" }
+# The project's skill directories, relative to the repository. Empty: sessions run without
+# skills, whose listing costs context on every turn. Listed: job sessions may use skills, and a
+# listed directory a build job's clone lacks (one git ignores) is the repository's, mounted
+# there read-only (see README, The sandbox):
+# skills = [".claude/skills"]
+skills = []
 # Appended to the system prompt. {workspace} says where the session is and
 # what it may change; {branch} is the job's branch.
 # briefing = "..."

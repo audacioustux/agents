@@ -23,7 +23,7 @@ use crate::ctx::Others;
 use crate::harness::Home;
 use crate::world::{AccountState, Job, SessionSeat, Status, World};
 
-use super::{kept, may_use, model_for, profile_hold};
+use super::{kept, may_use, model_for, profile_hold, rank};
 use crate::systems::devshell::Gate;
 
 /// How long a job waits for a reading under way before it starts on an account read already: from
@@ -564,7 +564,7 @@ impl Room {
             match self.admit(&cfg.limits, a, model.as_deref(), now_us) {
                 Ok(score) => fits.push((a, score)),
                 Err(r) => {
-                    awaited.extend(self.awaited(cfg, j, a, model.as_deref(), &r, now_us).map(|w| (a.key(), w)));
+                    awaited.extend(self.awaited(cfg, j, a, model.as_deref(), &r, now_us).map(|w| (a, w)));
                     why.push(format!("{} {}", a.key(), r.describe()));
                 }
             }
@@ -574,13 +574,17 @@ impl Room {
             return Err(Hold { why: format!("no account has room ({why})"), until: None, by: Constraint::Accounts });
         }
         // An account read a moment ago should not take the job only because the others' readings are
-        // still under way: wait for those that may have more room, a little while, unless the job
-        // resumes a transcript on an account that fits now. Waiting admits nothing unread, so no floor moves.
-        let best = fits.iter().map(|&(_, s)| s).fold(f64::NEG_INFINITY, f64::max);
+        // still under way: wait for those that may rank above it ([`rank`]; one never read may have
+        // any room), a little while, unless the job resumes a transcript on an account that fits now.
+        // Waiting admits nothing unread, so no floor moves.
+        let prefer = &cfg.accounts.prefer;
+        let first = fits.iter().max_by(|a, b| rank(prefer, a, b)).copied();
         let resumes = kept(j).is_some_and(|k| fits.iter().any(|(a, _)| a.key() == k));
-        awaited.retain(|(_, (_, last))| last.is_none_or(|s| s > best));
+        awaited.retain(|&(a, (_, last))| {
+            first.is_none_or(|first| rank(prefer, &(a, last.unwrap_or(f64::INFINITY)), &first).is_gt())
+        });
         if let Some(until) = awaited.iter().map(|(_, (u, _))| *u).min().filter(|_| !resumes) {
-            let names: Vec<&str> = awaited.iter().map(|(k, _)| k.as_str()).collect();
+            let names: Vec<String> = awaited.iter().map(|(a, _)| a.key()).collect();
             let fresh: Vec<String> = fits.iter().map(|(a, _)| a.key()).collect();
             let why = format!(
                 "waiting for a reading of {} before starting on {}{}",

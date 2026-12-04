@@ -17,7 +17,7 @@ use crate::harness::report::zone_of;
 use crate::harness::{Home, Identity, Meter, Meters, SignIn, Window};
 use crate::os::Role;
 use crate::sandbox;
-use crate::systems::dispatch::{Room, may_use, model_for};
+use crate::systems::dispatch::{Pick, Room, may_use, model_for};
 use crate::world::{AccountState, Job, Status, World};
 
 pub mod gauge;
@@ -964,15 +964,18 @@ impl<'a> Judge<'a> {
 }
 
 /// The head of a project's accounts: its harnesses, floors and seats, and the next pick.
-fn head(cfg: &Config, next: Option<&(Option<String>, String)>) -> String {
+fn head(cfg: &Config, next: Option<&Pick>) -> String {
     let names: Vec<_> = cfg.harnesses().iter().map(|h| h.id()).collect();
     let l = &cfg.limits;
     let near = l.floor_near_reset.map_or(String::new(), |n| {
         format!(" ({:.0}% in the last {}h before a reset)", n.floor * 100.0, n.within_hours)
     });
     let pick = match next {
-        Some((Some(job), a)) => format!("next pick ▸ {a} for {job}"),
-        Some((None, a)) => format!("next pick ▸ {a}"),
+        Some(p) => {
+            let why = if p.preferred { " (preferred)" } else { "" };
+            let job = p.job.as_ref().map_or_else(String::new, |job| format!(" for {job}"));
+            format!("next pick ▸ {}{why}{job}", p.account)
+        }
         None => "next pick: none".to_owned(),
     };
     format!(
@@ -987,7 +990,7 @@ fn head(cfg: &Config, next: Option<&(Option<String>, String)>) -> String {
 /// projects (`others`) ask for, at `now` (bus time).
 fn view(cfg: &Config, room: &Room, world: &World, others: &[&World], now: u64) -> AccountsView {
     let next = crate::systems::dispatch::next_pick(cfg, room, world, now);
-    let judge = Judge { cfg, room, next: next.as_ref().map(|(_, a)| a.clone()), now };
+    let judge = Judge { cfg, room, next: next.as_ref().map(|p| p.account.clone()), now };
     let mut rows = Vec::new();
     let mut shown = Vec::new();
     for a in room.found() {
@@ -995,11 +998,20 @@ fn view(cfg: &Config, room: &Room, world: &World, others: &[&World], now: u64) -
         rows.push(row);
         shown.extend(lines);
     }
+    // A preferred account not found here is passed over as a full one is, and shown, so a mistyped name is seen.
+    let unfound: Vec<&String> =
+        cfg.accounts.prefer.iter().filter(|key| room.found().iter().all(|a| a.key() != **key)).collect();
+    for key in &unfound {
+        let state = "not found (accounts.prefer)".to_owned();
+        shown.push(Shown { account: account_cell(key, false), state, ..Shown::default() });
+    }
     let names: Vec<_> = cfg.harnesses().iter().map(|h| h.id()).collect();
     let json = serde_json::json!({
         "harnesses": names,
         "accounts": rows,
-        "next": next.as_ref().map(|(_, a)| a),
+        "next": next.as_ref().map(|p| &p.account),
+        "nextPreferred": next.as_ref().is_some_and(|p| p.preferred),
+        "preferredNotFound": unfound,
     });
     AccountsView { json, head: head(cfg, next.as_ref()), rows: shown }
 }
@@ -1336,7 +1348,7 @@ mod tests {
         let (w, found) = claude_world(accounts, NOW - 1, &[]);
         let v = view_of(&cfg, &found, &w, &[]);
         let room = Room::of(found.clone(), w.accounts.clone(), &w, &[], true);
-        let (_, picked) = crate::systems::dispatch::next_pick(&cfg, &room, &w, NOW).unwrap();
+        let picked = crate::systems::dispatch::next_pick(&cfg, &room, &w, NOW).unwrap().account;
         assert_eq!(picked, "claude:b", "room that a reset would take first");
         let marked: Vec<&str> = v.rows.iter().filter(|r| r.account.starts_with('▸')).map(|r| &r.account[4..]).collect();
         assert_eq!(marked, [picked.as_str()]);
@@ -1355,6 +1367,37 @@ mod tests {
         let (w, found) = claude_world(accounts, NOW - 1, &[resume]);
         let v = view_of(&cfg, &found, &w, &[]);
         assert!(v.rows[0].account.starts_with("▸ claude:a") && v.head.ends_with("▸ claude:a for q"), "{}", v.text());
+    }
+
+    /// The head says when `accounts.prefer` decided the next pick, and only then; a name it lists
+    /// that no account found here has is a row of its own, never ready.
+    #[test]
+    fn the_head_says_when_the_preference_decided_the_pick() {
+        let accounts: &[Readings<'_>] = &[("a", &[("seven_day", 0.2, 144)]), ("b", &[("seven_day", 0.5, 24)])];
+        let (w, found) = claude_world(accounts, NOW - 1, &[]);
+        let view_with = |prefer: &str| {
+            let (_d, cfg) = claude_cfg(&format!("[limits]\nmin_free_disk_gb = 0\n[accounts]\nprefer = {prefer}\n"));
+            view_of(&cfg, &found, &w, &[])
+        };
+
+        let v = view_with(r#"["claude:a"]"#);
+        assert!(v.head.ends_with("next pick ▸ claude:a (preferred)"), "{}", v.head);
+        assert_eq!(v.json["next"], "claude:a");
+        assert_eq!(v.json["nextPreferred"], true);
+        assert!(v.rows[0].account.starts_with("▸ claude:a"), "{}", v.text());
+
+        let v = view_with(r#"["claude:b"]"#);
+        assert!(v.head.ends_with("next pick ▸ claude:b"), "room would pick it too: {}", v.head);
+        assert_eq!(v.json["nextPreferred"], false);
+
+        let v = view_with(r#"["claude:gone", "claude:a"]"#);
+        let last = v.rows.last().unwrap();
+        assert_eq!(
+            (last.account.as_str(), last.state.as_str(), last.ready),
+            ("  claude:gone", "not found (accounts.prefer)", false)
+        );
+        assert_eq!(v.json["preferredNotFound"], serde_json::json!(["claude:gone"]));
+        assert!(v.head.ends_with("next pick ▸ claude:a (preferred)"), "the next listed one: {}", v.head);
     }
 
     #[test]

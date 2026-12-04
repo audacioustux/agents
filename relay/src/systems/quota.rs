@@ -1143,6 +1143,7 @@ mod tests {
                 r#"{{"oauthAccount":{{"accountUuid":"{uuid}","emailAddress":"me@secret.invalid","planDisplayName":"Ultra"}}}}"#
             );
             std::fs::write(dir.join(".claude.json"), json).unwrap();
+            std::fs::write(dir.join(".credentials.json"), r#"{"claudeAiOauth":{"refreshToken":"r"}}"#).unwrap();
             Home { harness: "claude", label: label.into(), dir }
         };
         let found = [home("a", "u-1"), home("b", "u-1"), home("c", "u-2")];
@@ -1355,6 +1356,56 @@ mod tests {
         let (w, found) = claude_world(accounts, NOW - 1, &[resume]);
         let v = view_of(&cfg, &found, &w, &[]);
         assert!(v.rows[0].account.starts_with("▸ claude:a") && v.head.ends_with("▸ claude:a for q"), "{}", v.text());
+    }
+
+    /// A home logged out of its account (no refresh token, while `.claude.json` still names the
+    /// account, as a logout leaves it) is found by the discovery dispatch runs and shown as not signed
+    /// in: never read, never the next pick, and no live home's twin. Signed in again, it is both.
+    #[test]
+    fn a_logged_out_home_is_shown_not_signed_in_and_never_read_or_picked() {
+        use crate::harness::Harness as _;
+        let d = tempdir::Dir::new();
+        let token = r#"{"claudeAiOauth":{"refreshToken":"r"}}"#;
+        for (label, uuid) in [("a", "uuid-a"), ("b", "uuid-b"), ("c", "uuid-a")] {
+            let dir = d.path().join(format!(".claude.{label}"));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(".claude.json"), format!(r#"{{"oauthAccount":{{"accountUuid":"{uuid}"}}}}"#))
+                .unwrap();
+            if label == "a" {
+                std::fs::write(dir.join(".credentials.json"), token).unwrap();
+            }
+        }
+        let (_c, cfg) = claude_cfg("[limits]\nmin_free_disk_gb = 0\n");
+        // b has the most room on its last reading, from before it was logged out.
+        let (mut w, _) =
+            claude_world(&[("a", &[("seven_day", 0.5, 24)]), ("b", &[("seven_day", 0.0, 24)])], NOW - 1, &[]);
+        let all = Select { only_stale: false, only_wanted: false, only: None };
+        let look = |w: &mut World| {
+            let found = crate::harness::claude::Claude.homes(d.path());
+            accounts::settle(w, &found);
+            let room = Room::of(found.clone(), w.accounts.clone(), w, &[], true);
+            let read: Vec<String> = to_read(&room, w, &all, NOW).iter().map(Home::key).collect();
+            (view_of(&cfg, &found, w, &[]), read, accounts::twins(&found))
+        };
+
+        let (v, read, twins) = look(&mut w);
+        let rows: Vec<(&str, &str)> =
+            v.rows.iter().map(|r| (r.account.trim_start_matches(['▸', ' ']), r.state.as_str())).collect();
+        assert_eq!(
+            rows.iter().map(|(a, _)| *a).collect::<Vec<_>>(),
+            ["claude:a", "claude:b", "claude:c"],
+            "every home is listed"
+        );
+        assert_eq!(rows[0].1, "ready");
+        assert!(rows[1..].iter().all(|(_, state)| state.starts_with("not signed in")), "{}", v.text());
+        assert_eq!(v.json["next"], "claude:a", "b has more room but is logged out");
+        assert_eq!(read, ["claude:a"], "a logged-out home is never read");
+        assert!(twins.is_empty(), "c names a's account, but is logged out: {twins:?}");
+
+        std::fs::write(d.path().join(".claude.b/.credentials.json"), token).unwrap();
+        let (v, read, _) = look(&mut w);
+        assert_eq!(read, ["claude:a", "claude:b"]);
+        assert_eq!(v.json["next"], "claude:b", "signed in again, its room counts: {}", v.text());
     }
 
     #[test]

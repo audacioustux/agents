@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn homes_are_config_dirs_whose_sign_in_can_renew() {
+    fn homes_are_config_dirs_and_one_whose_sign_in_cannot_renew_is_signed_out() {
         let d = tmp("homes");
         for name in [".puku-cli", ".puku-cli.work", ".puku-cli.gone", ".puku-cli.short"] {
             std::fs::create_dir_all(d.0.join(name)).unwrap();
@@ -296,9 +296,13 @@ mod tests {
         session(&d.0, "pukucode.work", "fake-refresh", "u2", 1);
         session(&d.0, "pukucode.short", "", "u3", 1);
         let homes = Puku.homes(&d.0);
-        let labels: Vec<_> = homes.iter().map(|h| (h.harness, h.label.as_str())).collect();
-        assert_eq!(labels, [("puku", "default"), ("puku", "work")], "no session, or no refresh token: not offered");
-        let work = &homes[1];
+        let labels: Vec<_> = homes.iter().map(|h| (h.label.as_str(), Puku.sign_in(h) != SignIn::Out)).collect();
+        assert_eq!(
+            labels,
+            [("default", true), ("gone", false), ("short", false), ("work", true)],
+            "no session, or no refresh token: listed, signed out"
+        );
+        let work = &homes[3];
         assert_eq!(Puku.writable(work, &d.0), [d.0.join(".puku-cli.work"), d.0.join(".config/pukucode.work")]);
         let paths = Puku.home_paths(&d.0);
         for p in [".puku-cli", ".puku-cli.gone", ".puku-cli.json", ".config/pukucode", ".config/pukucode.short"] {

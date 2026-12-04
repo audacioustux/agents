@@ -403,7 +403,8 @@ pub trait Harness: Sync + fmt::Debug {
     fn caps(&self) -> Caps;
     /// How a prompt addresses the model ("You are Claude").
     fn identity(&self) -> &'static str;
-    /// Every usable home under `user_home`, in label order.
+    /// Every home under `user_home`, in label order, whether signed in or not: a view says which
+    /// ([`Self::sign_in`]), and one signed out is never read or chosen.
     fn homes(&self, user_home: &Path) -> Vec<Home>;
     /// Every path that holds any home of this harness, usable or not, so a
     /// sandbox can hide all of them except the session's own.
@@ -430,7 +431,7 @@ pub trait Harness: Sync + fmt::Debug {
     /// view to show its owner beside the account's name. The full address never leaves the
     /// implementation: only the mask is returned. Read from the home's files when the view is drawn
     /// and never kept: not in [`SignIn`], the state, the events or anything a run is given. None
-    /// when the harness keeps none this crate reads, or the home is signed out.
+    /// when the harness keeps none this crate reads, or the home's files name no account.
     fn email_hint(&self, _home: &Home) -> Option<String> {
         None
     }

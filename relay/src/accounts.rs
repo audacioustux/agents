@@ -430,6 +430,7 @@ mod tests {
         if let Some((uuid, plan)) = account {
             let json = format!(r#"{{"oauthAccount":{{"accountUuid":"{uuid}","planDisplayName":"{plan}"}}}}"#);
             std::fs::write(dir.join(".claude.json"), json).unwrap();
+            std::fs::write(dir.join(".credentials.json"), r#"{"claudeAiOauth":{"refreshToken":"r"}}"#).unwrap();
         }
         Home { harness: "claude", label: label.into(), dir }
     }

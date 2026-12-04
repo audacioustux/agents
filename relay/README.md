@@ -1151,7 +1151,7 @@ says, for its CLI:
 
 | | claude | omp | puku |
 | --- | --- | --- | --- |
-| an account | a `~/.claude*` dir with a refreshable sign-in | `~/.omp` (`default`) or `~/.omp/profiles/<name>` | a `~/.puku-cli*` dir whose sign-in (below) is refreshable |
+| an account | a `~/.claude*` dir, used while its sign-in is refreshable | `~/.omp` (`default`) or `~/.omp/profiles/<name>` | a `~/.puku-cli*` dir, used while its sign-in (below) is refreshable |
 | selected by | `CLAUDE_CONFIG_DIR` | `OMP_PROFILE` | `PUKU_CONFIG_DIR`, and `APP_NAME` for its sign-in |
 | quota from | `claude -p /usage`, and each session's rate events | `omp usage`, per provider | puku's chat quota (`api-cli.puku.sh`), read by a node script |
 | resume on another account | yes: the transcript is copied | yes: the session lives with the job, not the profile | yes: the transcript is copied |
@@ -1198,8 +1198,12 @@ out, as one whose program is not found is.
 Who a claude directory is signed in as comes from its `.claude.json`
 (`oauthAccount`), read locally, never by a call. relay shows only the plan and
 the first 6 hex characters of a hash of the account id (`Ultra #76de9d`), and
-stores and prints no email, name or raw id. A directory with no account is `not
-signed in` and is never chosen. Two directories signed in as one account are
+stores and prints no email, name or raw id. A directory with no account, or whose
+sign-in cannot renew itself (no refresh token in `.credentials.json`, as a logout
+leaves it), is `not signed in`: it is listed, with the masked address it was last
+signed in as while `.claude.json` still names one, but never read for quota, never
+chosen and never taken for another home's twin. Signing it in makes it an account
+again from its next reading. Two directories signed in as one account are
 shown as `same sign-in as claude:first`; they share one quota (one reading,
 the newest) and one seat budget, so a session on either counts against both.
 omp keeps no identity relay can read, so it shows none.

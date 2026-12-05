@@ -352,6 +352,9 @@ struct Row<'a> {
     same_as: Option<String>,
     state: String,
     running: usize,
+    /// Its seats ([`Room::seats`]; per provider on omp), in a project; outside one, none apply.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seats: Option<usize>,
     meters: Option<&'a Meters>,
     read_at: Option<u64>,
     /// Why the reads since the last good one gave nothing, when they did not: `timed out after 90 s
@@ -408,10 +411,10 @@ struct Judgment {
 
 /// How an account stands for `model`, by the dispatcher's own judgment ([`Room::admit`]): a full
 /// seat is not ready.
-fn judge(room: &Room, a: &Home, model: Option<&str>, limits: &Limits, now: u64) -> Judgment {
-    let h = harness_of(a);
+fn judge(room: &Room, a: &Home, model: Option<&str>, cfg: &Config, now: u64) -> Judgment {
+    let (h, limits) = (harness_of(a), &cfg.limits);
     let st = room.account(&a.key());
-    let admitted = room.admit(limits, a, model, now);
+    let admitted = room.admit(cfg, a, model, now);
     let ready = admitted.is_ok();
     let state = match admitted {
         Ok(_) if !h.caps().quota => "ready (unmetered)".to_owned(),
@@ -801,6 +804,11 @@ fn identity(a: &Home) -> Option<Identity> {
     }
 }
 
+/// The run cell of an account: the sessions on it, and its own seats when they are to be shown (`1/2`).
+fn run_cell(running: usize, seats: Option<usize>) -> String {
+    seats.map_or_else(|| running.to_string(), |n| format!("{running}/{n}"))
+}
+
 /// The state cell of an account, which names its first twin.
 fn state_cell(state: &str, same_as: Option<&String>) -> String {
     match same_as {
@@ -828,6 +836,7 @@ fn machine_wide(room: &Room, now: u64) -> AccountsView {
             same_as: room.twin_of(&key).cloned(),
             identity: identity(a),
             running: room.running_on(&key),
+            seats: None,
             account: key,
             state,
             meters: st.map(|s| &s.meters),
@@ -904,18 +913,21 @@ impl<'a> Judge<'a> {
         let st = room.account(&key);
         // The dispatcher's own judgment, for the configured model and every other one its jobs ask for.
         let model = cfg.harness(a.harness).model;
-        let own = judge(room, a, model.as_deref(), &cfg.limits, now);
+        let own = judge(room, a, model.as_deref(), cfg, now);
         let asked = asked(cfg, a, model.as_ref(), world, others);
         let by_model: Vec<(String, Judgment)> =
-            asked.into_iter().map(|m| (m.clone(), judge(room, a, Some(&m), &cfg.limits, now))).collect();
+            asked.into_iter().map(|m| (m.clone(), judge(room, a, Some(&m), cfg, now))).collect();
         let identity = identity(a);
         let same_as = room.twin_of(&key).cloned();
+        let seats = room.seats(cfg, &key);
+        // On omp the seats are per provider and the sessions of every provider, so the head says them.
+        let shown_seats = Some(seats).filter(|&n| n != cfg.limits.per_account && !accounts::per_provider(a.harness));
         let main = Shown {
             account: account_cell(&key, self.next.as_ref() == Some(&key)),
             state: state_cell(&own.state, same_as.as_ref()),
             room: room_cell(own.score),
             // Twins share their seats: a session on either is a session on both.
-            running: room.running_on(&key).to_string(),
+            running: run_cell(room.running_on(&key), shown_seats),
             ready: own.ready,
             whole: true,
             ..Shown::default()
@@ -926,6 +938,7 @@ impl<'a> Judge<'a> {
         shown.extend(by_model.iter().filter(|(_, j)| differs(j)).map(|(m, j)| self.sub_row(m, j, st)));
         let row = Row {
             running: room.running_on(&key),
+            seats: Some(seats),
             same_as,
             identity,
             account: key,
@@ -996,12 +1009,28 @@ fn view(cfg: &Config, room: &Room, world: &World, others: &[&World], now: u64) -
         shown.extend(lines);
     }
     let names: Vec<_> = cfg.harnesses().iter().map(|h| h.id()).collect();
-    let json = serde_json::json!({
+    let mut json = serde_json::json!({
         "harnesses": names,
         "accounts": rows,
         "next": next.as_ref().map(|(_, a)| a),
     });
-    AccountsView { json, head: head(cfg, next.as_ref()), rows: shown }
+    // The accounts whose seats differ from `per_account`, each sign-in once (twins share them), and a
+    // name `accounts.seats` gives that no account found here has, so a mistyped one is seen.
+    let own: Vec<String> = (room.found().iter().filter(|a| room.twin_of(&a.key()).is_none()))
+        .map(|a| (a.key(), room.seats(cfg, &a.key())))
+        .filter(|&(_, n)| n != cfg.limits.per_account)
+        .map(|(key, n)| format!("{key} {n}"))
+        .collect();
+    let unfound: Vec<&String> =
+        cfg.accounts.seats.keys().filter(|k| room.found().iter().all(|a| a.key() != **k)).collect();
+    for key in &unfound {
+        let state = "not found (accounts.seats)".to_owned();
+        shown.push(Shown { account: account_cell(key, false), state, ..Shown::default() });
+    }
+    json["seatsNotFound"] = serde_json::json!(unfound);
+    let head = head(cfg, next.as_ref());
+    let head = if own.is_empty() { head } else { format!("{head} · own seats: {}", own.join(", ")) };
+    AccountsView { json, head, rows: shown }
 }
 
 #[cfg(test)]
@@ -1267,9 +1296,10 @@ mod tests {
         assert_eq!(ready(&v), [false, false], "{}", v.json);
     }
 
-    /// An account whose `accounts.seats` differ from `limits.per_account` shows its own beside its
-    /// sessions (`1/2`) and in `--json` (`seats`), and the head names it; homes signed in as one
-    /// account share the fewest seats either is given, as they share the sessions.
+    /// An account whose seats differ from `limits.per_account` shows them beside its sessions (`1/2`)
+    /// and at the end of the head; every account's seats are in `--json`. Homes signed in as one
+    /// account share the fewest seats any of them is given, as they share the sessions; on omp the seats
+    /// are per provider, so the head says them; a name no account found here has is a row of its own.
     #[test]
     fn an_account_with_its_own_seats_shows_them() {
         let running = |name: &str| Job {
@@ -1280,19 +1310,25 @@ mod tests {
         };
         let meters: &[_] = &[("seven_day", 0.2, 48)];
         let run = |v: &AccountsView| cells(v).iter().map(|r| r[r.len() - 2].clone()).collect::<Vec<_>>();
+        let seats = |v: &AccountsView| {
+            v.json["accounts"].as_array().unwrap().iter().map(|r| r["seats"].clone()).collect::<Vec<_>>()
+        };
+        let limits = "[limits]\nper_account = 4\n[accounts]\n";
         let (_d, cfg) =
-            claude_cfg("[limits]\nper_account = 4\n[accounts]\nseats = { \"claude:a\" = 2, \"claude:b\" = 4 }\n");
+            claude_cfg(&format!("{limits}seats = {{ \"claude:a\" = 2, \"claude:b\" = 4, \"claude:gone\" = 1 }}\n"));
         let (w, found) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1")]);
         let v = view_of(&cfg, &found, &w, &[]);
-        assert_eq!(run(&v), ["1/2", "0"], "b's seats are per_account's: {}", v.text());
-        assert_eq!((&v.json["accounts"][0]["seats"], &v.json["accounts"][0]["running"]), (&2.into(), &1.into()));
-        assert!(v.json["accounts"][1].get("seats").is_none(), "{}", v.json);
-        assert!(v.head.contains(" · 4 session(s) each, 2 on claude:a · "), "{}", v.head);
-        assert_eq!(ready(&v), [true, true]);
+        assert_eq!(run(&v)[..2], ["1/2", "0"], "b's seats are per_account's: {}", v.text());
+        assert_eq!((seats(&v), &v.json["accounts"][0]["running"]), (vec![2.into(), 4.into()], &1.into()));
+        assert!(v.head.ends_with(" · next pick ▸ claude:b · own seats: claude:a 2"), "{}", v.head);
+        assert_eq!(ready(&v), [true, true, false]);
+        let gone = v.rows.last().unwrap();
+        assert_eq!((gone.account.as_str(), gone.state.as_str()), ("  claude:gone", "not found (accounts.seats)"));
+        assert_eq!(v.json["seatsNotFound"], serde_json::json!(["claude:gone"]));
 
         let (w, found) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1"), running("r2")]);
         let v = view_of(&cfg, &found, &w, &[]);
-        assert_eq!((run(&v), ready(&v)), (vec!["2/2".to_owned(), "0".to_owned()], vec![false, true]));
+        assert_eq!((&run(&v)[..2], &ready(&v)[..2]), (&["2/2".to_owned(), "0".to_owned()][..], &[false, true][..]));
         assert_eq!(v.json["accounts"][0]["state"], "busy (2 of 2 seats)", "{}", v.json);
 
         let dir = tempdir::Dir::new();
@@ -1301,12 +1337,34 @@ mod tests {
             std::fs::create_dir_all(&home).unwrap();
             let json = r#"{"oauthAccount":{"accountUuid":"u-1","emailAddress":"me@fixture.invalid"}}"#;
             std::fs::write(home.join(".claude.json"), json).unwrap();
+            std::fs::write(home.join(".credentials.json"), r#"{"claudeAiOauth":{"refreshToken":"r"}}"#).unwrap();
             Home { harness: "claude", label: label.into(), dir: home }
         };
-        let (_d, cfg) = claude_cfg("[limits]\nper_account = 4\n[accounts]\nseats = { \"claude:b\" = 1 }\n");
+        let (_d, cfg) = claude_cfg(&format!("{limits}seats = {{ \"claude:a\" = 3, \"claude:b\" = 1 }}\n"));
         let (w, _) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1")]);
         let v = view_of(&cfg, &[signed("a"), signed("b")], &w, &[]);
-        assert_eq!((run(&v), ready(&v)), (vec!["1/1".to_owned(), "1/1".to_owned()], vec![false, false]), "{}", v.text());
+        assert_eq!(
+            (run(&v), ready(&v)),
+            (vec!["1/1".to_owned(), "1/1".to_owned()], vec![false, false]),
+            "{}",
+            v.text()
+        );
+        assert!(v.head.ends_with(" · own seats: claude:a 1"), "the twins' one pool, once: {}", v.head);
+
+        let text = "name = \"demo\"\n[limits]\nper_account = 1\n[accounts]\nseats = { \"omp:default\" = 3 }\n\
+                    [harness.omp]\nmodel = \"minimax-code/MiniMax-M3.1-Flash\"\n";
+        let d = tempdir::Dir::new();
+        std::fs::create_dir(d.path().join(".git")).unwrap();
+        let cfg = Config::parse(text, d.path()).unwrap();
+        let on_omp = Job {
+            account: Some(omp().key()),
+            model: Some("minimax-code/MiniMax-M3.1-Flash".into()),
+            provider: "minimax-code".into(),
+            ..running("r")
+        };
+        let v = view_of(&cfg, &[omp()], &world(&[on_omp]), &[]);
+        assert_eq!((run(&v)[0].as_str(), &v.json["accounts"][0]["seats"]), ("1", &3.into()), "{}", v.text());
+        assert!(v.head.ends_with(" · own seats: omp:default 3"), "per provider: said in the head: {}", v.head);
     }
 
     fn claude(label: &str) -> Home {

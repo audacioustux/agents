@@ -468,7 +468,7 @@ pub fn profile_hold(
 /// `room` before the next job is judged. Every job that does not start is held with its reason, by
 /// whichever constraint binds (the project's `max_running` and the load as any other), so each
 /// reaches the `held` hook. What other projects run counts against the machine's pools
-/// (`limits.per_account`, `machine.max_compiling`), never against this project's `max_running`.
+/// (an account's seats, `machine.max_compiling`), never against this project's `max_running`.
 /// `now_us` is bus time, so a profile's daily window can be judged at any moment.
 fn plan(cfg: &Config, room: &mut Room, world: &World, now_us: u64, held: &mut Held) -> Vec<Start> {
     let mut out = Vec::new();
@@ -914,8 +914,8 @@ mod tests {
         };
         let both = [("puku:p", state(0.1)), ("claude:c", state(0.1))];
         let r = room(&both, &World::default());
-        assert!(r.admit(&cfg.limits, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US).is_ok());
-        assert!(r.admit(&cfg.limits, &home("claude", "c"), Some("claude-opus-5-5"), NOW_US).is_ok());
+        assert!(r.admit(&cfg, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US).is_ok());
+        assert!(r.admit(&cfg, &home("claude", "c"), Some("claude-opus-5-5"), NOW_US).is_ok());
         // One running session takes the account's one seat, on any model, as on claude.
         let mut world = World::default();
         let j = Job {
@@ -926,13 +926,13 @@ mod tests {
             ..Job::default()
         };
         world.jobs_mut().insert(j.name.clone(), j);
-        let busy = room(&both, &world).admit(&cfg.limits, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US);
+        let busy = room(&both, &world).admit(&cfg, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US);
         assert_eq!(busy.unwrap_err().busy.as_deref(), Some("busy (1 of 1 seat)"), "no provider in it");
         // At its floor, or never read, it takes nothing.
         let full = room(&[("puku:p", state(0.95))], &World::default());
-        assert!(full.admit(&cfg.limits, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US).unwrap_err().fit.is_some());
+        assert!(full.admit(&cfg, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US).unwrap_err().fit.is_some());
         let unread = room(&[], &World::default());
-        assert!(unread.admit(&cfg.limits, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US).is_err());
+        assert!(unread.admit(&cfg, &home("puku", "p"), Some("puku-ai-2.8"), NOW_US).is_err());
     }
 
     #[test]
@@ -1375,14 +1375,14 @@ mod tests {
             );
             (Config::parse(&text, d.path()).unwrap(), d)
         };
-        // a has by far the most room: only its seats keep the burst off it.
-        let rooms = [("a", 0.1, 24), ("b", 0.6, 144), ("c", 0.6, 144)];
+        // a has by far the most room, and c more than b: only their seats keep the burst off them (by
+        // room alone a takes five or more of the eight; with a alone held to two, c takes four).
+        let rooms = [("a", 0.1, 24), ("b", 0.6, 144), ("c", 0.1, 144)];
         let (world, found) = burst(&rooms, NOW_US - 1, 8);
         let (fewer, _d) = config(16);
         let (starts, held) = plan_among(&fewer, &world, &[], &found);
-        let n = spread(&starts);
-        assert_eq!((starts.len(), n["claude:a"]), (8, 2), "{n:?} {:?}", held.0);
-        assert!(n["claude:c"] <= 3, "{n:?}");
+        let n: Vec<(String, usize)> = spread(&starts).into_iter().collect();
+        assert_eq!(n, [("claude:a".into(), 2), ("claude:b".into(), 3), ("claude:c".into(), 3)], "{:?}", held.0);
 
         let (more, _d) = config(1);
         let (starts, held) = plan_among(&more, &world, &[], &found);
@@ -1398,7 +1398,10 @@ mod tests {
         run_on(&mut other, "theirs", "claude:a");
         other.jobs_mut().get_mut("theirs").unwrap().runner = Some((me, os::start_time(me).unwrap()));
         let (starts, held) = plan_among(&fewer, &world, &[&other], &found);
-        assert_eq!((starts, held.0), (vec![], vec!["j00: no account has room (claude:a busy (2 of 2 seats))".to_owned()]));
+        assert_eq!(
+            (starts, held.0),
+            (vec![], vec!["j00: no account has room (claude:a busy (2 of 2 seats))".to_owned()])
+        );
     }
 
     /// An account whose reading is under way, and whose last reading had more room, is waited for

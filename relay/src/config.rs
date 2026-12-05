@@ -1438,6 +1438,26 @@ mod tests {
         assert_eq!(f("opus"), f("claude-haiku-5-5"), "tiers of one provider are one family");
     }
 
+    /// `accounts.seats` gives an account its own number of seats, above `limits.per_account` or
+    /// below it; a name that is not `harness:label` of a known harness, or no seat at all, is refused.
+    #[test]
+    fn an_accounts_own_seats_are_at_least_one_and_named_harness_label() {
+        let d = repo();
+        let parse = |seats: &str| {
+            Config::parse(&format!("name = \"x\"\n[limits]\nper_account = 4\n[accounts]\nseats = {seats}\n"), d.path())
+        };
+        parse(r#"{ "claude:work" = 1, "omp:default" = 9 }"#).unwrap();
+        for (bad, says) in [
+            (r#"{ work = 2 }"#, r#"accounts.seats entries are harness:label, not "work""#),
+            (r#"{ "claud:work" = 2 }"#, "accounts.seats claud:work: unknown agent: claud"),
+            (r#"{ "claude:work" = 0 }"#, "accounts.seats claude:work must be at least 1"),
+        ] {
+            let err = format!("{:#}", parse(bad).unwrap_err());
+            assert!(err.contains(says), "{bad}: {err}");
+        }
+        assert!(parse(r#"{ "claude:work" = -1 }"#).is_err() && parse(r#"{ "claude:work" = "2" }"#).is_err());
+    }
+
     #[test]
     fn an_escalation_must_name_a_profile_and_never_loop() {
         let mut cfg: Config = toml::from_str("name = \"x\"").unwrap();

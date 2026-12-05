@@ -1361,6 +1361,46 @@ mod tests {
         }
     }
 
+    /// `accounts.seats` gives an account its own number of seats in place of `limits.per_account`, fewer
+    /// or more, counted over every project's sessions as `per_account` is: a burst takes no more of the
+    /// account with the most room than its seats, and a job pinned to it waits for one.
+    #[test]
+    fn an_account_with_its_own_seats_takes_that_many_sessions() {
+        let config = |per_account: usize| {
+            let d = crate::config::tempdir::Dir::new();
+            std::fs::create_dir(d.path().join(".git")).unwrap();
+            let text = format!(
+                "name = \"demo\"\n[limits]\nmin_free_disk_gb = 0\nmax_running = 20\nper_account = {per_account}\n\
+                 [accounts]\nseats = {{ \"claude:a\" = 2, \"claude:c\" = 3 }}\n"
+            );
+            (Config::parse(&text, d.path()).unwrap(), d)
+        };
+        // a has by far the most room: only its seats keep the burst off it.
+        let rooms = [("a", 0.1, 24), ("b", 0.6, 144), ("c", 0.6, 144)];
+        let (world, found) = burst(&rooms, NOW_US - 1, 8);
+        let (fewer, _d) = config(16);
+        let (starts, held) = plan_among(&fewer, &world, &[], &found);
+        let n = spread(&starts);
+        assert_eq!((starts.len(), n["claude:a"]), (8, 2), "{n:?} {:?}", held.0);
+        assert!(n["claude:c"] <= 3, "{n:?}");
+
+        let (more, _d) = config(1);
+        let (starts, held) = plan_among(&more, &world, &[], &found);
+        let n: Vec<(String, usize)> = spread(&starts).into_iter().collect();
+        assert_eq!(n, [("claude:a".into(), 2), ("claude:b".into(), 1), ("claude:c".into(), 3)], "{:?}", held.0);
+
+        // Pinned to a, whose two seats hold a session of ours and a live one of another project's.
+        let (mut world, found) = burst(&rooms, NOW_US - 1, 1);
+        world.jobs_mut().get_mut("j00").unwrap().pinned = Some("claude:a".into());
+        run_on(&mut world, "ours", "claude:a");
+        let me = std::process::id();
+        let mut other = World::default();
+        run_on(&mut other, "theirs", "claude:a");
+        other.jobs_mut().get_mut("theirs").unwrap().runner = Some((me, os::start_time(me).unwrap()));
+        let (starts, held) = plan_among(&fewer, &world, &[&other], &found);
+        assert_eq!((starts, held.0), (vec![], vec!["j00: no account has room (claude:a busy (2 of 2 seats))".to_owned()]));
+    }
+
     /// An account whose reading is under way, and whose last reading had more room, is waited for
     /// a while rather than letting the account read a moment ago take the burst; never past the
     /// wait, never for an account at its floor when last read, one whose read failed, one with less

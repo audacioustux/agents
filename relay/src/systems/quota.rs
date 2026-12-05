@@ -1267,6 +1267,48 @@ mod tests {
         assert_eq!(ready(&v), [false, false], "{}", v.json);
     }
 
+    /// An account whose `accounts.seats` differ from `limits.per_account` shows its own beside its
+    /// sessions (`1/2`) and in `--json` (`seats`), and the head names it; homes signed in as one
+    /// account share the fewest seats either is given, as they share the sessions.
+    #[test]
+    fn an_account_with_its_own_seats_shows_them() {
+        let running = |name: &str| Job {
+            name: name.into(),
+            status: Status::Running,
+            account: Some("claude:a".into()),
+            ..Job::default()
+        };
+        let meters: &[_] = &[("seven_day", 0.2, 48)];
+        let run = |v: &AccountsView| cells(v).iter().map(|r| r[r.len() - 2].clone()).collect::<Vec<_>>();
+        let (_d, cfg) =
+            claude_cfg("[limits]\nper_account = 4\n[accounts]\nseats = { \"claude:a\" = 2, \"claude:b\" = 4 }\n");
+        let (w, found) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1")]);
+        let v = view_of(&cfg, &found, &w, &[]);
+        assert_eq!(run(&v), ["1/2", "0"], "b's seats are per_account's: {}", v.text());
+        assert_eq!((&v.json["accounts"][0]["seats"], &v.json["accounts"][0]["running"]), (&2.into(), &1.into()));
+        assert!(v.json["accounts"][1].get("seats").is_none(), "{}", v.json);
+        assert!(v.head.contains(" · 4 session(s) each, 2 on claude:a · "), "{}", v.head);
+        assert_eq!(ready(&v), [true, true]);
+
+        let (w, found) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1"), running("r2")]);
+        let v = view_of(&cfg, &found, &w, &[]);
+        assert_eq!((run(&v), ready(&v)), (vec!["2/2".to_owned(), "0".to_owned()], vec![false, true]));
+        assert_eq!(v.json["accounts"][0]["state"], "busy (2 of 2 seats)", "{}", v.json);
+
+        let dir = tempdir::Dir::new();
+        let signed = |label: &str| {
+            let home = dir.path().join(label);
+            std::fs::create_dir_all(&home).unwrap();
+            let json = r#"{"oauthAccount":{"accountUuid":"u-1","emailAddress":"me@fixture.invalid"}}"#;
+            std::fs::write(home.join(".claude.json"), json).unwrap();
+            Home { harness: "claude", label: label.into(), dir: home }
+        };
+        let (_d, cfg) = claude_cfg("[limits]\nper_account = 4\n[accounts]\nseats = { \"claude:b\" = 1 }\n");
+        let (w, _) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1")]);
+        let v = view_of(&cfg, &[signed("a"), signed("b")], &w, &[]);
+        assert_eq!((run(&v), ready(&v)), (vec!["1/1".to_owned(), "1/1".to_owned()], vec![false, false]), "{}", v.text());
+    }
+
     fn claude(label: &str) -> Home {
         Home { harness: "claude", label: label.into(), dir: PathBuf::from("/c") }
     }

@@ -685,6 +685,10 @@ pub struct Accounts {
     /// recorded as timed out. At least [`MIN_READ_SECS`]. `claude -p /usage` also reads this machine's
     /// local sessions, so a heavy account under load is slow (58 s measured at load 77).
     pub read_secs: u64,
+    /// Accounts with seats of their own, by `harness:label` (`{ "claude:work" = 2 }`), in place of
+    /// `limits.per_account`, fewer or more: how many sessions on one, every project's counted, leave
+    /// this project's next one no room there ([`crate::systems::dispatch::Room::seats`]).
+    pub seats: BTreeMap<String, usize>,
 }
 
 /// The default of `accounts.read_secs`: three times the 58 s one heavy account took at load 77.
@@ -696,7 +700,7 @@ pub const MIN_READ_SECS: u64 = 30;
 
 impl Default for Accounts {
     fn default() -> Self {
-        Self { exclude: Vec::new(), read_secs: DEFAULT_READ_SECS }
+        Self { exclude: Vec::new(), read_secs: DEFAULT_READ_SECS, seats: BTreeMap::new() }
     }
 }
 
@@ -1074,6 +1078,21 @@ impl Config {
             self.accounts.read_secs >= MIN_READ_SECS,
             "accounts.read_secs must be at least {MIN_READ_SECS}: a quota read cannot finish sooner on a loaded machine"
         );
+        for (key, &seats) in &self.accounts.seats {
+            let Some((harness, _)) = key.split_once(':').filter(|(_, label)| !label.is_empty()) else {
+                bail!("accounts.seats entries are harness:label, not {key:?}");
+            };
+            crate::harness::by_id(harness).map_err(|e| anyhow::anyhow!("accounts.seats {key}: {e}"))?;
+            ensure!(
+                seats >= 1,
+                "accounts.seats {key} must be at least 1: to start nothing on it, run `relay quota disable {key}` \
+                 or list it in accounts.exclude"
+            );
+            ensure!(
+                !self.accounts.exclude.contains(key),
+                "accounts.seats names {key}, which accounts.exclude leaves out: remove it from one of them"
+            );
+        }
         ensure!(self.session.max_hours > 0.0, "session.max_hours must be positive");
         ensure!(
             self.session.env_shell_attempt_secs >= MIN_ENV_SHELL_ATTEMPT_SECS,
@@ -1436,6 +1455,34 @@ mod tests {
         assert_eq!(f("stub/m1"), "stub", "unknown: its provider");
         assert_eq!(f("llama-9"), "llama", "unknown and bare: its first word");
         assert_eq!(f("opus"), f("claude-haiku-5-5"), "tiers of one provider are one family");
+    }
+
+    /// `accounts.seats` gives an account its own number of seats, above `limits.per_account` or
+    /// below it; a name that is not `harness:label` of a known harness, or no seat at all, is refused.
+    #[test]
+    fn an_accounts_own_seats_are_at_least_one_and_named_harness_label() {
+        let d = repo();
+        let parse = |seats: &str| {
+            Config::parse(&format!("name = \"x\"\n[limits]\nper_account = 4\n[accounts]\nseats = {seats}\n"), d.path())
+        };
+        let seats = parse(r#"{ "claude:work" = 1, "omp:default" = 9 }"#).unwrap().accounts.seats;
+        assert_eq!(seats, BTreeMap::from([("claude:work".to_owned(), 1), ("omp:default".to_owned(), 9)]));
+        for (bad, says) in [
+            ("{ work = 2 }", r#"accounts.seats entries are harness:label, not "work""#),
+            (r#"{ "claud:work" = 2 }"#, "accounts.seats claud:work: unknown agent: claud"),
+            (r#"{ "claude:work" = 0 }"#, "accounts.seats claude:work must be at least 1"),
+            (r#"{ "claude:" = 2 }"#, r#"accounts.seats entries are harness:label, not "claude:""#),
+            (
+                "{ \"claude:work\" = 2 }\nexclude = [\"claude:work\"]",
+                "accounts.seats names claude:work, which accounts.exclude leaves out",
+            ),
+        ] {
+            let err = format!("{:#}", parse(bad).unwrap_err());
+            assert!(err.contains(says), "{bad}: {err}");
+        }
+        for bad in ["-1", "2.5", "\"2\""] {
+            assert!(parse(&format!(r#"{{ "claude:work" = {bad} }}"#)).is_err(), "{bad}");
+        }
     }
 
     #[test]

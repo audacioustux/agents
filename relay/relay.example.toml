@@ -10,7 +10,7 @@ repo = "."
 
 [limits]
 max_running = 2          # sessions at once, over all accounts of all harnesses
-per_account = 1          # sessions at once on one account (omp: on one provider of it)
+per_account = 1          # sessions at once on one account (omp: on one provider of it), unless accounts.seats gives it its own
 floor = 0.9              # an account at this utilization of any meter that governs the job takes no new session
 # floor_near_reset = { within_hours = 12, floor = 0.98 }  # a meter that resets within 12h has this floor instead
 budget_usd = 10.0        # spend cap per attempt, enforced by relay for every harness
@@ -28,6 +28,8 @@ max_retries = 1          # automatic retries for a session that died with no out
 # ~/.omp, omp:work for ~/.omp/profiles/work, puku:work for ~/.puku-cli.work). These are never used:
 exclude = []
 read_secs = 180   # how long one account's quota read may run before it is recorded as timed out (at least 30)
+# An account's own number of seats, in place of limits.per_account, fewer or more (see README, Harnesses and accounts):
+# seats = { "claude:work" = 2 }
 
 # One table per harness, all with the same keys. A harness is enabled by
 # default when its program is found: `program`, else the path relay recorded

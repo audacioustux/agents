@@ -90,7 +90,7 @@ fn to_read(room: &Room, world: &World, select: &Select<'_>, now: u64) -> Vec<Hom
     let mut todo: Vec<Home> = room
         .found()
         .iter()
-        .filter(|a| harness_of(a).caps().quota && !state(a).is_some_and(|s| s.unsigned))
+        .filter(|a| harness_of(a).caps().quota && state(a).is_none_or(|s| s.unsigned.is_none()))
         .filter(|a| !only_stale || accounts::due(harness_of(a), state(a), now))
         .filter(|a| !only_wanted || wanted(world, a))
         .filter(|a| only.is_none_or(|keys| keys.contains(&a.key())))
@@ -455,6 +455,10 @@ fn refusal_cell(r: &accounts::Refusal, st: Option<&AccountState>, now: u64) -> S
         accounts::Refusal::Limited => {
             format!("limited until {}", accounts::fmt_time(st.and_then(|s| s.limited_until).unwrap_or(0)))
         }
+        accounts::Refusal::NotSignedIn => match st.and_then(|s| s.unsigned).and_then(|u| u.since) {
+            Some(since) => format!("not signed in since {}", accounts::fmt_time(since)),
+            None => r.describe(),
+        },
         accounts::Refusal::Stale(why) => {
             let ago = st.and_then(|s| s.read_at).map(|t| crate::systems::view::ago(now, t));
             match (why, ago) {

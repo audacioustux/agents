@@ -427,6 +427,12 @@ pub trait Harness: Sync + fmt::Debug {
     fn sign_in(&self, _home: &Home) -> SignIn {
         SignIn::Unknown
     }
+    /// When the file that keeps the home's sign-in was last written (Unix seconds), when it has
+    /// one: for a home signed out, the time since which it has been at least
+    /// ([`crate::world::Unsigned`]).
+    fn sign_in_written(&self, _home: &Home) -> Option<i64> {
+        None
+    }
     /// A masked hint of the address the home is signed in as ([`mask_email`], `so..e@e.com`), for a
     /// view to show its owner beside the account's name. The full address never leaves the
     /// implementation: only the mask is returned. Read from the home's files when the view is drawn

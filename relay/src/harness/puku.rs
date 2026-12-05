@@ -137,9 +137,13 @@ pub struct PukuSession;
 
 impl Account for PukuSession {
     fn can_refresh(&self, home: &Home) -> bool {
-        read_json(&SignInPlace::of(home).file())
+        read_json(&self.credentials(home))
             .and_then(|v| v.get("refreshToken").and_then(Value::as_str).map(|t| !t.is_empty()))
             .unwrap_or(false)
+    }
+
+    fn credentials(&self, home: &Home) -> PathBuf {
+        SignInPlace::of(home).file()
     }
 
     fn sign_in(&self, home: &Home) -> SignIn {

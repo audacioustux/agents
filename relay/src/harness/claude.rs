@@ -52,6 +52,8 @@ pub trait Account: Sync + fmt::Debug {
     /// Whether the home's sign-in can renew itself. One that cannot expires within hours, and one
     /// logged out has nothing to renew: either is signed out ([`ClaudeCode::sign_in`]).
     fn can_refresh(&self, home: &Home) -> bool;
+    /// The file that keeps the home's renewable sign-in, which [`Self::can_refresh`] reads.
+    fn credentials(&self, home: &Home) -> PathBuf;
     fn sign_in(&self, home: &Home) -> SignIn;
     /// The masked address the home is signed in as, read for a view alone ([`Harness::email_hint`]).
     fn email_hint(&self, _home: &Home) -> Option<String> {
@@ -123,9 +125,13 @@ pub struct ClaudeAccount;
 
 impl Account for ClaudeAccount {
     fn can_refresh(&self, home: &Home) -> bool {
-        read_json(&home.dir.join(".credentials.json"))
+        read_json(&self.credentials(home))
             .and_then(|v| v.pointer("/claudeAiOauth/refreshToken").and_then(Value::as_str).map(|t| !t.is_empty()))
             .unwrap_or(false)
+    }
+
+    fn credentials(&self, home: &Home) -> PathBuf {
+        home.dir.join(".credentials.json")
     }
 
     fn sign_in(&self, home: &Home) -> SignIn {
@@ -358,6 +364,11 @@ impl Harness for ClaudeCode {
             return SignIn::Out;
         }
         self.account.sign_in(home)
+    }
+
+    fn sign_in_written(&self, home: &Home) -> Option<i64> {
+        let written = std::fs::metadata(self.account.credentials(home)).and_then(|m| m.modified()).ok()?;
+        jiff::Timestamp::try_from(written).ok().map(jiff::Timestamp::as_second)
     }
 
     fn email_hint(&self, home: &Home) -> Option<String> {

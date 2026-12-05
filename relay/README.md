@@ -1201,8 +1201,10 @@ the first 6 hex characters of a hash of the account id (`Ultra #76de9d`), and
 stores and prints no email, name or raw id. A directory with no account, or whose
 sign-in cannot renew itself (no refresh token in `.credentials.json`, as a logout
 leaves it), is `not signed in`: it is listed, with the masked address it was last
-signed in as while `.claude.json` still names one, but never read for quota, never
-chosen and never taken for another home's twin. Signing it in makes it an account
+signed in as while `.claude.json` still names one, and when `.credentials.json` was
+last written, which a logout does (`not signed in since Dec 4 18:28 +06`; no time
+when there is no such file), but never read for quota, never chosen and never taken
+for another home's twin. Signing it in makes it an account
 again from its next reading. Two directories signed in as one account are
 shown as `same sign-in as claude:first`; they share one quota (one reading,
 the newest) and one seat budget, so a session on either counts against both.

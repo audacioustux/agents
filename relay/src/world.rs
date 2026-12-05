@@ -473,7 +473,16 @@ pub struct AccountState {
     /// The home holds no signed-in account. Learned from its files on every
     /// pass (`accounts::settle`), never from the bus.
     #[serde(skip)]
-    pub unsigned: bool,
+    pub unsigned: Option<Unsigned>,
+}
+
+/// A home that holds no signed-in account ([`AccountState::unsigned`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unsigned {
+    /// Unix seconds its sign-in file was last written, when it has one
+    /// ([`crate::harness::Harness::sign_in_written`]): a logout writes it, so the
+    /// home has held no sign-in since then at least.
+    pub since: Option<i64>,
 }
 
 impl Default for AccountState {
@@ -488,7 +497,7 @@ impl Default for AccountState {
             failing: None,
             limited_until: None,
             sign_in: None,
-            unsigned: false,
+            unsigned: None,
         }
     }
 }

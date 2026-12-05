@@ -1166,6 +1166,56 @@ mod tests {
         }
     }
 
+    /// A home logged out of its account dropped out of `quota show` altogether, so it looked missing
+    /// rather than signed out: its `.credentials.json` held no OAuth sign-in, or there was none, while
+    /// its `.claude.json` still named the account. Every home discovery finds is listed, such a one
+    /// as not signed in, in the table and in `--json`: since its credentials were last written (a
+    /// logout writes them) when it has them.
+    #[test]
+    fn a_home_with_no_login_is_listed_as_not_signed_in() {
+        use crate::harness::Harness as _;
+        let d = tempdir::Dir::new();
+        let homes = [
+            ("in", "u-1", Some(r#"{"claudeAiOauth":{"refreshToken":"r"}}"#)),
+            ("nooauth", "u-2", Some(r#"{"mcpOAuth":{}}"#)),
+            ("none", "u-3", None),
+        ];
+        let logged_out = secs(NOW) - 86_400;
+        for (label, uuid, credentials) in homes {
+            let dir = d.path().join(format!(".claude.{label}"));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(".claude.json"), format!(r#"{{"oauthAccount":{{"accountUuid":"{uuid}"}}}}"#))
+                .unwrap();
+            if let Some(c) = credentials {
+                std::fs::write(dir.join(".credentials.json"), c).unwrap();
+                let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(logged_out.cast_unsigned());
+                std::fs::File::open(dir.join(".credentials.json")).unwrap().set_modified(at).unwrap();
+            }
+        }
+        let found = crate::harness::claude::Claude.homes(d.path());
+        let mut w = World::default();
+        accounts::settle(&mut w, &found);
+        let (_c, cfg) = claude_cfg("");
+        let v = view_of(&cfg, &found, &w, &[]);
+        let rows: Vec<(&str, &str)> = v.json["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| (r["account"].as_str().unwrap(), r["state"].as_str().unwrap()))
+            .collect();
+        let since = format!("not signed in since {}", accounts::fmt_time(logged_out));
+        let expected = [
+            ("claude:none", "not signed in (sign in, then: relay quota refresh)".to_owned()),
+            ("claude:nooauth", since),
+        ];
+        assert_eq!(rows.iter().map(|(a, _)| *a).collect::<Vec<_>>(), ["claude:in", "claude:none", "claude:nooauth"]);
+        assert!(!rows[0].1.starts_with("not signed in"), "claude:in is signed in: {}", rows[0].1);
+        for ((account, state), (want_account, want)) in rows[1..].iter().zip(&expected) {
+            assert_eq!((*account, *state), (*want_account, want.as_str()), "{}", v.json);
+            assert!(v.text().lines().any(|l| l.contains(account) && l.contains(want.as_str())), "{}", v.text());
+        }
+    }
+
     /// The owner's ask of 2026-11-11: each Claude account's email beside its name, read from its
     /// home when shown, and only then; a home with none shows nothing.
     #[test]

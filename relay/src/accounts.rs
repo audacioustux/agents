@@ -127,7 +127,12 @@ pub fn settle(world: &mut World, found: &[Home]) {
         let key = home.key();
         let current = sign_in(home);
         let a = world.accounts.entry(key).or_default();
-        a.unsigned = (current == SignIn::Out).then(|| Unsigned { since: harness_of(home).sign_in_written(home) });
+        a.unsigned = (current == SignIn::Out).then(|| {
+            // A reading after that time says it is not when the home was signed out (a file moved
+            // into place keeps its own time).
+            let since = harness_of(home).signed_out_since(home).filter(|&t| a.read_at.is_none_or(|r| secs(r) <= t));
+            Unsigned { since }
+        });
         if let SignIn::As(id) = &current
             && a.sign_in.as_ref().is_some_and(|s| *s != id.stamp)
         {

@@ -479,9 +479,8 @@ pub struct AccountState {
 /// A home that holds no signed-in account ([`AccountState::unsigned`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unsigned {
-    /// Unix seconds its sign-in file was last written, when it has one
-    /// ([`crate::harness::Harness::sign_in_written`]): a logout writes it, so the
-    /// home has held no sign-in since then at least.
+    /// Unix seconds since when, at least, its files say it has held none, when they say
+    /// ([`crate::harness::Harness::signed_out_since`]).
     pub since: Option<i64>,
 }
 

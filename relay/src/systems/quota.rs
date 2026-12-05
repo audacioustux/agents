@@ -1175,15 +1175,20 @@ mod tests {
     /// rather than signed out: its `.credentials.json` held no OAuth sign-in, or there was none, while
     /// its `.claude.json` still named the account. Every home discovery finds is listed, such a one
     /// as not signed in, in the table and in `--json`: since its credentials were last written (a
-    /// logout writes them) when it has them.
+    /// logout takes the sign-in out of them) when they hold none, but not when they can still renew
+    /// (`.claude.json` names no account), nor when the account was read after that time (a file
+    /// moved into place keeps its own).
     #[test]
     fn a_home_with_no_login_is_listed_as_not_signed_in() {
         use crate::harness::Harness as _;
         let d = tempdir::Dir::new();
+        let (renews, blank) = (Some(r#"{"claudeAiOauth":{"refreshToken":"r"}}"#), Some(r#"{"mcpOAuth":{}}"#));
         let homes = [
-            ("in", "u-1", Some(r#"{"claudeAiOauth":{"refreshToken":"r"}}"#)),
-            ("nooauth", "u-2", Some(r#"{"mcpOAuth":{}}"#)),
+            ("in", "u-1", renews),
+            ("noaccount", "", renews),
             ("none", "u-3", None),
+            ("nooauth", "u-2", blank),
+            ("swapped", "u-4", blank),
         ];
         let logged_out = secs(NOW) - 86_400;
         for (label, uuid, credentials) in homes {
@@ -1199,6 +1204,8 @@ mod tests {
         }
         let found = crate::harness::claude::Claude.homes(d.path());
         let mut w = World::default();
+        let read = AccountState { read_at: Some((logged_out + 60).cast_unsigned() * 1_000_000), ..Default::default() };
+        w.accounts.insert("claude:swapped".into(), read);
         accounts::settle(&mut w, &found);
         let (_c, cfg) = claude_cfg("");
         let v = view_of(&cfg, &found, &w, &[]);
@@ -1208,12 +1215,18 @@ mod tests {
             .iter()
             .map(|r| (r["account"].as_str().unwrap(), r["state"].as_str().unwrap()))
             .collect();
-        let since = format!("not signed in since {}", accounts::fmt_time(logged_out));
+        let (since, no_time) = (
+            format!("not signed in since {}", accounts::fmt_time(logged_out)),
+            "not signed in (sign in, then: relay quota refresh)".to_owned(),
+        );
         let expected = [
-            ("claude:none", "not signed in (sign in, then: relay quota refresh)".to_owned()),
+            ("claude:noaccount", no_time.clone()),
+            ("claude:none", no_time.clone()),
             ("claude:nooauth", since),
+            ("claude:swapped", no_time),
         ];
-        assert_eq!(rows.iter().map(|(a, _)| *a).collect::<Vec<_>>(), ["claude:in", "claude:none", "claude:nooauth"]);
+        let listed: Vec<&str> = rows.iter().map(|(a, _)| *a).collect();
+        assert_eq!(listed, ["claude:in", "claude:noaccount", "claude:none", "claude:nooauth", "claude:swapped"]);
         assert!(!rows[0].1.starts_with("not signed in"), "claude:in is signed in: {}", rows[0].1);
         for ((account, state), (want_account, want)) in rows[1..].iter().zip(&expected) {
             assert_eq!((*account, *state), (*want_account, want.as_str()), "{}", v.json);

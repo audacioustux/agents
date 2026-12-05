@@ -54,6 +54,10 @@ pub trait Account: Sync + fmt::Debug {
     fn can_refresh(&self, home: &Home) -> bool;
     /// The file that keeps the home's renewable sign-in, which [`Self::can_refresh`] reads.
     fn credentials(&self, home: &Home) -> PathBuf;
+    /// [`Harness::signed_out_since`], when the CLI's logout leaves a mark that says when.
+    fn signed_out_since(&self, _home: &Home) -> Option<i64> {
+        None
+    }
     fn sign_in(&self, home: &Home) -> SignIn;
     /// The masked address the home is signed in as, read for a view alone ([`Harness::email_hint`]).
     fn email_hint(&self, _home: &Home) -> Option<String> {
@@ -132,6 +136,18 @@ impl Account for ClaudeAccount {
 
     fn credentials(&self, home: &Home) -> PathBuf {
         home.dir.join(".credentials.json")
+    }
+
+    /// When `.credentials.json` was last written, if it holds no renewable sign-in: a logout takes
+    /// the sign-in out of it (and deletes it when nothing else is left), and nothing renews a
+    /// sign-in that is not there, so it has held none since then at least. A file that can still
+    /// renew says nothing about a sign-out.
+    fn signed_out_since(&self, home: &Home) -> Option<i64> {
+        if self.can_refresh(home) {
+            return None;
+        }
+        let written = std::fs::metadata(self.credentials(home)).and_then(|m| m.modified()).ok()?;
+        jiff::Timestamp::try_from(written).ok().map(jiff::Timestamp::as_second)
     }
 
     fn sign_in(&self, home: &Home) -> SignIn {
@@ -366,9 +382,8 @@ impl Harness for ClaudeCode {
         self.account.sign_in(home)
     }
 
-    fn sign_in_written(&self, home: &Home) -> Option<i64> {
-        let written = std::fs::metadata(self.account.credentials(home)).and_then(|m| m.modified()).ok()?;
-        jiff::Timestamp::try_from(written).ok().map(jiff::Timestamp::as_second)
+    fn signed_out_since(&self, home: &Home) -> Option<i64> {
+        self.account.signed_out_since(home)
     }
 
     fn email_hint(&self, home: &Home) -> Option<String> {

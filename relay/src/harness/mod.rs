@@ -427,10 +427,9 @@ pub trait Harness: Sync + fmt::Debug {
     fn sign_in(&self, _home: &Home) -> SignIn {
         SignIn::Unknown
     }
-    /// When the file that keeps the home's sign-in was last written (Unix seconds), when it has
-    /// one: for a home signed out, the time since which it has been at least
-    /// ([`crate::world::Unsigned`]).
-    fn sign_in_written(&self, _home: &Home) -> Option<i64> {
+    /// Since when (Unix seconds) the home's files say it has held no sign-in, when they say:
+    /// at least since then ([`crate::world::Unsigned`]).
+    fn signed_out_since(&self, _home: &Home) -> Option<i64> {
         None
     }
     /// A masked hint of the address the home is signed in as ([`mask_email`], `so..e@e.com`), for a

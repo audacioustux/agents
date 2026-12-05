@@ -1364,16 +1364,18 @@ They are counted as `per_account`'s are (every project's sessions on the account
 omp, on each provider), so a burst puts at most two sessions on `claude:work` however
 much room it has, the rest going to the other accounts, and a job pinned to it waits for
 one of them (`claude:work busy (2 of 2 seats)`). Homes signed in as one account share
-the fewest seats any of them is given. Like `per_account`, it binds only the project
-whose config says it: another project's dispatcher starts sessions there up to its own
-number, so give the account its seats in every project that may use it. `quota show`
-and the board end the head with the accounts whose seats differ from `per_account`
-(`own seats: claude:work 2`) and show them beside the account's sessions under `run`
-(`1/2`; not on omp, whose `run` counts every provider's sessions); `--json` gives every
-account's `seats`. A name no account found here has is a row of its own, `not found
-(accounts.seats)` (in `--json`, `seatsNotFound`). An entry is `harness:label` of a
-known harness, not one `accounts.exclude` leaves out, and at least 1: `relay quota
-disable` is how an account takes none.
+the fewest seats `accounts.seats` gives any of them (listing one is enough). Like
+`per_account`, it binds only the project whose config says it: another project's
+dispatcher starts sessions there up to its own number, so give the account its seats
+in every project that may use it. `quota show` and the board end the head with the
+accounts whose seats differ from `per_account` (`own seats: claude:work 2`) and show
+them beside the account's sessions under `run` (`1/2`; not on omp, whose `run` counts
+every provider's sessions); a project's `--json` gives every account's `seats` (the
+machine-wide board has no project config to take them from). A name no account found
+here has is a row of its own, `not found (accounts.seats)` (in `--json`,
+`seatsNotFound`). An entry is `harness:label` of a known harness, not one
+`accounts.exclude` leaves out, and at least 1: `relay quota disable` is how an account
+takes none.
 
 When a session hits a limit, its account is closed until two minutes after the
 stated reset (or for 15 minutes if none is stated), and the job goes back in

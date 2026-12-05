@@ -619,7 +619,7 @@ pub struct AccountsView {
     pub json: serde_json::Value,
     pub head: String,
     /// A row per account, each followed by a sub-row per other meter, then per other model its
-    /// jobs ask for.
+    /// jobs ask for; then a row per name `accounts.seats` gives that no account found has.
     pub rows: Vec<Shown>,
 }
 
@@ -1298,7 +1298,7 @@ mod tests {
 
     /// An account whose seats differ from `limits.per_account` shows them beside its sessions (`1/2`)
     /// and at the end of the head; every account's seats are in `--json`. Homes signed in as one
-    /// account share the fewest seats any of them is given, as they share the sessions; on omp the seats
+    /// account share the fewest seats `accounts.seats` gives any of them, as they share the sessions; on omp the seats
     /// are per provider, so the head says them; a name no account found here has is a row of its own.
     #[test]
     fn an_account_with_its_own_seats_shows_them() {
@@ -1340,16 +1340,15 @@ mod tests {
             std::fs::write(home.join(".credentials.json"), r#"{"claudeAiOauth":{"refreshToken":"r"}}"#).unwrap();
             Home { harness: "claude", label: label.into(), dir: home }
         };
-        let (_d, cfg) = claude_cfg(&format!("{limits}seats = {{ \"claude:a\" = 3, \"claude:b\" = 1 }}\n"));
-        let (w, _) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1")]);
-        let v = view_of(&cfg, &[signed("a"), signed("b")], &w, &[]);
-        assert_eq!(
-            (run(&v), ready(&v)),
-            (vec!["1/1".to_owned(), "1/1".to_owned()], vec![false, false]),
-            "{}",
-            v.text()
-        );
-        assert!(v.head.ends_with(" · own seats: claude:a 1"), "the twins' one pool, once: {}", v.head);
+        // Both ways round, so neither the order of the map nor "the last one wins" passes for the fewest.
+        for twins in ["\"claude:a\" = 3, \"claude:b\" = 1", "\"claude:a\" = 1, \"claude:b\" = 3"] {
+            let (_d, cfg) = claude_cfg(&format!("{limits}seats = {{ {twins} }}\n"));
+            let (w, _) = claude_world(&[("a", meters), ("b", meters)], NOW - 1, &[running("r1")]);
+            let v = view_of(&cfg, &[signed("a"), signed("b")], &w, &[]);
+            let both_full = (vec!["1/1".to_owned(), "1/1".to_owned()], vec![false, false]);
+            assert_eq!((run(&v), ready(&v)), both_full, "{twins}: {}", v.text());
+            assert!(v.head.ends_with(" · own seats: claude:a 1"), "the twins' one pool, once: {}", v.head);
+        }
 
         let text = "name = \"demo\"\n[limits]\nper_account = 1\n[accounts]\nseats = { \"omp:default\" = 3 }\n\
                     [harness.omp]\nmodel = \"minimax-code/MiniMax-M3.1-Flash\"\n";

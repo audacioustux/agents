@@ -312,7 +312,8 @@ impl Room {
 
     /// The seats of the account `key`: how many sessions on it, every project's counted, leave this
     /// project's next one no room there. `accounts.seats` for it, else `limits.per_account`. Homes
-    /// signed in as one account share one seat pool, so they share the fewest seats any of them is given.
+    /// signed in as one account share one seat pool, so they share the fewest seats `accounts.seats`
+    /// gives any of them (one listed is enough: they are one account).
     pub fn seats(&self, cfg: &Config, key: &str) -> usize {
         let pool = accounts::seat(&self.twins, key);
         let own = cfg.accounts.seats.iter().filter(|(k, _)| accounts::seat(&self.twins, k) == pool);

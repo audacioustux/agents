@@ -440,6 +440,11 @@ fn launch(
     };
     layer_env(ctx, job, Phase::Session, &mut inv, dev);
     inv.write_files(&work.inbox).context("writing the prompt file")?;
+    // At every launch, not only at the clone's making: a clone made before `session.skills` was set,
+    // or whose branch has since dropped a directory it tracked, gets the skills shown all the same.
+    if let Some(repo) = &work.clone {
+        exclude(repo.path(), &ctx.cfg.session.skills).context("excluding session.skills in the clone")?;
+    }
     let mounts = Mounts {
         home: seat.home,
         workdir: work.clone.as_ref().map(SessionRepo::path),
@@ -1397,7 +1402,6 @@ fn clone(
         switch.args(["switch", "--quiet", "-c", &branch]).args(start.as_deref());
         ok(&mut switch, "git switch")?;
         ok(Ctx::git(&dir).args(["remote", "set-url", "--push", "origin", "relay-jobs-do-not-push"]), "git remote")?;
-        exclude(&dir, &ctx.cfg.session.skills).context("excluding session.skills in the clone")?;
         // Where the branch started, for a job that starts fresh: the revert control runs the check here.
         Ok(if ran { None } else { checkpoint_rev(&dir, "HEAD") })
     })();
@@ -1407,20 +1411,24 @@ fn clone(
     made.map(|base| (SessionRepo::new(dir), branch, base))
 }
 
-/// Adds each of `skills` the new clone `dir` lacks to its `.git/info/exclude`, so git there ignores
+/// Adds each of `skills` the clone `dir` lacks to its `.git/info/exclude`, once, so git there ignores
 /// the repository's copy the sandbox shows in its place, whatever the project's own ignore rules say.
 /// One its branch tracks is left alone: that one is the job's to change.
 fn exclude(dir: &Path, skills: &[PathBuf]) -> std::io::Result<()> {
-    let missing: Vec<&PathBuf> = skills.iter().filter(|p| !dir.join(p).exists()).collect();
+    let file = dir.join(".git/info/exclude");
+    let had = std::fs::read_to_string(&file).unwrap_or_default();
+    let missing: Vec<String> = (skills.iter().filter(|p| !dir.join(p).exists()))
+        .map(|p| format!("/{}/", p.display()))
+        .filter(|rule| !had.lines().any(|l| l == rule))
+        .collect();
     if missing.is_empty() {
         return Ok(());
     }
-    let info = dir.join(".git/info");
-    std::fs::create_dir_all(&info)?;
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(info.join("exclude"))?;
-    writeln!(file)?;
-    for p in missing {
-        writeln!(file, "/{}/", p.display())?;
+    std::fs::create_dir_all(dir.join(".git/info"))?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&file)?;
+    writeln!(f)?;
+    for rule in missing {
+        writeln!(f, "{rule}")?;
     }
     Ok(())
 }
@@ -1460,6 +1468,11 @@ mod exclude_tests {
             git(&["status", "--porcelain", "--untracked-files=all"]),
             "A  .omp/skills/a.md\n?? .omp/skills/b.md\n"
         );
+        // At the next launch, the shown directory gone again: the rule is not added twice.
+        std::fs::remove_dir_all(dir.join(".claude/skills")).unwrap();
+        super::exclude(dir, &[PathBuf::from(".claude/skills")]).unwrap();
+        let rules = std::fs::read_to_string(dir.join(".git/info/exclude")).unwrap();
+        assert_eq!(rules.matches("/.claude/skills/").count(), 1, "{rules}");
     }
 }
 

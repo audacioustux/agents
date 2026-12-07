@@ -702,6 +702,48 @@ pub const DEFAULT_READ_SECS: u64 = 180;
 /// a server can answer on a loaded machine, so every read would time out.
 pub const MIN_READ_SECS: u64 = 30;
 
+impl Accounts {
+    /// What `[accounts]` gets wrong on its own: names that are not harness:label, a name listed
+    /// both to use and to leave out, too few seats, too short a read.
+    fn validate(&self) -> Result<()> {
+        for key in &self.exclude {
+            ensure!(key.contains(':'), "accounts.exclude entries are harness:label, not {key:?}");
+        }
+        // Accounts are found on disk at each pass, so whether a name has one is judged there: one with none
+        // is passed over as a full one is, and the board says so. Only what the file gets wrong is refused here.
+        for key in &self.prefer {
+            let Some((harness, _)) = key.split_once(':') else {
+                bail!("accounts.prefer entries are harness:label, not {key:?}");
+            };
+            crate::harness::by_id(harness).map_err(|e| anyhow::anyhow!("accounts.prefer {key}: {e}"))?;
+            ensure!(
+                !self.exclude.contains(key),
+                "accounts.prefer names {key}, which accounts.exclude leaves out: remove it from one of them"
+            );
+        }
+        ensure!(
+            self.read_secs >= MIN_READ_SECS,
+            "accounts.read_secs must be at least {MIN_READ_SECS}: a quota read cannot finish sooner on a loaded machine"
+        );
+        for (key, &seats) in &self.seats {
+            let Some((harness, _)) = key.split_once(':').filter(|(_, label)| !label.is_empty()) else {
+                bail!("accounts.seats entries are harness:label, not {key:?}");
+            };
+            crate::harness::by_id(harness).map_err(|e| anyhow::anyhow!("accounts.seats {key}: {e}"))?;
+            ensure!(
+                seats >= 1,
+                "accounts.seats {key} must be at least 1: to start nothing on it, run `relay quota disable {key}` \
+                 or list it in accounts.exclude"
+            );
+            ensure!(
+                !self.exclude.contains(key),
+                "accounts.seats names {key}, which accounts.exclude leaves out: remove it from one of them"
+            );
+        }
+        Ok(())
+    }
+}
+
 impl Default for Accounts {
     fn default() -> Self {
         Self { exclude: Vec::new(), prefer: Vec::new(), read_secs: DEFAULT_READ_SECS, seats: BTreeMap::new() }
@@ -1081,40 +1123,7 @@ impl Config {
         for id in self.harnesses.keys() {
             crate::harness::by_id(id).map_err(|e| anyhow::anyhow!("[harness.{id}]: {e}"))?;
         }
-        for key in &self.accounts.exclude {
-            ensure!(key.contains(':'), "accounts.exclude entries are harness:label, not {key:?}");
-        }
-        // Accounts are found on disk at each pass, so whether a name has one is judged there: one with none
-        // is passed over as a full one is, and the board says so. Only what the file gets wrong is refused here.
-        for key in &self.accounts.prefer {
-            let Some((harness, _)) = key.split_once(':') else {
-                bail!("accounts.prefer entries are harness:label, not {key:?}");
-            };
-            crate::harness::by_id(harness).map_err(|e| anyhow::anyhow!("accounts.prefer {key}: {e}"))?;
-            ensure!(
-                !self.accounts.exclude.contains(key),
-                "accounts.prefer names {key}, which accounts.exclude leaves out: remove it from one of them"
-            );
-        }
-        ensure!(
-            self.accounts.read_secs >= MIN_READ_SECS,
-            "accounts.read_secs must be at least {MIN_READ_SECS}: a quota read cannot finish sooner on a loaded machine"
-        );
-        for (key, &seats) in &self.accounts.seats {
-            let Some((harness, _)) = key.split_once(':').filter(|(_, label)| !label.is_empty()) else {
-                bail!("accounts.seats entries are harness:label, not {key:?}");
-            };
-            crate::harness::by_id(harness).map_err(|e| anyhow::anyhow!("accounts.seats {key}: {e}"))?;
-            ensure!(
-                seats >= 1,
-                "accounts.seats {key} must be at least 1: to start nothing on it, run `relay quota disable {key}` \
-                 or list it in accounts.exclude"
-            );
-            ensure!(
-                !self.accounts.exclude.contains(key),
-                "accounts.seats names {key}, which accounts.exclude leaves out: remove it from one of them"
-            );
-        }
+        self.accounts.validate()?;
         ensure!(self.session.max_hours > 0.0, "session.max_hours must be positive");
         ensure!(
             self.session.env_shell_attempt_secs >= MIN_ENV_SHELL_ATTEMPT_SECS,

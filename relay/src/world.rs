@@ -1806,7 +1806,6 @@ impl World {
 #[cfg(test)]
 mod tests {
 
-
     #[test]
     fn a_models_own_meter_is_kept_only_while_a_reset_can_end_it() {
         use crate::harness::{Meter, Window};

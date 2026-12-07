@@ -1027,6 +1027,14 @@ pub struct Mark {
 /// A missing file reads as empty. A line that is not `E` is skipped.
 fn read_file<E: Owned>(file: &Path, from: Option<&Origin>, seen: Mark, out: &mut Vec<Stamped>) -> Result<Option<Mark>> {
     use std::os::unix::fs::MetadataExt;
+    // A file just as it was read is not opened: a bus holds a file for every attempt ever
+    // made, and a process that folds at every event would open thousands for nothing.
+    if let Ok(meta) = std::fs::metadata(file)
+        && meta.len() == seen.len
+        && (seen.len == 0 || meta.ino() == seen.ino)
+    {
+        return Ok(Some(Mark { ino: meta.ino(), len: seen.len }));
+    }
     let mut f = match File::open(file) {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((seen.len == 0).then_some(Mark::default())),
@@ -1127,6 +1135,29 @@ mod tests {
         assert_eq!(evs.len(), 2);
         assert!(matches!(evs[0].event, Event::Queue(QueueEvent::Dequeued { .. })));
         assert!(matches!(evs[1].event, Event::Land(LandEvent::Forgotten { .. })));
+    }
+
+    #[test]
+    fn a_file_just_as_it_was_read_is_not_opened_again() {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        let d = Dir::new();
+        let file = d.path().join("session/a.1.1.ndjson");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let line = |t: u64| format!("{{\"t\":{t},\"type\":\"limited\",\"account\":\"c:w\",\"until\":99}}\n");
+        std::fs::write(&file, line(1)).unwrap();
+        let (events, offsets) = read_since(d.path(), &Offsets::new()).unwrap().unwrap();
+        assert_eq!(events.len(), 1);
+        // Unreadable now: a read that opened it again would fail (for anyone but root).
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let (again, same) = read_since(d.path(), &offsets).unwrap().unwrap();
+        assert!(again.is_empty());
+        assert_eq!(same, offsets);
+        // Grown, it is read: what is new, and only that.
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::fs::OpenOptions::new().append(true).open(&file).unwrap().write_all(line(2).as_bytes()).unwrap();
+        let (new, _) = read_since(d.path(), &offsets).unwrap().unwrap();
+        assert_eq!(new.iter().map(|s| s.t).collect::<Vec<_>>(), [2]);
     }
 
     #[test]

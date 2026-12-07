@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -766,78 +766,14 @@ struct Checkpoint {
     world: World,
 }
 
-/// What this process last folded from each checkpoint file, with that file as it then stood. A
-/// process that folds the same bus again (a dispatcher at every wake, a board at every refresh,
-/// each folding every other project's too) goes on from its own fold instead of reading and
-/// parsing the file again: megabytes, for a busy project. A file replaced since, by any
-/// process, is read again, as on a first fold.
-static FOLDS: std::sync::Mutex<BTreeMap<PathBuf, (Checkpoint, Stamp)>> = std::sync::Mutex::new(BTreeMap::new());
-
-#[cfg(test)]
-thread_local! {
-    /// How many times this thread read a checkpoint file: the tests of `FOLDS` count them.
-    static FILE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// Which file stands at a path: `write_atomic` makes a new inode, and an edit in place a new
-/// length or time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Stamp {
-    ino: u64,
-    len: u64,
-    modified: Option<std::time::SystemTime>,
-}
-
-impl Stamp {
-    fn of(file: &Path) -> Option<Self> {
-        use std::os::unix::fs::MetadataExt;
-        let m = std::fs::metadata(file).ok()?;
-        Some(Self { ino: m.ino(), len: m.len(), modified: m.modified().ok() })
-    }
-}
-
 impl Checkpoint {
-    /// The fold of `bus` (`World::load`): this process's own last fold of it brought up to date,
-    /// while `file` is the one it then read or wrote, else the checkpoint at `file`. With `write`,
-    /// `file` is rewritten when the fold has moved past it.
-    fn folded(bus: &Path, file: &Path, write: bool) -> Result<World> {
-        let mut folds = FOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let stamp = Stamp::of(file);
-        let (cp, bytes) = match folds.remove(file) {
-            Some((cp, seen)) if stamp == Some(seen) => {
-                let (cp, moved) = match cp.advance(bus)? {
-                    Some(advanced) => advanced,
-                    None => (Self::full(bus)?, true),
-                };
-                let bytes = if write && moved { serde_json::to_vec(&cp).ok() } else { None };
-                (cp, bytes)
-            }
-            _ => {
-                let (cp, old) = Self::current(bus, file)?;
-                let bytes = if write { serde_json::to_vec(&cp).ok().filter(|b| *b != old) } else { None };
-                (cp, bytes)
-            }
-        };
-        let stamp = match bytes {
-            Some(b) if write_atomic(file, &b).is_ok() => Stamp::of(file),
-            _ => stamp,
-        };
-        let world = cp.world.clone();
-        if let Some(s) = stamp {
-            folds.insert(file.to_owned(), (cp, s));
-        }
-        Ok(world)
-    }
-
     /// The checkpoint at `file` brought up to date with `bus` (or a full fold
     /// when it is unusable), with the bytes `file` held.
     fn current(bus: &Path, file: &Path) -> Result<(Self, Vec<u8>)> {
-        #[cfg(test)]
-        FILE_READS.with(|n| n.set(n.get() + 1));
         let old = std::fs::read(file).unwrap_or_default();
         let cached = serde_json::from_slice::<Self>(&old).ok().filter(|c| c.version == fold_version());
         let cp = match cached {
-            Some(c) => c.advance(bus)?.map(|(c, _)| c),
+            Some(c) => c.advance(bus)?,
             None => None,
         };
         let cp = match cp {
@@ -853,9 +789,8 @@ impl Checkpoint {
         Ok(Self { version: fold_version(), last, offsets, world: World::fold(&events) })
     }
 
-    /// Folds what was written since, and whether anything was (the offsets moved), or `None` if
-    /// only a full fold will do.
-    fn advance(mut self, bus: &Path) -> Result<Option<(Self, bool)>> {
+    /// Folds what was written since, or `None` if only a full fold will do.
+    fn advance(mut self, bus: &Path) -> Result<Option<Self>> {
         let Some((events, offsets)) = bus::read_since(bus, &self.offsets)? else { return Ok(None) };
         if events.first().is_some_and(|e| e.t <= self.last) {
             return Ok(None);
@@ -864,9 +799,8 @@ impl Checkpoint {
             self.world.apply(e);
         }
         self.last = events.last().map_or(self.last, |e| e.t);
-        let moved = offsets != self.offsets;
         self.offsets = offsets;
-        Ok(Some((self, moved)))
+        Ok(Some(self))
     }
 }
 
@@ -1163,16 +1097,20 @@ impl World {
     /// usable, which is then brought up to date. Any process may do this: the
     /// checkpoint is a cache of a deterministic fold, replaced atomically, and
     /// rewritten only when it changed. A failure to write it costs only time.
-    /// A process that loads again goes on from its own last fold (`FOLDS`)
-    /// while the file is the one it read or wrote.
     pub fn load(bus: &Path, file: &Path) -> Result<Self> {
-        Checkpoint::folded(bus, file, true)
+        let (cp, old) = Checkpoint::current(bus, file)?;
+        if let Ok(bytes) = serde_json::to_vec(&cp)
+            && bytes != old
+        {
+            let _ = write_atomic(file, &bytes);
+        }
+        Ok(cp.world)
     }
 
     /// As `load`, for a bus this process only listens to: the checkpoint at
     /// `file` is its owner's cache, so it is read but never written.
     pub fn peek(bus: &Path, file: &Path) -> Result<Self> {
-        Checkpoint::folded(bus, file, false)
+        Checkpoint::current(bus, file).map(|(cp, _)| cp.world)
     }
 
     /// Takes in what other projects on this machine know about the accounts
@@ -3622,33 +3560,6 @@ mod tests {
             let w = b.load();
             assert!(w.accounts.contains_key("planted") && !w.jobs.contains_key("b"));
             assert!(b.checkpoint()["offsets"].get("session/b.1.ndjson").is_none());
-        }
-
-        #[test]
-        fn a_process_folds_on_from_its_own_fold_and_reads_only_a_file_replaced_since() {
-            let reads = || FILE_READS.with(std::cell::Cell::get);
-            let b = Fixture::new();
-            b.append("queue.ndjson", &queued(1, "a"));
-            b.load();
-            let first = reads();
-            b.append("dispatch.ndjson", &dispatched(2, "a"));
-            assert_eq!(b.load(), b.full());
-            assert_eq!(World::peek(&b.bus, &b.file).unwrap(), b.full());
-            assert_eq!(reads(), first, "the file it wrote is not read again");
-            assert_eq!(
-                b.checkpoint()["offsets"]["dispatch.ndjson"]["len"],
-                dispatched(2, "a").len(),
-                "but is kept up to date"
-            );
-            // Another process's checkpoint is read, as on a first fold.
-            b.plant();
-            assert!(b.load().accounts.contains_key("planted"));
-            assert_eq!(reads(), first + 1);
-            // So is none at all: a full fold, written again.
-            std::fs::remove_file(&b.file).unwrap();
-            b.append("session/a.1.ndjson", &ended(3, "a"));
-            assert_eq!(b.load(), b.full());
-            assert!(b.file.exists());
         }
 
         #[test]

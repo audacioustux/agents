@@ -1,5 +1,5 @@
 //! The quota as a view of the watch: `view usage`'s own rows and chart ([`Usage`]), refolded from the
-//! buses as readings land. It reads what `view usage` reads and writes nothing.
+//! buses at each read of the board. It reads what `view usage` reads and writes nothing.
 
 use anyhow::Result;
 use jiff::tz::TimeZone;

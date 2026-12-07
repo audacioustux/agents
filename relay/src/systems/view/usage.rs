@@ -623,6 +623,7 @@ pub fn run(scope: Scope<'_>, json: bool, mut filter: Filter, since: &str, watch:
             scope,
             false,
             scope.home.is_none(),
+            crate::systems::watch::EVERY,
             Some(ChartSpec { filter, window, chart }),
         );
     }

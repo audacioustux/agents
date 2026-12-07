@@ -454,9 +454,10 @@ impl AccountState {
 /// projects' readings may be one: an Opus session's says nothing of the Fable week, which must go on
 /// refusing Fable jobs, as nothing else on the account does. A kept meter reads no higher than
 /// the truth (a meter only rises until it resets) and governs nothing past its reset; a quota reading,
-/// which reads every meter, replaces them all.
+/// which reads every meter, replaces them all. One with no reset time is not kept: nothing would ever
+/// end it, while the account's other sessions go on reading it out of date.
 pub fn keeping_models_own(mut newer: Meters, older: &Meters) -> Meters {
-    for (name, m) in older.iter().filter(|(_, m)| m.scope.is_some()) {
+    for (name, m) in older.iter().filter(|(_, m)| m.scope.is_some() && m.resets_at.is_some()) {
         newer.entry(name.clone()).or_insert_with(|| m.clone());
     }
     newer
@@ -1735,6 +1736,17 @@ impl World {
 #[cfg(test)]
 mod tests {
 
+
+    #[test]
+    fn a_models_own_meter_is_kept_only_while_a_reset_can_end_it() {
+        use crate::harness::{Meter, Window};
+        let own = |resets: Option<i64>| Meter { scope: Some("Fable".into()), ..Meter::new(Window::Week, 1.0, resets) };
+        let older: Meters = [("fable".to_owned(), own(Some(99))), ("undated".to_owned(), own(None))].into();
+        let newer: Meters = [("five_hour".to_owned(), Meter::new(Window::FiveHours, 0.2, Some(50)))].into();
+        let kept = keeping_models_own(newer, &older);
+        assert!(kept.contains_key("fable") && kept.contains_key("five_hour"));
+        assert!(!kept.contains_key("undated"), "a full meter with no reset would hold its model for good");
+    }
     #[test]
     fn an_acceptance_sets_the_kind_and_the_gate_is_dropped_from_what_a_job_waits_for() {
         use bus::{ACCEPTANCE_GATE, Acceptance, Kind};

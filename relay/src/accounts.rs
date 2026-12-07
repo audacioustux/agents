@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use crate::bus::secs;
 use crate::config::{Config, Limits};
 use crate::harness::{Harness, Home, Identity, Meter, Meters, SignIn};
-use crate::world::{AccountState, World};
+use crate::world::{AccountState, Unsigned, World};
 
 /// A reading older than this is refreshed before it is trusted.
 pub const STALE_MICROS: u64 = 10 * 60 * 1_000_000;
@@ -127,7 +127,12 @@ pub fn settle(world: &mut World, found: &[Home]) {
         let key = home.key();
         let current = sign_in(home);
         let a = world.accounts.entry(key).or_default();
-        a.unsigned = current == SignIn::Out;
+        a.unsigned = (current == SignIn::Out).then(|| {
+            // A reading after that time says it is not when the home was signed out (a file moved
+            // into place keeps its own time).
+            let since = harness_of(home).signed_out_since(home).filter(|&t| a.read_at.is_none_or(|r| secs(r) <= t));
+            Unsigned { since }
+        });
         if let SignIn::As(id) = &current
             && a.sign_in.as_ref().is_some_and(|s| *s != id.stamp)
         {
@@ -270,7 +275,7 @@ fn account_refusal(harness: &dyn Harness, state: Option<&AccountState>, now_s: i
     let a = state.cloned().unwrap_or_default();
     if !a.enabled {
         Some(Refusal::Disabled)
-    } else if a.unsigned {
+    } else if a.unsigned.is_some() {
         Some(Refusal::NotSignedIn)
     } else if a.signed_out {
         Some(Refusal::SignedOut)
@@ -430,6 +435,7 @@ mod tests {
         if let Some((uuid, plan)) = account {
             let json = format!(r#"{{"oauthAccount":{{"accountUuid":"{uuid}","planDisplayName":"{plan}"}}}}"#);
             std::fs::write(dir.join(".claude.json"), json).unwrap();
+            std::fs::write(dir.join(".credentials.json"), r#"{"claudeAiOauth":{"refreshToken":"r"}}"#).unwrap();
         }
         Home { harness: "claude", label: label.into(), dir }
     }
@@ -450,7 +456,7 @@ mod tests {
         w.accounts.insert("claude:a".into(), read);
         settle(&mut w, &found);
         assert_eq!((w.accounts["claude:b"].read_at, w.accounts["claude:b"].limited_until), (Some(5), Some(9)));
-        assert!(w.accounts["claude:d"].unsigned && !w.accounts["claude:c"].unsigned);
+        assert!(w.accounts["claude:d"].unsigned.is_some() && w.accounts["claude:c"].unsigned.is_none());
 
         let SignIn::As(id) = sign_in(&found[2]) else { panic!("signed in") };
         let out = AccountState { read_at: Some(5), signed_out: true, sign_in: Some(id.stamp), ..Default::default() };
@@ -476,7 +482,7 @@ mod tests {
     fn a_home_with_no_sign_in_is_never_a_fit() {
         let mut st = AccountState { read_at: Some(1_000_000), ..Default::default() };
         assert!(fit(&claude("a"), Some(&st), None, &Limits::default(), 2_000_000).is_ok());
-        st.unsigned = true;
+        st.unsigned = Some(Unsigned { since: None });
         assert_eq!(fit(&claude("a"), Some(&st), None, &Limits::default(), 2_000_000), Err(Refusal::NotSignedIn));
     }
 

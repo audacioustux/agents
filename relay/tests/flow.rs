@@ -1564,6 +1564,36 @@ fn a_home_with_no_sign_in_is_never_chosen() {
     assert!(table.contains("claude:a") && table.contains("not signed in"), "{table}");
 }
 
+/// A home logged out of its account (no refresh token in `.credentials.json`, while `.claude.json`
+/// still names the account, as a logout leaves it) is listed as not signed in and never read; signed
+/// in again, the next refresh reads it and it is the next pick.
+#[test]
+fn a_logged_out_home_is_listed_and_used_again_once_signed_in() {
+    let env = setup("logged-out", false);
+    claude_account(&env.home, "a", 50, false);
+    claude_account(&env.home, "b", 0, false);
+    let credentials = env.home.join(".claude.b/.credentials.json");
+    let token = std::fs::read_to_string(&credentials).unwrap();
+    std::fs::remove_file(&credentials).unwrap();
+    let show = || -> (serde_json::Value, serde_json::Value) {
+        let v: serde_json::Value = serde_json::from_slice(&relay(&env, &["--json", "quota", "show"]).stdout).unwrap();
+        let b = v["accounts"].as_array().into_iter().flatten().find(|a| a["account"] == "claude:b").cloned();
+        (b.unwrap_or_default(), v)
+    };
+
+    ok(&relay(&env, &["quota", "refresh"]), "refresh");
+    let (b, v) = show();
+    assert!(b["state"].as_str().is_some_and(|s| s.starts_with("not signed in")), "listed: {v}");
+    assert!(b["readAt"].is_null(), "never read: {v}");
+    assert_eq!(v["next"], "claude:a", "b has more room but is logged out: {v}");
+
+    std::fs::write(&credentials, token).unwrap();
+    ok(&relay(&env, &["quota", "refresh"]), "refresh after signing in");
+    let (b, v) = show();
+    assert!(b["readAt"].is_u64() && b["state"] == "ready", "{v}");
+    assert_eq!(v["next"], "claude:b", "{v}");
+}
+
 /// Every file under `dir` whose bytes hold `needle`, and how many files were searched.
 fn files_holding(dir: &Path, needle: &str) -> (Vec<PathBuf>, usize) {
     let (mut found, mut searched) = (Vec::new(), 0);

@@ -49,9 +49,15 @@ pub struct ClaudeCode {
 
 /// Where a Claude Code CLI keeps its sign-in, and how its quota is read.
 pub trait Account: Sync + fmt::Debug {
-    /// Whether the home's sign-in can renew itself. One that cannot expires
-    /// within hours, so it is not offered.
+    /// Whether the home's sign-in can renew itself. One that cannot expires within hours, and one
+    /// logged out has nothing to renew: either is signed out ([`ClaudeCode::sign_in`]).
     fn can_refresh(&self, home: &Home) -> bool;
+    /// The file that keeps the home's renewable sign-in, which [`Self::can_refresh`] reads.
+    fn credentials(&self, home: &Home) -> PathBuf;
+    /// [`Harness::signed_out_since`], when the CLI's logout leaves a mark that says when.
+    fn signed_out_since(&self, _home: &Home) -> Option<i64> {
+        None
+    }
     fn sign_in(&self, home: &Home) -> SignIn;
     /// The masked address the home is signed in as, read for a view alone ([`Harness::email_hint`]).
     fn email_hint(&self, _home: &Home) -> Option<String> {
@@ -123,9 +129,25 @@ pub struct ClaudeAccount;
 
 impl Account for ClaudeAccount {
     fn can_refresh(&self, home: &Home) -> bool {
-        read_json(&home.dir.join(".credentials.json"))
+        read_json(&self.credentials(home))
             .and_then(|v| v.pointer("/claudeAiOauth/refreshToken").and_then(Value::as_str).map(|t| !t.is_empty()))
             .unwrap_or(false)
+    }
+
+    fn credentials(&self, home: &Home) -> PathBuf {
+        home.dir.join(".credentials.json")
+    }
+
+    /// When `.credentials.json` was last written, if it holds no renewable sign-in: a logout takes
+    /// the sign-in out of it (and deletes it when nothing else is left), and nothing renews a
+    /// sign-in that is not there, so it has held none since then at least. A file that can still
+    /// renew says nothing about a sign-out.
+    fn signed_out_since(&self, home: &Home) -> Option<i64> {
+        if self.can_refresh(home) {
+            return None;
+        }
+        let written = std::fs::metadata(self.credentials(home)).and_then(|m| m.modified()).ok()?;
+        jiff::Timestamp::try_from(written).ok().map(jiff::Timestamp::as_second)
     }
 
     fn sign_in(&self, home: &Home) -> SignIn {
@@ -142,8 +164,9 @@ impl Account for ClaudeAccount {
         SignIn::As(Identity { plan, id: digest(uuid)[..6].to_owned(), stamp: stamp[..12].to_owned() })
     }
 
-    /// `oauthAccount.emailAddress`, masked ([`crate::harness::mask_email`]) as it is read and only when
-    /// the home is signed in ([`Account::sign_in`] reads an account); the full address is not returned.
+    /// `oauthAccount.emailAddress`, masked ([`crate::harness::mask_email`]) as it is read, only when
+    /// `.claude.json` names an account, which a logout leaves in place: so a home logged out still
+    /// shows whom it was signed in as. The full address is not returned.
     fn email_hint(&self, home: &Home) -> Option<String> {
         let file = read_json(&home.dir.join(".claude.json"))?;
         let account = file.get("oauthAccount")?;
@@ -316,11 +339,7 @@ impl Harness for ClaudeCode {
             .filter(|(_, d)| d.is_dir())
             .collect();
         entries.sort();
-        entries
-            .into_iter()
-            .map(|(label, dir)| Home { harness: self.id, label, dir })
-            .filter(|h| self.account.can_refresh(h))
-            .collect()
+        entries.into_iter().map(|(label, dir)| Home { harness: self.id, label, dir }).collect()
     }
 
     fn home_paths(&self, user_home: &Path) -> Vec<PathBuf> {
@@ -354,8 +373,17 @@ impl Harness for ClaudeCode {
         files.chain(dirs).chain(scripts.map(|e| (e.path(), Kind::File))).collect()
     }
 
+    /// Out when the sign-in cannot renew itself ([`Account::can_refresh`]), whoever the home's files
+    /// still name: a logout leaves `.claude.json` naming the account it was signed in as.
     fn sign_in(&self, home: &Home) -> SignIn {
+        if !self.account.can_refresh(home) {
+            return SignIn::Out;
+        }
         self.account.sign_in(home)
+    }
+
+    fn signed_out_since(&self, home: &Home) -> Option<i64> {
+        self.account.signed_out_since(home)
     }
 
     fn email_hint(&self, home: &Home) -> Option<String> {
@@ -860,6 +888,7 @@ mod tests {
     fn sign_in_is_read_from_the_home_and_never_carries_the_email_or_uuid() {
         let d = std::env::temp_dir().join(format!("hb-signin-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join(".credentials.json"), r#"{"claudeAiOauth":{"refreshToken":"r"}}"#).unwrap();
         let h = Home { dir: d.clone(), ..home("claude", "w") };
         assert_eq!(Claude.sign_in(&h), SignIn::Out, "no .claude.json");
         std::fs::write(d.join(".claude.json"), r#"{"oauthAccount":{"emailAddress":"x@y.invalid"}}"#).unwrap();
@@ -882,8 +911,9 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// The home has no `.credentials.json`: one logged out shows the address it was signed in as.
     #[test]
-    fn the_email_is_read_masked_for_a_view_only_when_the_home_is_signed_in() {
+    fn the_email_is_read_masked_for_a_view_only_when_the_home_names_an_account() {
         let d = std::env::temp_dir().join(format!("hb-email-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let h = Home { dir: d.clone(), ..home("claude", "w") };
@@ -891,7 +921,7 @@ mod tests {
         std::fs::write(d.join(".claude.json"), "not json").unwrap();
         assert_eq!(Claude.email_hint(&h), None, "an unreadable file is no error");
         std::fs::write(d.join(".claude.json"), r#"{"oauthAccount":{"emailAddress":"x@y.invalid"}}"#).unwrap();
-        assert_eq!(Claude.email_hint(&h), None, "signed out: no accountUuid");
+        assert_eq!(Claude.email_hint(&h), None, "no accountUuid");
         std::fs::write(d.join(".claude.json"), r#"{"oauthAccount":{"accountUuid":"u-1","emailAddress":""}}"#).unwrap();
         assert_eq!(Claude.email_hint(&h), None, "no address");
         let file = r#"{"oauthAccount":{"accountUuid":"u-1","emailAddress":"x@y.invalid\u001b[2J"}}"#;

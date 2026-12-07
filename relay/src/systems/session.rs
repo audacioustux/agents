@@ -843,7 +843,7 @@ fn stale(room: &Room, harness: &str) -> bool {
     let now = now_micros();
     room.found().iter().filter(|h| h.harness == harness).any(|h| {
         let state = room.account(&h.key());
-        !state.is_some_and(|s| s.unsigned) && accounts::due(harness_of(h), state, now)
+        state.is_none_or(|s| s.unsigned.is_none()) && accounts::due(harness_of(h), state, now)
     })
 }
 

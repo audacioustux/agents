@@ -681,6 +681,10 @@ impl Default for Gc {
 pub struct Accounts {
     /// Accounts never used, as `harness:label` (`claude:work`, `omp:default`).
     pub exclude: Vec<String>,
+    /// Accounts filled first, in this order, as `harness:label`: of the accounts that admit a job,
+    /// one listed earlier is chosen over one listed later, and any listed over any not; room orders
+    /// the rest (dispatch's `rank`).
+    pub prefer: Vec<String>,
     /// How long one account's quota command may run, in seconds, before it is ended and the read
     /// recorded as timed out. At least [`MIN_READ_SECS`]. `claude -p /usage` also reads this machine's
     /// local sessions, so a heavy account under load is slow (58 s measured at load 77).
@@ -700,7 +704,7 @@ pub const MIN_READ_SECS: u64 = 30;
 
 impl Default for Accounts {
     fn default() -> Self {
-        Self { exclude: Vec::new(), read_secs: DEFAULT_READ_SECS, seats: BTreeMap::new() }
+        Self { exclude: Vec::new(), prefer: Vec::new(), read_secs: DEFAULT_READ_SECS, seats: BTreeMap::new() }
     }
 }
 
@@ -1074,6 +1078,18 @@ impl Config {
         for key in &self.accounts.exclude {
             ensure!(key.contains(':'), "accounts.exclude entries are harness:label, not {key:?}");
         }
+        // Accounts are found on disk at each pass, so whether a name has one is judged there: one with none
+        // is passed over as a full one is, and the board says so. Only what the file gets wrong is refused here.
+        for key in &self.accounts.prefer {
+            let Some((harness, _)) = key.split_once(':') else {
+                bail!("accounts.prefer entries are harness:label, not {key:?}");
+            };
+            crate::harness::by_id(harness).map_err(|e| anyhow::anyhow!("accounts.prefer {key}: {e}"))?;
+            ensure!(
+                !self.accounts.exclude.contains(key),
+                "accounts.prefer names {key}, which accounts.exclude leaves out: remove it from one of them"
+            );
+        }
         ensure!(
             self.accounts.read_secs >= MIN_READ_SECS,
             "accounts.read_secs must be at least {MIN_READ_SECS}: a quota read cannot finish sooner on a loaded machine"
@@ -1441,6 +1457,27 @@ mod tests {
             assert!(err.contains("accounts.read_secs must be at least 30"), "{err}");
         }
         assert!(parse("-1").is_err() && parse("\"90\"").is_err());
+    }
+
+    /// What the file itself gets wrong in `accounts.prefer` is refused; a well-formed name is kept
+    /// whether or not its account is found here, since accounts are found at each pass, not at load.
+    #[test]
+    fn a_preferred_account_is_a_harness_label_the_config_does_not_exclude() {
+        let d = repo();
+        let parse = |accounts: &str| Config::parse(&format!("name = \"x\"\n[accounts]\n{accounts}\n"), d.path());
+        let cfg = parse(r#"prefer = ["claude:b", "omp:default"]"#).unwrap();
+        assert_eq!(cfg.accounts.prefer, ["claude:b", "omp:default"]);
+        for (bad, says) in [
+            (r#"prefer = ["b"]"#, r#"accounts.prefer entries are harness:label, not "b""#),
+            (r#"prefer = ["claud:b"]"#, "accounts.prefer claud:b: unknown agent: claud"),
+            (
+                "prefer = [\"claude:b\"]\nexclude = [\"claude:b\"]",
+                "accounts.prefer names claude:b, which accounts.exclude leaves out",
+            ),
+        ] {
+            let err = parse(bad).unwrap_err().to_string();
+            assert!(err.contains(says), "{bad}: {err}");
+        }
     }
 
     #[test]

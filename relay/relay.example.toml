@@ -27,6 +27,8 @@ max_retries = 1          # automatic retries for a session that died with no out
 # (claude:default for ~/.claude, claude:work for ~/.claude.work, omp:default for
 # ~/.omp, omp:work for ~/.omp/profiles/work, puku:work for ~/.puku-cli.work). These are never used:
 exclude = []
+# Filled first, in this order, while they take a job; the rest by room (see README, Harnesses and accounts):
+# prefer = ["claude:a", "claude:b"]
 read_secs = 180   # how long one account's quota read may run before it is recorded as timed out (at least 30)
 # An account's own number of seats, in place of limits.per_account, fewer or more (see README, Harnesses and accounts):
 # seats = { "claude:work" = 2 }

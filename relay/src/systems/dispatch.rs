@@ -1,6 +1,6 @@
-//! dispatch: gives queued jobs a seat on the account with the most room, and
-//! reaps sessions whose runner died. Emits: dispatched, reaped, unheld, hold-ended,
-//! in-line, out-of-line, runner-exited.
+//! dispatch: gives queued jobs a seat on the account `accounts.prefer` puts first, else the one
+//! with the most room, and reaps sessions whose runner died. Emits: dispatched, reaped, unheld,
+//! hold-ended, in-line, out-of-line, runner-exited.
 //!
 //! It is the only system that acts on its own. `serve` takes the dispatcher
 //! role with flock (a second one exits at once), wakes on the bus doorbell or
@@ -500,7 +500,7 @@ fn plan(cfg: &Config, room: &mut Room, world: &World, now_us: u64, held: &mut He
 /// [`choose`], and the start booked in `room` ([`Room::take`]) so whatever is judged next sees it.
 fn place(cfg: &Config, room: &mut Room, j: &Job, now_us: u64) -> Result<Option<Start>, Hold> {
     let fits = room.judge(cfg, j, now_us)?;
-    let Some(home) = choose(j, &fits, None).cloned() else { return Ok(None) };
+    let Some(home) = choose(&cfg.accounts.prefer, j, &fits, None).cloned() else { return Ok(None) };
     Ok(Some(room.take(cfg, j, &home, now_us)))
 }
 
@@ -534,7 +534,7 @@ pub fn place_session(
 ) -> Result<Start, Hold> {
     let j = session_job(worker, harness, model, since);
     let fits = room.judge_session(cfg, &j, now_us)?;
-    let Some(home) = choose(&j, &fits, worker.account.as_deref()).cloned() else {
+    let Some(home) = choose(&cfg.accounts.prefer, &j, &fits, worker.account.as_deref()).cloned() else {
         return Err(Hold { why: format!("no {harness} account has room"), until: None, by: Constraint::Accounts });
     };
     Ok(room.take_session(cfg, &j, &home))
@@ -595,18 +595,33 @@ fn queue(world: &World) -> Vec<&Job> {
     queued
 }
 
+/// The account the next start would take ([`next_pick`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pick {
+    /// The job it would start; `None` when none is queued free of waits.
+    pub job: Option<String>,
+    pub account: String,
+    /// Whether `accounts.prefer` decided it: without the list, the start would go elsewhere.
+    pub preferred: bool,
+}
+
 /// The account the next start would take, by [`plan`]'s own judgment and choice, with the job it
 /// would start: the first queued job free of waits that `room` admits somewhere. With no such job
 /// queued, the account a job that asks for nothing would get. `None` when every queued job free
 /// of waits is held. The load, the memory, `max_running` and the machine's compiling pool aside:
 /// they say when, not where ([`Room::judge_where`]).
-pub fn next_pick(cfg: &Config, room: &Room, world: &World, now_us: u64) -> Option<(Option<String>, String)> {
-    let pick = |j: &Job| room.judge_where(cfg, j, now_us).ok().and_then(|fits| choose(j, &fits, None).map(Home::key));
+pub fn next_pick(cfg: &Config, room: &Room, world: &World, now_us: u64) -> Option<Pick> {
+    let pick = |j: &Job, job: Option<String>| {
+        let fits = room.judge_where(cfg, j, now_us).ok()?;
+        let account = choose(&cfg.accounts.prefer, j, &fits, None)?.key();
+        let preferred = choose(&[], j, &fits, None).is_some_and(|by_room| by_room.key() != account);
+        Some(Pick { job, account, preferred })
+    };
     let free: Vec<&Job> = queue(world).into_iter().filter(|j| world.waits(j).is_empty()).collect();
     if free.is_empty() {
-        return pick(&Job::default()).map(|a| (None, a));
+        return pick(&Job::default(), None);
     }
-    free.into_iter().find_map(|j| pick(j).map(|a| (Some(j.name.clone()), a)))
+    free.into_iter().find_map(|j| pick(j, Some(j.name.clone())))
 }
 
 /// Whether `job` may run on `account`: the job allows its harness, and any pin names it.
@@ -630,14 +645,23 @@ fn kept(job: &Job) -> Option<&str> {
 
 /// Of the accounts that fit, the one a resumable session already ran on ([`kept`]), so
 /// the provider's prompt cache still holds its transcript (moving it means
-/// re-reading all of it at full price); otherwise the best-scoring one, its room shared among the
-/// sessions it runs ([`Room::admit`]). `avoid` is an account to take only when no other fits: a
-/// decision's session keeps off its worker's.
-fn choose<'a>(job: &Job, fits: &[(&'a Home, f64)], avoid: Option<&str>) -> Option<&'a Home> {
+/// re-reading all of it at full price); otherwise the first by [`rank`] under `prefer`
+/// (`accounts.prefer`). `avoid` is an account to take only when no other fits: a decision's
+/// session keeps off its worker's.
+fn choose<'a>(prefer: &[String], job: &Job, fits: &[(&'a Home, f64)], avoid: Option<&str>) -> Option<&'a Home> {
     let home = kept(job).and_then(|last| fits.iter().find(|(a, _)| a.key() == last));
-    let best = |fits: &mut dyn Iterator<Item = &(&'a Home, f64)>| fits.max_by(|(_, x), (_, y)| x.total_cmp(y)).copied();
+    let best = |fits: &mut dyn Iterator<Item = &(&'a Home, f64)>| fits.max_by(|a, b| rank(prefer, a, b)).copied();
     let elsewhere = || best(&mut fits.iter().filter(|(a, _)| avoid.is_none_or(|w| a.key() != w)));
     home.copied().or_else(elsewhere).or_else(|| best(&mut fits.iter())).map(|(a, _)| a)
+}
+
+/// How account `a` ranks against `b`, each with its fit ([`Room::admit`]: its room per day, shared
+/// among the sessions on its seat): first by its place in `prefer`, an account it does not list
+/// coming after every one it does, then by its fit. The one order of [`choose`] and of whether a
+/// reading under way is worth waiting for.
+fn rank(prefer: &[String], &(a, x): &(&Home, f64), &(b, y): &(&Home, f64)) -> std::cmp::Ordering {
+    let place = |h: &Home| prefer.iter().position(|p| *p == h.key()).unwrap_or(prefer.len());
+    place(b).cmp(&place(a)).then(x.total_cmp(&y))
 }
 
 #[cfg(test)]
@@ -714,20 +738,24 @@ mod tests {
         let (a, b) = (home("claude", "a"), home("claude", "b"));
         let fits = [(&a, 0.1), (&b, 0.9)];
         let key = |h: Option<&Home>| h.map(Home::key);
-        assert_eq!(key(choose(&job(None, None), &fits, None)), Some("claude:b".into()), "best score");
-        assert_eq!(key(choose(&job(Some("s"), Some("claude:a")), &fits, None)), Some("claude:a".into()), "its own");
+        assert_eq!(key(choose(&[], &job(None, None), &fits, None)), Some("claude:b".into()), "best score");
         assert_eq!(
-            key(choose(&job(None, Some("claude:a")), &fits, None)),
+            key(choose(&[], &job(Some("s"), Some("claude:a")), &fits, None)),
+            Some("claude:a".into()),
+            "its own"
+        );
+        assert_eq!(
+            key(choose(&[], &job(None, Some("claude:a")), &fits, None)),
             Some("claude:b".into()),
             "no session to keep"
         );
         let only_b = [(&b, 0.9)];
         assert_eq!(
-            key(choose(&job(Some("s"), Some("claude:a")), &only_b, None)),
+            key(choose(&[], &job(Some("s"), Some("claude:a")), &only_b, None)),
             Some("claude:b".into()),
             "a does not fit"
         );
-        assert_eq!(choose(&job(Some("s"), Some("claude:a")), &[], None).map(Home::key), None);
+        assert_eq!(choose(&[], &job(Some("s"), Some("claude:a")), &[], None).map(Home::key), None);
     }
 
     #[test]
@@ -846,7 +874,8 @@ mod tests {
         }
         let found = vec![home("claude", "a"), home("claude", "b")];
         let pick = |w: &World| next_pick(&cfg, &Room::of(found.clone(), w.accounts.clone(), w, &[], true), w, NOW_US);
-        assert_eq!(pick(&world), Some((None, "claude:a".into())), "room that would be lost at a reset first");
+        let by_room = Pick { job: None, account: "claude:a".into(), preferred: false };
+        assert_eq!(pick(&world), Some(by_room), "room that would be lost at a reset first");
         // The oldest job may use no account found, so it is held; the next resumes a session on b.
         let held = Job { name: "held".into(), pinned: Some("claude:gone".into()), ..Job::default() };
         let resume = Job {
@@ -861,7 +890,8 @@ mod tests {
         }
         let (starts, _) = plan_omp(&cfg, &world, &found);
         assert_eq!(starts[0], ("resume".to_owned(), "claude:b".to_owned()));
-        assert_eq!(pick(&world), Some((Some(starts[0].0.clone()), starts[0].1.clone())));
+        let first = Pick { job: Some(starts[0].0.clone()), account: starts[0].1.clone(), preferred: false };
+        assert_eq!(pick(&world), Some(first));
     }
 
     /// The plan for `world` among `others`, and why the rest are held.
@@ -1457,6 +1487,87 @@ mod tests {
         let hold = judge(&unread, &later, NOW_US).unwrap_err();
         assert_eq!(hold.until, Some(NOW_US + 1 + room::READING_WAIT_MICROS), "never read: its room is unknown");
         assert!(judge(&unread, &job, NOW_US).is_ok(), "and the wait runs from when the job was queued");
+    }
+
+    /// A config with one seat an account, room for every start, and `accounts.prefer` = `prefer`.
+    fn prefer_config(prefer: &[&str]) -> (crate::config::tempdir::Dir, Config) {
+        let d = crate::config::tempdir::Dir::new();
+        std::fs::create_dir(d.path().join(".git")).unwrap();
+        let text = format!(
+            "name = \"demo\"\n[limits]\nmin_free_disk_gb = 0\nper_account = 1\nmax_running = 20\n\
+             [accounts]\nprefer = {prefer:?}\n"
+        );
+        let cfg = Config::parse(&text, d.path()).unwrap();
+        (d, cfg)
+    }
+
+    /// Four accounts read just now, the preferred ones with the least room: by room alone the
+    /// order is a, d, b, c.
+    const ROOMS: [(&str, f64, i64); 4] = [("a", 0.1, 72), ("b", 0.5, 72), ("c", 0.7, 72), ("d", 0.3, 72)];
+
+    /// The operator's case: fill c first while it has a seat, then b, then overflow by room.
+    #[test]
+    fn preferred_accounts_take_jobs_in_their_order_and_the_rest_overflow_by_room() {
+        let (_d, cfg) = prefer_config(&["claude:c", "claude:b"]);
+        let (world, found) = burst(&ROOMS, NOW_US - 1, 5);
+        let (starts, held) = plan_among(&cfg, &world, &[], &found);
+        let order: Vec<&str> = starts.iter().map(|(_, a)| a.as_str()).collect();
+        assert_eq!(order, ["claude:c", "claude:b", "claude:a", "claude:d"], "{:?}", held.0);
+        assert_eq!(held.2, ["j04"], "every seat is taken");
+
+        let (_d, by_room) = prefer_config(&[]);
+        let (starts, _) = plan_among(&by_room, &world, &[], &found);
+        let order: Vec<&str> = starts.iter().map(|(_, a)| a.as_str()).collect();
+        assert_eq!(order, ["claude:a", "claude:d", "claude:b", "claude:c"], "no list: room alone, as before");
+    }
+
+    /// A preferred account with no free seat, or at its floor, is passed over as before.
+    #[test]
+    fn a_preferred_account_that_takes_nothing_is_passed_over() {
+        let (_d, cfg) = prefer_config(&["claude:c", "claude:b"]);
+        let (mut world, found) = burst(&ROOMS, NOW_US - 1, 1);
+        let on_c =
+            Job { name: "r".into(), status: Status::Running, account: Some("claude:c".into()), ..Job::default() };
+        world.jobs_mut().insert(on_c.name.clone(), on_c);
+        assert_eq!(plan_among(&cfg, &world, &[], &found).0, [("j00".to_owned(), "claude:b".to_owned())], "c is full");
+
+        let (mut world, found) = burst(&ROOMS, NOW_US - 1, 1);
+        world.accounts.get_mut("claude:c").unwrap().meters.get_mut("seven_day").unwrap().utilization = 0.95;
+        assert_eq!(plan_among(&cfg, &world, &[], &found).0, [("j00".to_owned(), "claude:b".to_owned())], "c at floor");
+    }
+
+    /// A pin still runs the job on its account, and a resumed session stays on its transcript's.
+    #[test]
+    fn a_pin_and_a_resumed_session_come_before_the_preference() {
+        let (_d, cfg) = prefer_config(&["claude:c"]);
+        let (mut world, found) = burst(&ROOMS, NOW_US - 1, 2);
+        world.jobs_mut().get_mut("j00").unwrap().pinned = Some("claude:a".into());
+        let resumed = world.jobs_mut().get_mut("j01").unwrap();
+        (resumed.session_id, resumed.transcript_account) = (Some("s".into()), Some("claude:d".into()));
+        let (starts, _) = plan_among(&cfg, &world, &[], &found);
+        assert_eq!(starts, [("j00".to_owned(), "claude:a".to_owned()), ("j01".to_owned(), "claude:d".to_owned())]);
+    }
+
+    /// A reading under way is waited for by the same order: a preferred account being read keeps
+    /// the job, and an unlisted one being read holds nothing while a preferred one takes it now.
+    #[test]
+    fn a_reading_is_waited_for_only_when_its_account_would_rank_first() {
+        let (_d, cfg) = prefer_config(&["claude:c"]);
+        // The account the job would start on, or why it waits.
+        let judge = |w: &World, found: &[Home]| {
+            let (room, j) = (Room::of(found.to_vec(), w.accounts.clone(), w, &[], true), &w.jobs()["j00"]);
+            room.judge(&cfg, j, NOW_US).map(|fits| choose(&cfg.accounts.prefer, j, &fits, None).map(Home::key))
+        };
+        let stale = NOW_US - 11 * 60 * 1_000_000;
+
+        let (mut world, found) = burst(&ROOMS, NOW_US - 1, 1);
+        world.accounts.get_mut("claude:c").unwrap().read_at = Some(stale);
+        let hold = judge(&world, &found).unwrap_err();
+        assert!(hold.why.starts_with("waiting for a reading of claude:c before starting on"), "{}", hold.why);
+
+        let (mut world, found) = burst(&ROOMS, NOW_US - 1, 1);
+        world.accounts.get_mut("claude:a").unwrap().read_at = Some(stale);
+        assert_eq!(judge(&world, &found), Ok(Some("claude:c".into())), "a, unlisted, could not rank above c");
     }
 
     #[test]

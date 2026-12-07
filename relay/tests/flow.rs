@@ -1394,7 +1394,7 @@ fn profiles_and_the_merged_config_are_shown() {
     assert!(String::from_utf8_lossy(&out.stdout).contains("no profiles"));
     env.write_policy(POLICY);
     let mut conf = std::fs::read_to_string(env.repo.join("relay.toml")).unwrap();
-    conf.push_str("[profiles.hunt]\neffort = \"medium\"\n");
+    conf.push_str("[profiles.hunt]\neffort = \"medium\"\n[accounts]\nprefer = [\"claude:b\", \"claude:a\"]\n");
     std::fs::write(env.repo.join("relay.toml"), conf).unwrap();
     let out = relay(&env, &["profiles", "--json"]);
     ok(&out, "profiles");
@@ -1411,11 +1411,13 @@ fn profiles_and_the_merged_config_are_shown() {
     assert_eq!(v["profiles"]["hunt"]["effort"]["from"], "project");
     assert_eq!(v["profiles"]["hunt"]["model"]["from"], "policy");
     assert_eq!(v["banned_models"]["^minimax-code/"]["from"], "policy");
+    assert_eq!(v["accounts"]["prefer"], serde_json::json!({ "value": ["claude:b", "claude:a"], "from": "project" }));
     let text = String::from_utf8_lossy(&relay(&env, &["config", "show"]).stdout).into_owned();
     assert!(
         text.contains("effort = medium  [project]") && text.contains("model = claude-opus-5-5  [policy]"),
         "{text}"
     );
+    assert!(text.contains("accounts\n  prefer = [\"claude:b\", \"claude:a\"]  [project]"), "{text}");
 }
 
 #[test]

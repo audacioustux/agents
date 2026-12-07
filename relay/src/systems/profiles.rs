@@ -13,7 +13,7 @@ use crate::systems::view::table;
 
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub enum Cmd {
-    /// The merged policy and project config's profiles and bans, and which file each came from.
+    /// The merged policy and project config's profiles, bans and preferred accounts, and which file each came from.
     Show,
 }
 
@@ -122,10 +122,15 @@ fn show(cfg: &Config, project: Option<&Path>, json: bool) -> Result<()> {
                 (name.clone(), fields.into())
             })
             .collect();
+        let mut accounts = serde_json::Map::new();
+        if !cfg.accounts.prefer.is_empty() {
+            accounts.insert("prefer".into(), json!({ "value": cfg.accounts.prefer, "from": from("accounts.prefer") }));
+        }
         let doc = json!({
             "policy": cfg.policy_path,
             "project": project,
             "machine": cfg.machine(),
+            "accounts": accounts,
             "banned_models": banned,
             "profiles": profiles,
         });
@@ -145,6 +150,10 @@ fn show(cfg: &Config, project: Option<&Path>, json: bool) -> Result<()> {
             let floor = cfg.disk_floor();
             out!("  disk floor = {} GB  [{}]", floor.gb, if floor.machines { "policy" } else { "project" });
         }
+    }
+    if !cfg.accounts.prefer.is_empty() {
+        out!("accounts");
+        out!("  prefer = {:?}  [{}]", cfg.accounts.prefer, from("accounts.prefer"));
     }
     if !cfg.session.banned_models.is_empty() {
         out!("banned models");

@@ -1338,6 +1338,26 @@ read again at full price. The accounts' `room/day` column is the account's own
 room, `run` the sessions on it, and `▸` marks the account the next start would
 take (`next` in `--json`, `score` per account).
 
+`accounts.prefer` puts some accounts first, in its order:
+
+```toml
+[accounts]
+prefer = ["claude:a", "claude:b"]
+```
+
+Of the accounts that would take a job, one listed earlier is chosen over one listed
+later and any listed over any not; room decides among the rest. A listed account that
+takes nothing (no free seat, at its floor, limited, signed out) is passed over as
+before, so jobs overflow to the others by room, and come back to it once it has room.
+A job pinned with `--account` still runs only there, a resumed session stays on its
+transcript's account while that fits, and a reading under way is waited for only when
+its account would rank above the one that takes the job now. When the list changed
+the pick, the head says `next pick ▸ claude:a (preferred)` (`nextPreferred` in
+`--json`). An entry that is not `harness:label` of a known harness, or that
+`accounts.exclude` also lists, is refused when the config loads; one that names no
+account found here is passed over and shown as `not found (accounts.prefer)`
+(`preferredNotFound`).
+
 Accounts belong to the machine, not the project, so every project on it
 shares what it knows of them: each listens to the others' state (never
 writing it) and uses the latest reading, the later limit, and the latest

@@ -255,9 +255,13 @@ pub struct Task<'a> {
     pub name: Option<&'a str>,
     /// Machine-readable events on stdout (for a runner), rather than text (for a person).
     pub events: bool,
-    /// Leave out MCP servers, plugins, skill listings and user settings, which
-    /// cost context on every turn. For unattended tasks that do not use them.
+    /// Leave out MCP servers, plugins and user settings, which cost context
+    /// on every turn. For unattended tasks that do not use them.
     pub lean: bool,
+    /// Whether the session may use skills (claude's commands go with them). Their listing costs
+    /// context on every turn too, so an unattended task has none unless its project asks
+    /// (`session.skills`).
+    pub skills: bool,
     /// A private directory for this task that the session writes: its session store.
     pub scratch: &'a Path,
     /// Where the host puts the files it hands the session (a prompt file): a [`crate::hostdir::HostDir`],
@@ -528,6 +532,7 @@ pub(crate) mod testing {
             name: Some("n"),
             events: true,
             lean: true,
+            skills: false,
             scratch,
             inbox: Path::new("/inbox"),
         }

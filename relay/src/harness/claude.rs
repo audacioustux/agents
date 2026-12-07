@@ -283,7 +283,10 @@ fn session_args(i: &mut Invocation, task: &Task<'_>, skip_permissions: &str) {
         i.args(["--output-format", "stream-json", "--verbose"]);
     }
     if task.lean {
-        i.args(["--strict-mcp-config", "--setting-sources", "project,local", "--disable-slash-commands"]);
+        i.args(["--strict-mcp-config", "--setting-sources", "project,local"]);
+    }
+    if !task.skills {
+        i.arg("--disable-slash-commands");
     }
     match task.permissions {
         Permissions::Unrestricted => i.arg(skip_permissions),
@@ -719,6 +722,13 @@ mod tests {
         let fork = argv(&Claude.invocation(&h, &task("p", Session::Fork("o"), Permissions::ReadOnly, s)).unwrap());
         assert!(fork.contains("--resume o --fork-session") && fork.contains("--permission-mode plan"));
         assert!(!fork.split(' ').any(|x| x == "--continue" || x == "-c"));
+        // Skills are off unless the task asks for them; lean leaves out the rest either way.
+        assert!(a.contains("--setting-sources project,local --disable-slash-commands"), "{a}");
+        let mut skilled = task("p", Session::New("id"), Permissions::Unrestricted, s);
+        skilled.skills = true;
+        let with_skills = argv(&Claude.invocation(&h, &skilled).unwrap());
+        assert!(with_skills.contains("--strict-mcp-config --setting-sources project,local"), "{with_skills}");
+        assert!(!with_skills.contains("--disable-slash-commands"), "{with_skills}");
     }
 
     #[test]

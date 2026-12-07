@@ -440,6 +440,11 @@ fn launch(
     };
     layer_env(ctx, job, Phase::Session, &mut inv, dev);
     inv.write_files(&work.inbox).context("writing the prompt file")?;
+    // At every launch, not only at the clone's making: a clone made before `session.skills` was set,
+    // or whose branch has since dropped a directory it tracked, gets the skills shown all the same.
+    if let Some(repo) = &work.clone {
+        exclude(repo.path(), &ctx.cfg.session.skills).context("excluding session.skills in the clone")?;
+    }
     let mounts = Mounts {
         home: seat.home,
         workdir: work.clone.as_ref().map(SessionRepo::path),
@@ -482,6 +487,7 @@ fn invocation(
         name: Some(&name),
         events: true,
         lean: true,
+        skills: !ctx.cfg.session.skills.is_empty(),
         scratch: &work.scratch,
         inbox: work.inbox.path(),
     };
@@ -676,6 +682,7 @@ pub fn consult(
             name: Some(&name),
             events: true,
             lean: true,
+            skills: false,
             scratch: &scratch,
             inbox: inbox.path(),
         };
@@ -1422,10 +1429,69 @@ fn clone(
     made.map(|base| (SessionRepo::new(dir), branch, base))
 }
 
+/// Adds each of `skills` the clone `dir` lacks to its `.git/info/exclude`, once, so git there ignores
+/// the repository's copy the sandbox shows in its place, whatever the project's own ignore rules say.
+/// One its branch tracks is left alone: that one is the job's to change.
+fn exclude(dir: &Path, skills: &[PathBuf]) -> std::io::Result<()> {
+    let file = dir.join(".git/info/exclude");
+    let had = std::fs::read_to_string(&file).unwrap_or_default();
+    let missing: Vec<String> = (skills.iter().filter(|p| !dir.join(p).exists()))
+        .map(|p| format!("/{}/", p.display()))
+        .filter(|rule| !had.lines().any(|l| l == rule))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(dir.join(".git/info"))?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&file)?;
+    writeln!(f)?;
+    for rule in missing {
+        writeln!(f, "{rule}")?;
+    }
+    Ok(())
+}
+
 /// The commit `rev` names in `dir`, a repository relay trusts (for a session's, [`SessionRepo::rev`]).
 fn checkpoint_rev(dir: &Path, rev: &str) -> Option<String> {
     let out = Ctx::git(dir).args(["rev-parse", "--verify", rev]).output().ok().filter(|o| o.status.success())?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+#[cfg(test)]
+mod exclude_tests {
+    use std::path::PathBuf;
+
+    use crate::ctx::Ctx;
+
+    /// What the sandbox shows of `session.skills` in a clone is ignored there, whatever the project's
+    /// own ignore rules; a directory the branch tracks is the job's, so git still sees what it adds there.
+    #[test]
+    fn a_shown_skill_directory_is_ignored_in_the_clone_and_a_tracked_one_is_not() {
+        let d = crate::config::tempdir::Dir::new();
+        let dir = d.path();
+        let git = |args: &[&str]| {
+            let o = Ctx::git(dir).args(args).env("GIT_CONFIG_GLOBAL", "/dev/null").output().unwrap();
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+            String::from_utf8_lossy(&o.stdout).into_owned()
+        };
+        git(&["init", "-q"]);
+        std::fs::create_dir_all(dir.join(".omp/skills")).unwrap();
+        std::fs::write(dir.join(".omp/skills/a.md"), "x").unwrap();
+        git(&["add", "."]);
+        super::exclude(dir, &[PathBuf::from(".claude/skills"), PathBuf::from(".omp/skills")]).unwrap();
+        std::fs::create_dir_all(dir.join(".claude/skills/review")).unwrap();
+        std::fs::write(dir.join(".claude/skills/review/SKILL.md"), "x").unwrap();
+        std::fs::write(dir.join(".omp/skills/b.md"), "x").unwrap();
+        assert_eq!(
+            git(&["status", "--porcelain", "--untracked-files=all"]),
+            "A  .omp/skills/a.md\n?? .omp/skills/b.md\n"
+        );
+        // At the next launch, the shown directory gone again: the rule is not added twice.
+        std::fs::remove_dir_all(dir.join(".claude/skills")).unwrap();
+        super::exclude(dir, &[PathBuf::from(".claude/skills")]).unwrap();
+        let rules = std::fs::read_to_string(dir.join(".git/info/exclude")).unwrap();
+        assert_eq!(rules.matches("/.claude/skills/").count(), 1, "{rules}");
+    }
 }
 
 #[cfg(test)]

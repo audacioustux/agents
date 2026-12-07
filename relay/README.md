@@ -1505,6 +1505,18 @@ Each session runs under `bwrap`. It sees the machine read-only, except for:
   A decision's agent session gets a directory and an inbox of its own
   (`<job>.check.d`, `<job>.check.in`), and the acceptance check a directory made
   fresh for each run (`<job>.bar.d`), never one the worker could have written.
+- **Read-only: the project's skills** (`session.skills`, none by default), such as
+  `.claude/skills` installed per developer and kept out of git. A build job's clone
+  is made from git, so it lacks them: each listed directory the repository has and
+  the clone lacks is the repository's, mounted read-only at the same place in the
+  clone. The session reads nothing new there, since the repository is mounted
+  already. relay makes the empty mount point itself, never through a symlink the
+  session left, and a new clone's `.git/info/exclude` names the directory, so the
+  clone's `git status` stays clean. A directory the job's branch tracks is the job's
+  own and is left alone, and a read-only job stands in the repository, which has
+  them. A relative symlink in one resolves inside the clone, so list the directory
+  it points into as well. With the sandbox off nothing is mounted: a build job has
+  only what its branch tracks.
 - **`/tmp`**: a directory on disk, never RAM. Each job gets its own scratch
   directory, `<data dir>/<project>/scratch/<job>`, bound at `/tmp` (`TMPDIR` stays
   `/tmp`), created when the job starts. A read-only job (a review) cannot write its
@@ -1632,7 +1644,7 @@ and build jobs its edits-only mode.
 harness: every hidden path is empty and no socket, with a control proving it
 exists outside, and no hidden directory is writable; `/dev/shm` is writable within its cap
 (or not at all at `shm_mb = 0`); every writable one is writable
-and every read-only one (placeholders and the inbox included) is not; `/tmp` is relay's directory on disk;
+and every read-only one (placeholders, the inbox and the project's skills included) is not; `/tmp` is relay's directory on disk;
 and every cache shows relay's directory, not the host's.
 
 relay's state directory is owner-only, since it holds briefs, answers and
@@ -1641,8 +1653,11 @@ resume messages.
 Sessions also run with:
 
 - **No account extras:** no MCP servers, no user settings or plugins, and no
-  skill listings. Each costs context on every turn, and a queued task does not
-  use them.
+  skills. Each costs context on every turn, and a queued task does not use them.
+  A project that lists its skill directories in `session.skills` has its job
+  sessions started without the flag that turns skills off (`--disable-slash-commands`
+  for claude and puku, which turns their commands off too; `--no-skills` for omp).
+  A decision's agent session runs without them all the same.
 - **Limits:** `nice` for CPU priority, a wall-clock limit (`session.max_hours`)
   and a silence limit (`limits.silent_minutes`).
 

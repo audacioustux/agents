@@ -47,6 +47,7 @@ impl Call<'_> {
             name: Some(self.name),
             events: false,
             lean: false,
+            skills: true,
             scratch: self.scratch,
             inbox: self.scratch,
         };

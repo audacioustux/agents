@@ -159,7 +159,10 @@ impl Harness for Omp {
             i.args(["--mode", "json", "--session-dir"]).arg(task.scratch.join("sessions"));
         }
         if task.lean {
-            i.args(["--no-extensions", "--no-skills"]);
+            i.arg("--no-extensions");
+        }
+        if !task.skills {
+            i.arg("--no-skills");
         }
         match task.permissions {
             Permissions::Unrestricted => i.arg("--auto-approve"),
@@ -349,6 +352,10 @@ mod tests {
              --thinking high --append-system-prompt b --resume abc @/inbox/prompt.md"
         );
         assert_eq!(i.files, vec![(PathBuf::from("/inbox/prompt.md"), "brief".to_owned())]);
+        let mut skilled = task("brief", Session::New("x"), Permissions::Unrestricted, s);
+        skilled.skills = true;
+        let with_skills = argv(&Omp.invocation(&home("omp", "work"), &skilled).unwrap());
+        assert!(with_skills.contains("--no-extensions") && !with_skills.contains("--no-skills"), "{with_skills}");
         assert!(i.env.contains(&("OMP_PROFILE".into(), Some("work".into()))));
         let d =
             Omp.invocation(&home("omp", "default"), &task("p", Session::New("x"), Permissions::ReadOnly, s)).unwrap();

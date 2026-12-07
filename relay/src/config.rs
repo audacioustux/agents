@@ -753,6 +753,11 @@ pub struct Session {
     /// development environment's, under the harness's own (the account).
     /// For Rust projects `CARGO_INCREMENTAL = "0"` keeps `target/` small.
     pub env: BTreeMap<String, String>,
+    /// The project's skill directories, relative to the repository (`.claude/skills`). Empty: sessions
+    /// run without skills, whose listing costs context on every turn. Otherwise a job's session may use
+    /// them, and one a build job's clone lacks, because git ignores it, is the repository's, mounted
+    /// there read-only.
+    pub skills: Vec<PathBuf>,
 }
 
 /// The shortest `session.env_shell_attempt_secs`: a shell is not entered in less, and a smaller
@@ -780,6 +785,7 @@ impl Default for Session {
             banned_models: std::collections::BTreeMap::new(),
             max_hours: 4.0,
             nice: 10,
+            skills: Vec::new(),
         }
     }
 }
@@ -1161,6 +1167,15 @@ impl Config {
             if p.is_absolute() || p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
                 bail!("{} must be a path inside $HOME, written relative to it", p.display());
             }
+        }
+        for p in &self.session.skills {
+            let plain = p.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+            ensure!(
+                plain && p.components().next().is_some_and(|c| c.as_os_str() != ".git"),
+                "session.skills entry {} must be a directory inside the repository, written relative to it, \
+                 such as \".claude/skills\"",
+                p.display()
+            );
         }
         Ok(())
     }
@@ -1711,6 +1726,12 @@ mod tests {
         assert!(Config::parse("name = \"Demo\"", d.path()).is_err());
         assert!(Config::parse("name = \"demo\"\n[limits]\nfloor = 1.5", d.path()).is_err());
         assert!(Config::parse("name = \"demo\"\n[sandbox]\nhide_home = [\"../x\"]", d.path()).is_err());
+        for skills in ["\"../x\"", "\"/x\"", "\".\"", "\"\"", "\".git/hooks\""] {
+            let text = format!("name = \"demo\"\n[session]\nskills = [{skills}]");
+            assert!(Config::parse(&text, d.path()).unwrap_err().to_string().contains("session.skills"), "{skills}");
+        }
+        let skills = Config::parse("name = \"demo\"\n[session]\nskills = [\".claude/skills\"]", d.path()).unwrap();
+        assert_eq!(skills.session.skills, [PathBuf::from(".claude/skills")]);
         let hooked = "name = \"demo\"\n[hooks]\nended = [\"rule\"]\n";
         assert!(Config::parse(hooked, d.path()).unwrap_err().to_string().contains("job_ceiling_usd"));
         let bounded = "name = \"demo\"\n[limits]\njob_ceiling_usd = 5.0\n[hooks]\nended = [\"rule\"]\n";
@@ -1759,6 +1780,7 @@ mod tests {
         assert_eq!(cfg.sandbox.hide_home, defaults.sandbox.hide_home);
         assert_eq!(cfg.sandbox.caches, defaults.sandbox.caches);
         assert_eq!(cfg.session.max_hours, defaults.session.max_hours);
+        assert_eq!(cfg.session.skills, defaults.session.skills);
         assert_eq!(format!("{:?}", cfg.hooks), format!("{:?}", defaults.hooks));
         assert_eq!(format!("{:?}", cfg.gc), format!("{:?}", defaults.gc));
     }

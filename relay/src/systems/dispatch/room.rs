@@ -18,7 +18,7 @@
 use std::collections::BTreeMap;
 
 use crate::accounts::{self, Draws, Refusal};
-use crate::config::{Config, Floor, Limits, Machine};
+use crate::config::{Config, Floor, Machine};
 use crate::ctx::Others;
 use crate::harness::Home;
 use crate::world::{AccountState, Job, SessionSeat, Status, World};
@@ -53,12 +53,13 @@ pub enum Pool {
     /// This project's jobs of one profile that a runner holds. Capacity: the profile's `max_running`.
     Profile(String),
     /// Every project's sessions on one seat budget: the account (or its first twin), and what they
-    /// draw on there. Capacity: `limits.per_account`.
+    /// draw on there. Capacity: the account's seats ([`Room::seats`]).
     Seat(String, Draws),
 }
 
 impl Pool {
-    /// The setting that is its capacity, which is also what the bus calls it (`in-line`).
+    /// The setting that is its capacity (a seat's default one: an account may have its own,
+    /// [`Room::seats`]), which is also what the bus calls it (`in-line`).
     pub fn key(&self) -> String {
         match self {
             Self::Compiling => "machine.max_compiling".to_owned(),
@@ -309,6 +310,16 @@ impl Room {
         self.load.iter().filter(|(p, _)| matches!(p, Pool::Seat(a, _) if a == seat)).map(|(_, n)| n).sum()
     }
 
+    /// The seats of the account `key`: how many sessions on it, every project's counted, leave this
+    /// project's next one no room there. `accounts.seats` for it, else `limits.per_account`. Homes
+    /// signed in as one account share one seat pool, so they share the fewest seats `accounts.seats`
+    /// gives any of them (one listed is enough: they are one account).
+    pub fn seats(&self, cfg: &Config, key: &str) -> usize {
+        let pool = accounts::seat(&self.twins, key);
+        let own = cfg.accounts.seats.iter().filter(|(k, _)| accounts::seat(&self.twins, k) == pool);
+        own.map(|(_, &n)| n).min().unwrap_or(cfg.limits.per_account)
+    }
+
     /// The seat pool of `account` (its first twin's) for a session drawing on `draws` there.
     fn seat(&self, account: &str, draws: Draws) -> Pool {
         Pool::Seat(accounts::seat(&self.twins, account).to_owned(), draws)
@@ -346,15 +357,15 @@ impl Room {
         }
     }
 
-    /// Whether `home` takes a session on `model` now (`now_us`, bus time): a seat free under
-    /// `limits.per_account` (per provider on omp), and its own state and quota fit
+    /// Whether `home` takes a session on `model` now (`now_us`, bus time): one of its seats free
+    /// ([`Room::seats`]; per provider on omp), and its own state and quota fit
     /// ([`accounts::fit`]). `Ok` is how good a fit it is: its room per day shared among the
     /// sessions on its seat and the new one, so a pass that books a start here ([`Room::take`])
     /// judges the next job with it, and a burst spreads over accounts with like room.
-    pub fn admit(&self, limits: &Limits, home: &Home, model: Option<&str>, now_us: u64) -> Result<f64, Refused> {
-        let key = home.key();
+    pub fn admit(&self, cfg: &Config, home: &Home, model: Option<&str>, now_us: u64) -> Result<f64, Refused> {
+        let (key, limits) = (home.key(), &cfg.limits);
         let draws = accounts::draws(model, "", home.harness);
-        let seats = self.fits(&self.seat(&key, draws.clone()), Some(limits.per_account));
+        let seats = self.fits(&self.seat(&key, draws.clone()), Some(self.seats(cfg, &key)));
         let taken = seats.unwrap_or_else(|full| full.taken);
         let busy = seats.err().map(|Full { taken, capacity }| {
             let on = if let Draws::Provider(p) = &draws { format!(" on {p}") } else { String::new() };
@@ -561,7 +572,7 @@ impl Room {
         let mut awaited = Vec::new();
         for a in self.found.iter().filter(|a| may_use(j, a)) {
             let model = model_for(cfg, j, a.harness);
-            match self.admit(&cfg.limits, a, model.as_deref(), now_us) {
+            match self.admit(cfg, a, model.as_deref(), now_us) {
                 Ok(score) => fits.push((a, score)),
                 Err(r) => {
                     awaited.extend(self.awaited(cfg, j, a, model.as_deref(), &r, now_us).map(|w| (a.key(), w)));

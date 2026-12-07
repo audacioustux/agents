@@ -520,8 +520,9 @@ stands, at `held` the job waits, at `disk` the job is stopped (held, when the fl
   session has ended), so every dispatcher and every other decision counts it as a
   session like any: with `per_account = 1`, a job queued meanwhile never joins it on
   its account, and two decisions at once take different accounts or one waits. A seat is
-  free when the account has room under `limits.per_account` (counting every
-  project's sessions) and a quota reading that is fresh and above the floor; the
+  free when the account has room under its seats (`limits.per_account`, or its own
+  `accounts.seats`; counting every project's sessions) and a quota reading that is
+  fresh and above the floor; the
   worker's own account serves when no other does. A worker at `cap` or `ended` holds no seat
   while it is asked about; one at `disk` still runs, so it keeps its seat. At `cap` and `ended` the
   handler waits up to `hooks.seat_wait_minutes` for a seat (taking a new quota
@@ -1355,6 +1356,34 @@ same seat. Each dispatcher's doorbell rings for every project's events.
 Whether an account is used at all (`relay quota enable` and `disable`) and
 `limits.max_running` stay per project; the owner's `[machine]` caps in the policy
 file are over all projects ([the machine's caps](#the-machines-caps)).
+
+`accounts.seats` gives an account its own number of seats, in place of
+`limits.per_account`, fewer or more:
+
+```toml
+[limits]
+per_account = 12
+
+[accounts]
+seats = { "claude:work" = 2 }
+```
+
+They are counted as `per_account`'s are (every project's sessions on the account; on
+omp, on each provider), so a burst puts at most two sessions on `claude:work` however
+much room it has, the rest going to the other accounts, and a job pinned to it waits for
+one of them (`claude:work busy (2 of 2 seats)`). Homes signed in as one account share
+the fewest seats `accounts.seats` gives any of them (listing one is enough). Like
+`per_account`, it binds only the project whose config says it: another project's
+dispatcher starts sessions there up to its own number, so give the account its seats
+in every project that may use it. `quota show` and the board end the head with the
+accounts whose seats differ from `per_account` (`own seats: claude:work 2`) and show
+them beside the account's sessions under `run` (`1/2`; not on omp, whose `run` counts
+every provider's sessions); a project's `--json` gives every account's `seats` (the
+machine-wide board has no project config to take them from). A name no account found
+here has is a row of its own, `not found (accounts.seats)` (in `--json`,
+`seatsNotFound`). An entry is `harness:label` of a known harness, not one
+`accounts.exclude` leaves out, and at least 1: `relay quota disable` is how an account
+takes none.
 
 When a session hits a limit, its account is closed until two minutes after the
 stated reset (or for 15 minutes if none is stated), and the job goes back in

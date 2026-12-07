@@ -77,7 +77,7 @@ pub fn seat<'a>(twins: &'a BTreeMap<String, String>, account: &'a str) -> &'a st
 
 /// Whether `harness` meters each provider apart (omp: one profile serves several providers, each
 /// with a quota of its own), so its seats are counted per provider.
-fn per_provider(harness: &str) -> bool {
+pub fn per_provider(harness: &str) -> bool {
     harness == "omp"
 }
 

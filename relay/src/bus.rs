@@ -1151,7 +1151,7 @@ mod tests {
         // Unreadable now: a read that opened it again would fail (for anyone but root).
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
         let (again, same) = read_since(d.path(), &offsets).unwrap().unwrap();
-        assert!(again.is_empty());
+        assert!(again.is_empty(), "nothing new: {again:?}");
         assert_eq!(same, offsets);
         // Grown, it is read: what is new, and only that.
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();

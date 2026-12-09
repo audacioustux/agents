@@ -21,7 +21,7 @@ use clap::Subcommand;
 use crate::accounts::{STALE_MICROS, harness_of};
 use crate::bus::{DispatchEvent, now_micros};
 use crate::config::{Config, Floor, Limits, Profile};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Neighbours};
 use crate::harness::{Harness, Home};
 use crate::os::{self, Role};
 use crate::world::{AccountState, DAY_MICROS, Job, Status, Wait, World};
@@ -188,8 +188,14 @@ fn tick(ctx: &Ctx) -> Result<(bool, Held, Option<u64>)> {
     // Seats are the machine's: no other project's dispatcher plans while this one does.
     let _seats = Role::take(&ctx.state_root.join("seats.lock"))?;
     let port = ctx.port(&Source(()));
-    unhold(ctx, &port)?;
+    // Every other project's world, read once a pass: with the seats lock held, none of them
+    // dispatches until this pass ends. This project's is read again only when the floor
+    // resumed or released a job, so the plan sees that.
+    let neighbours = ctx.neighbours();
     let mut world = ctx.world()?;
+    if unhold(ctx, &port, &world, &neighbours)? {
+        world = ctx.world()?;
+    }
     for j in world.jobs_mut().values_mut().filter(|j| j.status.has_runner()) {
         if !j.runner.is_some_and(|(pid, started)| os::same_process(pid, started)) {
             // Nothing is signalled: its sessions and handlers ended with it, each by its supervisor.
@@ -205,7 +211,6 @@ fn tick(ctx: &Ctx) -> Result<(bool, Held, Option<u64>)> {
     }
     // Accounts belong to the machine: what other projects learned of them, and
     // the seats their sessions hold, count here too. Their jobs stay theirs.
-    let neighbours = ctx.neighbours();
     let dev_shell = crate::systems::devshell::Gate::of(ctx, &world);
     let mut room = Room::new(&ctx.cfg, &world, &neighbours.seen(), disk_ok(&ctx.cfg, &ctx.clones))
         .with_load(&ctx.cfg)
@@ -332,13 +337,12 @@ pub fn disk_ok(cfg: &Config, clones: &Path) -> bool {
 
 /// Resumes the job the floor has held longest, when free disk is back over the floor and its margin, or the
 /// floor has been turned off ([`resume_due`]). Called with the machine's seats lock held, so the other
-/// projects' jobs it waits on are the ones as they stand.
-fn unhold(ctx: &Ctx, port: &crate::bus::Port<DispatchEvent>) -> Result<()> {
+/// projects' jobs it waits on are the ones as they stand. True when it emitted, so `world` is behind.
+fn unhold(ctx: &Ctx, port: &crate::bus::Port<DispatchEvent>, world: &World, neighbours: &Neighbours) -> Result<bool> {
     let limits = &ctx.cfg.limits;
     let free = os::free_disk_gb(&ctx.clones);
-    let neighbours = ctx.neighbours();
     let others: Vec<&World> = neighbours.iter().collect();
-    match resume_due(limits, ctx.cfg.disk_floor(), &ctx.world()?, &others, free, now_micros()) {
+    match resume_due(limits, ctx.cfg.disk_floor(), world, &others, free, now_micros()) {
         Some(Due::Resume { job, message, settle_us, budget_usd }) => {
             eprintln!(
                 "{} resumed {job}: disk is back ({} GB free)",
@@ -351,9 +355,9 @@ fn unhold(ctx: &Ctx, port: &crate::bus::Port<DispatchEvent>) -> Result<()> {
             eprintln!("{} {job} stays stopped: {why}", crate::os::stamp());
             port.emit(DispatchEvent::HoldEnded { job, why })?;
         }
-        None => {}
+        None => return Ok(false),
     }
-    Ok(())
+    Ok(true)
 }
 
 /// How long (bus time) a resumed job is given to show what it does to the disk: one sample of its clone.

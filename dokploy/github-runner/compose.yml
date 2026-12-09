@@ -167,3 +167,40 @@ services:
       # persist-credentials, but that is the job's own GITHUB_TOKEN: its post
       # step removes it, and it expires when the job ends.
       DISABLE_AUTO_UPDATE: "true"
+
+  runner-thegrid:
+    <<: *runner
+    # nobinalo/TheGrid's ci.yml: plan, then policy, clippy, the tests that
+    # reach no io_uring, the bench build and TypeScript side by side, then the
+    # gate. Since 2026-12-07 every io_uring test runs on n7 (the `guards (n7)`
+    # status), so none of these jobs needs io_uring, O_DIRECT or seccomp from
+    # the kernel: the reason this pool was retired on 2026-08-29 (ca9535a) no
+    # longer applies to them. No job starts a container, so no docker socket and
+    # no host network, as Optics'.
+    #
+    # CPU: idle cores only, at Optics' weight (its comment above has the
+    # arithmetic); Tickify keeps its share. Rust builds are the heaviest jobs
+    # here, so a busy host makes TheGrid's CI slower, never Tickify's.
+    # Memory: clippy and the tests build the workspace with two jobs at a time
+    # (CARGO_BUILD_JOBS: 2 in ci.yml); 10G holds that with room for the linker.
+    cpu_shares: 64
+    deploy:
+      replicas: 2
+      resources:
+        reservations:
+          memory: 2G
+        limits:
+          cpus: 4
+          memory: 10G
+    environment:
+      RUNNER_SCOPE: org
+      ORG_NAME: nobinalo
+      RUNNER_GROUP: grid-ci
+      # The same organisation's token as Optics': one fine-grained PAT covers
+      # one organisation, and both pools register in nobinalo.
+      ACCESS_TOKEN: ${NOBINALO_ORG_ACCESS_TOKEN:?}
+      RUNNER_NAME_PREFIX: dokploy-thegrid
+      LABELS: dokploy-thegrid
+      # Persistent, as the others: TheGrid's checkouts use
+      # persist-credentials: false, and actions/checkout cleans the tree.
+      DISABLE_AUTO_UPDATE: "true"

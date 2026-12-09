@@ -11,12 +11,15 @@ GitHub plan; jobs run here instead of drawing on the hosted-runner quota.
 | `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod` | 2 (10 CPUs each) |
 | `runner-tickify` | org `stage-crew` | `dokploy-tickify` only | 1 (4 CPUs, 8 GB) |
 | `runner-optics` | org `nobinalo` | `dokploy-optics` | 2 (4 CPUs each, idle cores only) |
+| `runner-thegrid` | org `nobinalo` | `dokploy-thegrid` | 2 (4 CPUs each, idle cores only) |
 
 A runner registers to exactly one scope, so each pool is its own service;
-scaling is its `deploy.replicas`. A TheGrid pool was tried and retired:
-that workspace's kernel-adjacent surface (io_uring, O_DIRECT, seccomp
-prctl) keeps colliding with container confinement, so its CI stays on
-hosted runners. Add pools only for repos whose jobs are container-clean.
+scaling is its `deploy.replicas`. Add pools only for repos whose jobs are
+container-clean. TheGrid's first pool was retired on 2026-08-29 for that
+reason: its CI then ran the io_uring, O_DIRECT and seccomp tests, which keep
+colliding with container confinement. Since 2026-12-07 those tests run on n7
+(the `guards (n7)` status), and the jobs left in its ci.yml reach none of
+them, so `runner-thegrid` is back for those jobs only.
 
 Org scope means a pool's runners are offered to every repository of that
 organisation, not just the one the pool was built for. The labels are what
@@ -35,7 +38,7 @@ repositories — and, for the Optics pool, the workflows — that should use it:
 | Pool | Group | Repositories | Allowed workflows |
 |---|---|---|---|
 | `runner-tickify-nonprod`, `runner-tickify` | `tickify-ci` (stage-crew) | `stage-crew/tickify` | any workflow in that repo |
-| `runner-optics` | `grid-ci` (nobinalo) | `nobinalo/Optics` | `check.yml`, `dev-shell.yml` |
+| `runner-optics`, `runner-thegrid` | `grid-ci` (nobinalo) | `nobinalo/Optics`, `nobinalo/TheGrid` | Optics' `check.yml`, `dev-shell.yml`; TheGrid's `ci.yml` |
 
 `RUNNER_GROUP` in the compose file is what puts a pool's runners in that
 group on every registration; without it they land in the organisation's
@@ -65,8 +68,8 @@ to nobody — a visible failure rather than a silent one.
    current names replace that set with one org-scoped token per organisation;
    `TICKIFY_REPO_URL` and `OPTICS_REPO_URL` are no longer read and can go.
 5. Deploy. Runners appear under each organisation's Settings → Actions →
-   Runners, named `dokploy-tickify-nonprod-…`, `dokploy-tickify-…` and
-   `dokploy-optics-…`.
+   Runners, named `dokploy-tickify-nonprod-…`, `dokploy-tickify-…`,
+   `dokploy-optics-…` and `dokploy-thegrid-…`.
 
 ## Runtime
 
@@ -111,13 +114,18 @@ compose only once tickify's workflows request `-nonprod` for everything but
 production's jobs (tickify's `ci/prod-runner-labels`); until then the CI pool
 is the only runner with the bare label, and tickify's CI relies on it.
 
-CPU: the services' limits sum to 32 CPUs on the host's 20 (production 4, CI
-2 x 10, Optics 2 x 4), which the owner allowed on 20 Oct. A limit is a cap and
+CPU: the services' limits sum to 40 CPUs on the host's 20 (production 4, CI
+2 x 10, Optics 2 x 4, TheGrid 2 x 4). The owner allowed 32 on 20 Oct;
+TheGrid's 8 run at Optics' small weight, on idle cores. A limit is a cap and
 not a reservation, and a busy host divides CPU by weight: production's runner,
 at the default weight beside CI's two replicas and Optics' two at 64, is owed
 about 6.4 cores, so CI cannot hold it below its limit of 4. Production's runner
 shares the host, the repository and the access token with the CI pool, whose
 jobs hold the Docker socket and run as root; that isolation is deferred.
+
+TheGrid chooses the same way, with `CI_RUNNER`: set it to `dokploy-thegrid`.
+Its `ci.yml` also takes a `runner` input on a manual run, to try the pool on
+one run before the variable moves every run there.
 
 Optics chooses with a repository variable instead:
 `runs-on: ${{ vars.CHECK_RUNNER || 'ubuntu-latest' }}`. Set `CHECK_RUNNER`

@@ -1,0 +1,60 @@
+# fleet.toml: every account and project Fleet knows. Copy to ~/fleet/fleet.toml (or pass --config),
+# fill in the real project ids and the skills pin, then `fleet check`.
+
+skills_pin = "<agents commit>"   # the agents commit whose skills every thread uses
+state_dir = "~/fleet/state"      # dispatch, train and gate state; nothing else is kept on the laptop
+claude = "claude"
+
+[quota]
+stop_at = 0.90       # no new thread once a governing meter is at 90%
+lead_reserve = 0.20  # on a lead's account, manager work stops at 70%
+cache_secs = 300     # a /usage reading is reused for five minutes
+
+[alarm]
+command = ["notify-send", "fleet"]   # the message is appended; Telegram or anything else works
+
+[accounts]
+f4 = { dir = "~/.claude.6b08c1f4", plan = "max" }
+f5 = { dir = "~/.claude.6b08c1f5", plan = "max" }
+f6 = { dir = "~/.claude.6b08c1f6", plan = "max" }
+f9 = { dir = "~/.claude.6b08c1f9", plan = "max" }
+fa = { dir = "~/.claude.6b08c1fa", plan = "max" }
+
+[projects.tickify]             # the battle-testing ground: first onto Fleet
+repo = "stage-crew/tickify"
+local = "/workspaces/Tickify"
+cap = 3
+lead = { account = "f6", project = "chan_tickify_f6" }
+managers = [{ account = "f9", project = "chan_tickify_f9" }]
+
+[projects.optics]
+repo = "nobinalo/Optics"
+local = "/workspaces/Optics"
+cap = 4
+lead = { account = "f9", project = "chan_01XDzgzDU4D7cs1WsrZadq8n" }
+managers = [{ account = "f6", project = "chan_optics_f6" }]
+peers = ["cortex"]
+risky_paths = ["packages/core/src/model/", ".github/"]
+models = { routine = "claude-sonnet-5-5", design = "claude-opus-5-5" }
+
+[projects.cortex]
+repo = "nobinalo/Cortex"
+local = "~/worktrees/cortex"
+cap = 2
+lead = { account = "f4", project = "chan_cortex_f4" }
+managers = [{ account = "f6", project = "chan_cortex_f6" }]
+peers = ["optics"]
+
+[projects.anydrop]
+repo = "nobinalo/anydrop-web"
+local = "/workspaces/anydrop-web"
+cap = 2
+lead = { account = "f5", project = "chan_anydrop_f5" }
+managers = [{ account = "fa", project = "chan_anydrop_fa" }]
+
+[projects.thegrid]
+enabled = false   # untouched until the owner says so
+
+[[cap_groups]]
+projects = ["optics", "cortex"]
+max = 6           # the owner's cap of 8 Dec

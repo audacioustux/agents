@@ -1,0 +1,66 @@
+//! The main alarm. Nothing on a free GitHub plan stops a push to main, so the laptop watches it:
+//! a tip that is not the train's last gated commit is an alarm, raised once per tip.
+
+/// The commit `git ls-remote <repo> refs/heads/main` printed, if it printed one.
+pub fn tip_from_ls_remote(out: &str) -> Option<&str> {
+    out.lines().find_map(|l| {
+        let (sha, name) = l.split_once('\t')?;
+        (name.trim() == "refs/heads/main" && sha.len() >= 40 && sha.bytes().all(|b| b.is_ascii_hexdigit()))
+            .then_some(sha)
+    })
+}
+
+/// What one look at main found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    /// Main is where the train left it.
+    Quiet,
+    /// Main moved, but this tip was already reported.
+    Reported,
+    /// Main moved outside the train: say so.
+    Alarm(String),
+}
+
+/// Judge `tip` against the train's last gated commit and the last tip already alarmed on.
+pub fn judge(project: &str, tip: &str, gated: Option<&str>, alarmed: Option<&str>) -> Verdict {
+    if gated == Some(tip) {
+        Verdict::Quiet
+    } else if alarmed == Some(tip) {
+        Verdict::Reported
+    } else {
+        let short = &tip[..tip.len().min(12)];
+        let since = gated.map_or_else(
+            || "no gated commit on record".to_owned(),
+            |g| format!("the train gated {}", &g[..g.len().min(12)]),
+        );
+        Verdict::Alarm(format!(
+            "{project}: main is at {short}, which the train did not ship ({since}); the lead reverts it"
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: &str = "51f647463501e52aa39cd5d04899ca0c4b695d00";
+    const B: &str = "0b68d6274b55a87607f9abae1b617ddf5bd52d34";
+
+    #[test]
+    fn reads_mains_tip() {
+        let out = format!("{B}\trefs/heads/claude/x\n{A}\trefs/heads/main\n");
+        assert_eq!(tip_from_ls_remote(&out), Some(A));
+        assert_eq!(tip_from_ls_remote("fatal: could not read\n"), None);
+    }
+
+    #[test]
+    fn alarms_once_per_foreign_tip() {
+        assert_eq!(judge("optics", A, Some(A), None), Verdict::Quiet);
+        let Verdict::Alarm(msg) = judge("optics", B, Some(A), None) else { panic!("should alarm") };
+        assert_eq!(
+            msg,
+            "optics: main is at 0b68d6274b55, which the train did not ship (the train gated 51f647463501); the lead reverts it"
+        );
+        assert_eq!(judge("optics", B, Some(A), Some(B)), Verdict::Reported);
+    }
+}

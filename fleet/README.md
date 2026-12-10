@@ -1,0 +1,63 @@
+# fleet
+
+The laptop's side of running coding work as Claude project threads, across accounts and repos.
+It replaces relay ([the plan](https://claude.ai/artifact/LNiHtzA3fpaE8wPHfxaj2s)).
+
+Work happens in the cloud: each issue is a thread in a Claude project with the repo attached. The
+thread pushes a `claude/<issue>` branch and opens a pull request; the PR check gates it; the lead
+reviews and puts it in the train, which gates the batch and moves main. `fleet` does the mechanics
+around that, and no thinking:
+
+| Command | What it does |
+|---|---|
+| `fleet check` | Every problem in `fleet.toml`, all at once. Every other command refuses a config with problems. |
+| `fleet status` | Each project's jobs against its cap, and each account's fullest meter. |
+| `fleet quota [--refresh]` | Each account's meters from `claude -p /usage`, cached for `quota.cache_secs`. |
+| `fleet job new <id> --project <p> --issue <n> [--kind <k>]` | A planned job. |
+| `fleet job move <id> <event> [--pr <n>]` | Moves a job through its state machine (below); a move out of order is refused. |
+| `fleet dispatch <id> [--record]` | Picks the manager project with the most room under the caps, or says why the job waits (exit 3). |
+| `fleet gated <project> <commit>` | The train records the commit it gated and pushed. |
+| `fleet watch-main` | Main's tip against the last gated commit; a foreign tip runs `alarm.command` once and exits 2. |
+| `fleet setup [--out ~/fleet] [--socat-dir <dir>] [--dry-run]` | Writes each bridge's sandbox settings and systemd user unit, and lists what is new or changed. It never starts, stops or enables a service. |
+| `fleet digest` | The daily digest, one line per project and one for quota. |
+| `fleet doctor [--socat-dir <dir>]` | Accounts signed in, checkouts, state folder, socat and bubblewrap, units installed and current. |
+
+## A job's states
+
+```
+planned -dispatch-> dispatched -started-> working -pr-opened-> pr_open
+pr_open -check-passed-> green -approved-> queued -landed-> landed
+pr_open/check_red -check-failed-> check_red (round n), failed after 3 rounds
+green/queued -sent-back-> working
+any non-final -fail:<reason>-> failed, -cancel-> cancelled
+```
+
+Only `dispatched`, `working`, `pr_open` and `check_red` hold a thread and count against caps.
+
+## Dispatch
+
+A job may start when its project is under its `cap`, every `cap_groups` entry it belongs to is
+under its `max`, and some manager account has room: every meter that governs the job's model is
+below `quota.stop_at` (an account that also leads a project stops `quota.lead_reserve` earlier, so
+manager work never starves a lead). The account with the most room takes it, on the model the
+project's `models` names for the job's kind.
+
+## Setup
+
+```sh
+cp fleet.example.toml ~/fleet/fleet.toml   # fill in project ids and the skills pin
+fleet check
+fleet setup --socat-dir "$(nix build --no-link --print-out-paths nixpkgs#socat)/bin" --dry-run
+```
+
+Adding an account is one `[accounts]` line after signing it in once
+(`CLAUDE_CONFIG_DIR=~/.claude.<id> claude`, then `/login`). Adding a project is its block, the
+repo attached in the Claude project's settings, and `fleet setup`.
+
+## Building
+
+`nix-build` in this directory builds it from the lockfile. With a Rust toolchain:
+`cargo test && cargo clippy --all-targets`. Rust here follows the agents repo's Rust skills
+(`writing-idiomatic-rust` and the skills it names).
+
+The `/usage` format and model scoping follow relay's reader (`relay/src/harness/claude.rs`).

@@ -1,0 +1,211 @@
+//! What `fleet setup` writes: one sandboxed bridge per Claude project, as a settings file and a
+//! systemd user service. Rendering is pure; the caller writes the files, reports what changed, and
+//! never starts, stops or enables a service on its own.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+use serde_json::json;
+use sha2::{Digest, Sha256};
+
+use crate::config::{Config, Seat, expand};
+
+/// One file setup wants on disk, relative to its output directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct File {
+    pub path: PathBuf,
+    pub content: String,
+}
+
+/// Paths a bridge must never read, beyond other accounts' config.
+const DENY: [&str; 6] = ["~/.ssh", "~/.config/gh", "~/.git-credentials", "~/.netrc", "~/.aws", "~/.npmrc"];
+
+/// Where the inputs that are not in the config come from.
+#[derive(Debug, Clone)]
+pub struct Host<'a> {
+    pub home: &'a Path,
+    /// The directory holding `socat`, put first on the bridge's PATH (the sandbox needs it; on
+    /// NixOS it comes from the store, nothing installed).
+    pub socat_dir: Option<&'a Path>,
+    /// The PATH the bridge gets after `socat_dir`.
+    pub path: &'a str,
+}
+
+/// The bridge's name: `<project>-<account>`.
+pub fn bridge_id(project: &str, seat: &Seat) -> String {
+    format!("{project}-{}", seat.account)
+}
+
+/// Every file for every enabled project's bridges, sorted by path.
+pub fn render(config: &Config, host: &Host<'_>) -> Vec<File> {
+    let mut files = Vec::new();
+    for p in config.active() {
+        for seat in std::iter::once(p.lead).chain(p.managers) {
+            let id = bridge_id(p.name, seat);
+            let settings = settings_json(config, seat, host.home);
+            let hash = hex8(&settings);
+            let settings_path = PathBuf::from("bridges").join(&id).join(format!("settings-{hash}.json"));
+            let unit = unit_text(config, seat, &id, &host.home.join("fleet").join(&settings_path), host);
+            files.push(File { path: settings_path, content: settings });
+            files.push(File {
+                path: PathBuf::from("systemd").join(format!("fleet-bridge-{id}.service")),
+                content: unit,
+            });
+        }
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    files.dedup_by(|a, b| a.path == b.path);
+    files
+}
+
+fn settings_json(config: &Config, seat: &Seat, home: &Path) -> String {
+    let mut deny: Vec<String> = config
+        .accounts
+        .iter()
+        .filter(|(name, _)| **name != seat.account)
+        .map(|(_, a)| expand(&a.dir, home).display().to_string())
+        .collect();
+    deny.extend(DENY.iter().map(|d| expand(d, home).display().to_string()));
+    let read_rules: Vec<String> = deny.iter().map(|d| format!("Read({d}/**)")).collect();
+    let value = json!({
+        "sandbox": {
+            "enabled": true,
+            "failIfUnavailable": true,
+            "allowUnsandboxedCommands": false,
+            "autoAllowBashIfSandboxed": true,
+            "filesystem": { "denyRead": deny }
+        },
+        "permissions": { "deny": read_rules }
+    });
+    let mut text = serde_json::to_string_pretty(&value).expect("a json! value serializes");
+    text.push('\n');
+    text
+}
+
+fn unit_text(config: &Config, seat: &Seat, id: &str, settings: &Path, host: &Host<'_>) -> String {
+    let dir = config.accounts.get(&seat.account).map(|a| expand(&a.dir, host.home)).unwrap_or_default();
+    let work = host.home.join("fleet").join("bridges").join(id);
+    let path = match host.socat_dir {
+        Some(s) => format!("{}:{}", s.display(), host.path),
+        None => host.path.to_owned(),
+    };
+    let mut u = String::new();
+    // Writing to a String cannot fail.
+    let _ = writeln!(u, "# Written by fleet setup; edit fleet.toml, not this file.");
+    let _ = writeln!(u, "[Unit]\nDescription=fleet bridge {id} (project {})", seat.project);
+    let _ = writeln!(u, "After=network-online.target\nWants=network-online.target\n");
+    let _ = writeln!(u, "[Service]");
+    let _ = writeln!(u, "Environment=CLAUDE_CONFIG_DIR={}", dir.display());
+    let _ = writeln!(u, "Environment=PATH={path}");
+    let _ = writeln!(u, "WorkingDirectory={}", work.display());
+    let _ = writeln!(u, "ExecStartPre=/usr/bin/env mkdir -p {}", work.display());
+    let _ =
+        writeln!(u, "ExecStart={} remote-control --spawn same-dir --settings {}", config.claude, settings.display());
+    let _ = writeln!(u, "Restart=on-failure\nRestartSec=30\n");
+    let _ = writeln!(u, "[Install]\nWantedBy=default.target");
+    u
+}
+
+fn hex8(text: &str) -> String {
+    Sha256::digest(text.as_bytes()).iter().take(4).fold(String::new(), |mut s, b| {
+        let _ = write!(s, "{b:02x}");
+        s
+    })
+}
+
+/// How a rendered file compares with what is on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    New,
+    Changed,
+    Same,
+}
+
+pub fn compare(file: &File, on_disk: Option<&str>) -> Change {
+    match on_disk {
+        None => Change::New,
+        Some(text) if text == file.content => Change::Same,
+        Some(_) => Change::Changed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rendered() -> Vec<File> {
+        let mut c = Config::parse(include_str!("../fleet.example.toml")).expect("parses");
+        c.skills_pin = "abc".into();
+        let host = Host {
+            home: Path::new("/home/dev"),
+            socat_dir: Some(Path::new("/nix/store/x-socat/bin")),
+            path: "/usr/bin",
+        };
+        render(&c, &host)
+    }
+
+    #[test]
+    fn one_settings_file_and_one_unit_per_bridge() {
+        let files = rendered();
+        let units: Vec<String> = files
+            .iter()
+            .filter(|f| f.path.starts_with("systemd"))
+            .map(|f| f.path.file_name().expect("name").to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            units,
+            [
+                "fleet-bridge-anydrop-f5.service",
+                "fleet-bridge-anydrop-fa.service",
+                "fleet-bridge-cortex-f4.service",
+                "fleet-bridge-cortex-f6.service",
+                "fleet-bridge-optics-f6.service",
+                "fleet-bridge-optics-f9.service",
+                "fleet-bridge-tickify-f6.service",
+                "fleet-bridge-tickify-f9.service",
+            ]
+        );
+        assert_eq!(files.len(), 16);
+    }
+
+    #[test]
+    fn a_bridge_cannot_read_other_accounts_or_credentials() {
+        let files = rendered();
+        let s = files.iter().find(|f| f.path.starts_with("bridges/optics-f6")).expect("settings");
+        assert!(s.content.contains("/home/dev/.claude.6b08c1f9"), "another account's config is denied");
+        assert!(!s.content.contains("/home/dev/.claude.6b08c1f6\""), "its own is not");
+        assert!(s.content.contains("/home/dev/.config/gh") && s.content.contains("\"failIfUnavailable\": true"));
+    }
+
+    #[test]
+    fn the_unit_runs_the_bridge_sandboxed_and_restarts_it() {
+        let files = rendered();
+        let u = files.iter().find(|f| f.path.ends_with("fleet-bridge-optics-f9.service")).expect("unit");
+        assert!(u.content.contains("Environment=CLAUDE_CONFIG_DIR=/home/dev/.claude.6b08c1f9"));
+        assert!(u.content.contains("Environment=PATH=/nix/store/x-socat/bin:/usr/bin"));
+        assert!(
+            u.content
+                .contains("remote-control --spawn same-dir --settings /home/dev/fleet/bridges/optics-f9/settings-")
+        );
+        assert!(u.content.contains("Restart=on-failure"));
+    }
+
+    #[test]
+    fn a_settings_change_changes_its_name() {
+        let a = rendered();
+        let mut c = Config::parse(include_str!("../fleet.example.toml")).expect("parses");
+        c.accounts.remove("f4");
+        let host = Host { home: Path::new("/home/dev"), socat_dir: None, path: "/usr/bin" };
+        let b = render(&c, &host);
+        let name = |fs: &[File]| fs.iter().find(|f| f.path.starts_with("bridges/optics-f9")).map(|f| f.path.clone());
+        assert_ne!(name(&a), name(&b));
+    }
+
+    #[test]
+    fn compare_tells_new_changed_and_same() {
+        let f = File { path: "x".into(), content: "a".into() };
+        assert_eq!(compare(&f, None), Change::New);
+        assert_eq!(compare(&f, Some("b")), Change::Changed);
+        assert_eq!(compare(&f, Some("a")), Change::Same);
+    }
+}

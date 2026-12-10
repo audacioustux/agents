@@ -13,6 +13,11 @@ cache_secs = 300     # a /usage reading is reused for five minutes
 [alarm]
 command = ["notify-send", "fleet"]   # the message is appended; Telegram or anything else works
 
+[review]
+line_budget = 200      # a bigger diff always gets the strong tier
+sample_one_in = 5      # one small-model pass in five is re-reviewed by the strong tier
+invariant_paths = [".github/", "fleet.toml"]
+
 [accounts]
 f4 = { dir = "~/.claude.6b08c1f4", plan = "max" }
 f5 = { dir = "~/.claude.6b08c1f5", plan = "max" }

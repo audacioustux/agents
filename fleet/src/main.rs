@@ -9,6 +9,7 @@ mod dispatch;
 mod job;
 mod mainwatch;
 mod quota;
+mod review;
 mod setup;
 mod store;
 
@@ -78,6 +79,32 @@ enum Cmd {
         #[arg(long)]
         dry_run: bool,
     },
+    /// The next review step for a job's pull request: the tier its diff needs, whether the evidence
+    /// holds, and who looks next. No model's verdict accepts anything on its own.
+    Review {
+        id: String,
+        /// Changed paths, comma-separated.
+        #[arg(long, value_delimiter = ',')]
+        paths: Vec<String>,
+        #[arg(long)]
+        lines: u32,
+        /// A test failed before the change and passes after it.
+        #[arg(long)]
+        fail_first: bool,
+        #[arg(long)]
+        green: bool,
+        /// Every changed file is one the brief named.
+        #[arg(long)]
+        in_scope: bool,
+        /// Which tier reviewed it, if one did: small or strong.
+        #[arg(long)]
+        reviewed_by: Option<String>,
+        /// That review's word: pass, escalate or send-back.
+        #[arg(long)]
+        verdict: Option<String>,
+    },
+    /// After a spot check disagreed: send this path prefix (or `kind:<kind>`) to the strong tier for good.
+    Promote { what: String },
     /// The daily digest, printed. Jobs that landed or failed since the last digest are named once.
     Digest,
     /// Check the laptop: config, accounts, checkouts, state, socat, the bridges' units.
@@ -184,6 +211,45 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Cmd::Setup { out, socat_dir, dry_run } => {
             setup_cmd(&config, &home, &expand(&out, &home), socat_dir.as_deref(), dry_run)
+        }
+        Cmd::Review { id, paths, lines, fail_first, green, in_scope, reviewed_by, verdict } => {
+            let j = store.job(&id)?.with_context(|| format!("no job {id}"))?;
+            let p = config.project(&j.project).with_context(|| format!("{} is not an enabled project", j.project))?;
+            let promoted: Vec<String> =
+                store.value("review/promoted")?.map(|v| v.lines().map(str::to_owned).collect()).unwrap_or_default();
+            let diff = review::Diff { paths: &paths, lines, kind: j.kind.as_deref() };
+            let (tier, why) = review::tier(&diff, &config.review, &p.project.risky_paths, &promoted);
+            let parse_tier = |t: &str| match t {
+                "small" => Ok(review::Tier::Small),
+                "strong" => Ok(review::Tier::Strong),
+                other => bail!("{other} is not a tier (small or strong)"),
+            };
+            let reviewed_by = reviewed_by.as_deref().map(parse_tier).transpose()?;
+            let verdict = match verdict.as_deref() {
+                None => None,
+                Some("pass") => Some(review::Verdict::Pass),
+                Some("escalate") => Some(review::Verdict::Escalate),
+                Some("send-back") => Some(review::Verdict::SendBack),
+                Some(other) => bail!("{other} is not a verdict (pass, escalate or send-back)"),
+            };
+            let evidence = review::Evidence { fail_first, check_green: green, in_scope };
+            let sampled = review::sampled(&id, config.review.sample_one_in);
+            println!("{id}: {:?} tier{}", tier, why.map(|w| format!(" ({w})")).unwrap_or_default());
+            match review::next(evidence, tier, reviewed_by, verdict, sampled) {
+                review::Next::SendBack(reasons) => println!("send back: {}", reasons.join("; ")),
+                review::Next::StrongReview(why) => println!("strong review: {why}"),
+                review::Next::ToLead => println!("to the lead"),
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Promote { what } => {
+            let mut all: Vec<String> =
+                store.value("review/promoted")?.map(|v| v.lines().map(str::to_owned).collect()).unwrap_or_default();
+            if !all.contains(&what) {
+                all.push(what);
+            }
+            store.set_value("review/promoted", &all.join("\n"))?;
+            Ok(ExitCode::SUCCESS)
         }
         Cmd::Digest => digest_cmd(&config, &store, &home),
         Cmd::Doctor { socat_dir } => Ok(doctor(&config, &store, &home, socat_dir.as_deref())),

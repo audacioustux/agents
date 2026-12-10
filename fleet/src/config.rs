@@ -23,6 +23,8 @@ pub struct Config {
     pub quota: QuotaPolicy,
     #[serde(default)]
     pub alarm: Alarm,
+    #[serde(default)]
+    pub review: crate::review::Policy,
     pub accounts: BTreeMap<String, Account>,
     pub projects: BTreeMap<String, Project>,
     #[serde(default)]
@@ -103,7 +105,6 @@ pub struct Project {
     pub peers: Vec<String>,
     /// Paths whose changes get the adversarial review tier.
     #[serde(default)]
-    #[expect(dead_code, reason = "read by the review tiers, which are the next step after this binary")]
     pub risky_paths: Vec<String>,
     /// Model per job kind (`routine`, `design`, ...); a kind not listed uses the project default.
     #[serde(default)]

@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use jiff::tz::TimeZone;
+
 use anyhow::{Context as _, Result, bail};
 
 pub use self::bridges::{doctor, setup};
@@ -20,6 +22,7 @@ pub use self::digest::digest;
 pub use self::jobs::{dispatch, job};
 pub use self::main_alarm::{gated, watch_main};
 pub use self::review::{promote, review};
+use crate::clock;
 use crate::config::{Active, Config, expand};
 use crate::quota::{self, Meter};
 use crate::store::Store;
@@ -59,6 +62,7 @@ impl Ctx {
         } else {
             Duration::from_secs(self.config.quota.cache_secs)
         };
+        let (now, local) = (clock::now(), TimeZone::system());
         let mut out = BTreeMap::new();
         for (name, account) in &self.config.accounts {
             let text = if let Some(cached) = self.store.usage(name, max_age)? {
@@ -69,7 +73,7 @@ impl Ctx {
                 self.store.set_usage(name, &read)?;
                 read
             };
-            out.insert(name.clone(), quota::parse_usage(&text));
+            out.insert(name.clone(), quota::parse_usage(&text, now, &local));
         }
         Ok(out)
     }
@@ -105,8 +109,17 @@ pub fn quota(ctx: &Ctx, refresh: bool) -> Result<ExitCode> {
             println!("{account}: unreadable");
             continue;
         }
-        let line: Vec<String> =
-            meters.iter().map(|m| format!("{} {:.0}%", m.name, m.used * 100.0)).collect();
+        let now = clock::now();
+        let line: Vec<String> = meters
+            .iter()
+            .map(|m| {
+                let gone = m
+                    .week_elapsed(now)
+                    .map(|e| format!(" ({:.0}% of its week gone)", e * 100.0))
+                    .unwrap_or_default();
+                format!("{} {:.0}%{gone}", m.name, m.used * 100.0)
+            })
+            .collect();
         println!("{account}: {}", line.join(", "));
     }
     Ok(ExitCode::SUCCESS)

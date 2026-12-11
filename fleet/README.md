@@ -15,7 +15,7 @@ around that, and no thinking:
 | `fleet quota [--refresh]` | Each account's meters from `claude -p /usage`, cached for `quota.cache_secs`. |
 | `fleet job new <id> --project <p> --issue <n> [--kind <k>]` | A planned job. |
 | `fleet job move <id> <event> [--pr <n>]` | Moves a job through its state machine (below); a move out of order is refused. |
-| `fleet dispatch <id> [--record]` | Picks the manager project with the most room under the caps, or says why the job waits (exit 3). |
+| `fleet dispatch <id> [--record]` | Picks the manager project furthest under its pace within the caps, keeping an issue on the account that has its context, or says why the job waits (exit 3). |
 | `fleet gated <project> <commit>` | The train records the commit it gated and pushed. |
 | `fleet watch-main` | Main's tip against the last gated commit; a foreign tip runs `alarm.command` once and exits 2. |
 | `fleet setup [--out ~/fleet] [--socat-dir <dir>] [--dry-run]` | Writes each bridge's sandbox settings and systemd user unit, and lists what is new or changed. It never starts, stops or enables a service. |
@@ -37,10 +37,22 @@ Only `dispatched`, `working`, `pr_open` and `check_red` hold a thread and count 
 ## Dispatch
 
 A job may start when its project is under its `cap`, every `cap_groups` entry it belongs to is
-under its `max`, and some manager account has room: every meter that governs the job's model is
-below `quota.stop_at` (an account that also leads a project stops `quota.lead_reserve` earlier, so
-manager work never starves a lead). The account with the most room takes it, on the model the
-project's `models` names for the job's kind.
+under its `max`, and some manager account is under its hard line: every meter that governs the
+job's model is below `quota.stop_at` (an account that also leads a project stops
+`quota.lead_reserve` earlier, so manager work never starves a lead).
+
+Accounts are ranked afresh on every dispatch, by pace rather than by raw room. A weekly meter is
+allowed the share of its line that its elapsed days have earned, plus `quota.pace_slack`, so a quiet
+day's share carries forward and a busy start is held back; the five-hour meter may use its whole
+line. An account's headroom is the least, over its governing meters, of that allowance less what is
+used. The account with the most headroom takes the job; when every account is past its pace, the
+one with the most room under its hard line does. Reset times come from `/usage` (`resets Dec 14 at
+12pm (UTC)`); a week whose reset cannot be read is not paced.
+
+An issue stays where its context is: a job goes back to the account its last job on the same issue
+ran on, unless that account is past its pace while another is not, or another has more than
+`quota.switch_margin` more headroom. The job runs on the model the project's `models` names for its
+kind.
 
 ## Setup
 

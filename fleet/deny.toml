@@ -3,6 +3,9 @@
 
 [graph]
 all-features = true
+# Fleet drives systemd user units, so it only ever builds for Linux; windows-sys arrives twice
+# (through clap and through tempfile) and is never compiled.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 [advisories]
 yanked = "deny"

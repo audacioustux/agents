@@ -1,0 +1,20 @@
+# Supply-chain policy: `cargo deny check`. Adapted from TheGrid's: the same strict findings, the
+# licence list fleet's graph needs, and no bans of its own yet.
+
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+unmaintained = "workspace"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

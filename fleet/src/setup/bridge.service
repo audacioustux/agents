@@ -1,0 +1,17 @@
+# Written by fleet setup; edit fleet.toml, not this file.
+[Unit]
+Description=fleet bridge {id} (project {project})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=CLAUDE_CONFIG_DIR={config_dir}
+Environment=PATH={path}
+WorkingDirectory={work_dir}
+ExecStartPre=/usr/bin/env mkdir -p {work_dir}
+ExecStart={claude} remote-control --spawn same-dir --settings {settings}
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

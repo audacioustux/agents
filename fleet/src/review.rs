@@ -4,10 +4,14 @@
 //! paths, large diffs and invariants always go to the strong tier; and a sample of small-model
 //! passes is re-reviewed by the strong tier, whose disagreement promotes that kind of work for good.
 
+use std::fmt;
+
+use clap::ValueEnum;
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 /// The review policy, from `[review]` in fleet.toml.
-#[derive(Debug, Clone, serde::Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields, default)]
 pub struct Policy {
     /// A diff over this many changed lines goes to the strong tier.
@@ -20,15 +24,28 @@ pub struct Policy {
 
 impl Default for Policy {
     fn default() -> Self {
-        Self { line_budget: 200, sample_one_in: 5, invariant_paths: vec![".github/".into(), "fleet.toml".into()] }
+        Self {
+            line_budget: 200,
+            sample_one_in: 5,
+            invariant_paths: vec![".github/".into(), "fleet.toml".into()],
+        }
     }
 }
 
 /// The two review tiers above the scripts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Tier {
     Small,
     Strong,
+}
+
+impl fmt::Display for Tier {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Small => "Small",
+            Self::Strong => "Strong",
+        })
+    }
 }
 
 /// What the diff is.
@@ -41,11 +58,20 @@ pub struct Diff<'a> {
 
 /// The tier a diff needs, and why when it is strong. `risky` is the project's `risky_paths`;
 /// `promoted` holds paths and job kinds a spot check moved up.
-pub fn tier(diff: &Diff<'_>, policy: &Policy, risky: &[String], promoted: &[String]) -> (Tier, Option<String>) {
-    let hit =
-        |prefixes: &[String]| diff.paths.iter().find(|p| prefixes.iter().any(|x| p.starts_with(x.as_str()))).cloned();
+pub fn tier(
+    diff: &Diff<'_>,
+    policy: &Policy,
+    risky: &[String],
+    promoted: &[String],
+) -> (Tier, Option<String>) {
+    let hit = |prefixes: &[String]| {
+        diff.paths.iter().find(|p| prefixes.iter().any(|x| p.starts_with(x.as_str()))).cloned()
+    };
     if diff.lines > policy.line_budget {
-        return (Tier::Strong, Some(format!("{} lines, over the budget of {}", diff.lines, policy.line_budget)));
+        return (
+            Tier::Strong,
+            Some(format!("{} lines, over the budget of {}", diff.lines, policy.line_budget)),
+        );
     }
     if let Some(p) = hit(risky) {
         return (Tier::Strong, Some(format!("{p} is a risky path")));
@@ -90,7 +116,7 @@ impl Evidence {
 }
 
 /// A reviewer's word. Only the strong tier's `Pass` counts toward approval on its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Verdict {
     Pass,
     Escalate,
@@ -125,11 +151,12 @@ pub fn next(
         (_, _, Some(Verdict::SendBack)) => Next::SendBack(vec!["the reviewer sent it back".into()]),
         (Tier::Small, Some(Tier::Small), Some(Verdict::Pass)) if sampled => {
             Next::StrongReview("in the spot-check sample".into())
-        }
-        (_, Some(Tier::Strong), Some(Verdict::Pass)) | (Tier::Small, Some(Tier::Small), Some(Verdict::Pass)) => {
-            Next::ToLead
-        }
-        (_, Some(Tier::Small), Some(Verdict::Escalate)) => Next::StrongReview("the small reviewer escalated".into()),
+        },
+        (_, Some(Tier::Strong), Some(Verdict::Pass))
+        | (Tier::Small, Some(Tier::Small), Some(Verdict::Pass)) => Next::ToLead,
+        (_, Some(Tier::Small), Some(Verdict::Escalate)) => {
+            Next::StrongReview("the small reviewer escalated".into())
+        },
         (Tier::Strong, _, _) => Next::StrongReview("the diff needs the strong tier".into()),
         (Tier::Small, _, _) => Next::StrongReview("no small review on record".into()),
     }
@@ -165,9 +192,18 @@ mod tests {
         let small = paths(&["packages/svelte/src/content/Composer.svelte"]);
         assert_eq!(tier(&d(&small, 12), &p, &risky, &[]).0, Tier::Small);
         assert_eq!(tier(&d(&small, 500), &p, &risky, &[]).0, Tier::Strong);
-        assert_eq!(tier(&d(&paths(&["packages/core/src/model/presence.ts"]), 3), &p, &risky, &[]).0, Tier::Strong);
-        assert_eq!(tier(&d(&paths(&[".github/workflows/check.yml"]), 3), &p, &risky, &[]).0, Tier::Strong);
-        assert_eq!(tier(&d(&small, 3), &p, &risky, &paths(&["packages/svelte/src/content/"])).0, Tier::Strong);
+        assert_eq!(
+            tier(&d(&paths(&["packages/core/src/model/presence.ts"]), 3), &p, &risky, &[]).0,
+            Tier::Strong
+        );
+        assert_eq!(
+            tier(&d(&paths(&[".github/workflows/check.yml"]), 3), &p, &risky, &[]).0,
+            Tier::Strong
+        );
+        assert_eq!(
+            tier(&d(&small, 3), &p, &risky, &paths(&["packages/svelte/src/content/"])).0,
+            Tier::Strong
+        );
         assert_eq!(tier(&d(&small, 3), &p, &risky, &paths(&["kind:routine"])).0, Tier::Strong);
     }
 
@@ -175,7 +211,12 @@ mod tests {
     fn no_verdict_accepts_without_evidence() {
         let weak = Evidence { fail_first: false, check_green: true, in_scope: true };
         let got = next(weak, Tier::Strong, Some(Tier::Strong), Some(Verdict::Pass), false);
-        assert_eq!(got, Next::SendBack(vec!["no test that failed before the change and passes after it".into()]));
+        assert_eq!(
+            got,
+            Next::SendBack(vec![
+                "no test that failed before the change and passes after it".into()
+            ])
+        );
     }
 
     #[test]
@@ -188,13 +229,22 @@ mod tests {
             next(GOOD, Tier::Small, Some(Tier::Small), Some(Verdict::Escalate), false),
             Next::StrongReview(_)
         ));
-        assert_eq!(next(GOOD, Tier::Small, Some(Tier::Small), Some(Verdict::Pass), false), Next::ToLead);
+        assert_eq!(
+            next(GOOD, Tier::Small, Some(Tier::Small), Some(Verdict::Pass), false),
+            Next::ToLead
+        );
     }
 
     #[test]
     fn sampled_small_passes_get_a_strong_look() {
-        assert!(matches!(next(GOOD, Tier::Small, Some(Tier::Small), Some(Verdict::Pass), true), Next::StrongReview(_)));
-        assert_eq!(next(GOOD, Tier::Small, Some(Tier::Strong), Some(Verdict::Pass), true), Next::ToLead);
+        assert!(matches!(
+            next(GOOD, Tier::Small, Some(Tier::Small), Some(Verdict::Pass), true),
+            Next::StrongReview(_)
+        ));
+        assert_eq!(
+            next(GOOD, Tier::Small, Some(Tier::Strong), Some(Verdict::Pass), true),
+            Next::ToLead
+        );
     }
 
     #[test]

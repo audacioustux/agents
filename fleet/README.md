@@ -56,8 +56,21 @@ repo attached in the Claude project's settings, and `fleet setup`.
 
 ## Building
 
-`nix-build` in this directory builds it from the lockfile. With a Rust toolchain:
-`cargo test && cargo clippy --all-targets`. Rust here follows the agents repo's Rust skills
-(`writing-idiomatic-rust` and the skills it names).
+`nix-build` in this directory builds it from the lockfile and runs the tests. With the pinned
+toolchain (`rust-toolchain.toml`), the gates are:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test            # or: cargo nextest run --profile ci
+cargo deny check      # advisories, licences, duplicate versions, sources
+```
+
+`main.rs` parses (`cli.rs`) and dispatches; `commands/` holds one function per subcommand, which
+reads what it needs and prints; everything under them is pure and takes its inputs as arguments,
+with `system.rs` the one place that reads the caller's environment or runs a child process.
+`tests/cli.rs` drives the built binary end to end, and `src/setup/testdata` holds the exact files a
+bridge gets. Lints and tool configs are adapted from TheGrid's; Rust here follows the agents repo's
+Rust skills (`writing-idiomatic-rust` and the skills it names).
 
 The `/usage` format and model scoping follow relay's reader (`relay/src/harness/claude.rs`).

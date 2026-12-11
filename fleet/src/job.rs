@@ -3,6 +3,7 @@
 //! always one the plan describes.
 
 use std::fmt;
+use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
@@ -44,7 +45,7 @@ impl State {
         matches!(self, Self::Landed | Self::Failed { .. } | Self::Cancelled)
     }
 
-    pub fn name(&self) -> &'static str {
+    fn name(&self) -> &'static str {
         match self {
             Self::Planned => "planned",
             Self::Dispatched => "dispatched",
@@ -87,10 +88,12 @@ pub enum Event {
     Cancel,
 }
 
-impl Event {
-    /// Parse the name the CLI takes (`check-failed`, `fail:<reason>`).
-    pub fn parse(s: &str) -> Option<Self> {
-        Some(match s {
+impl FromStr for Event {
+    type Err = UnknownEvent;
+
+    /// The names the CLI takes (`check-failed`, `fail:<reason>`).
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
             "dispatch" => Self::Dispatch,
             "started" => Self::Started,
             "pr-opened" => Self::PrOpened,
@@ -100,10 +103,25 @@ impl Event {
             "sent-back" => Self::SentBack,
             "landed" => Self::Landed,
             "cancel" => Self::Cancel,
-            other => Self::Fail(other.strip_prefix("fail:")?.trim().to_owned()),
+            other => match other.strip_prefix("fail:") {
+                Some(reason) => Self::Fail(reason.trim().to_owned()),
+                None => return Err(UnknownEvent(other.to_owned())),
+            },
         })
     }
 }
+
+/// A word that names no event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownEvent(String);
+
+impl fmt::Display for UnknownEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} is not an event", self.0)
+    }
+}
+
+impl std::error::Error for UnknownEvent {}
 
 /// A move the machine does not allow.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,8 +218,14 @@ mod tests {
     #[test]
     fn the_happy_path_lands() {
         let mut j = Job::new("o127-composer-bdi".into(), "optics".into(), 127);
-        for e in [Event::Dispatch, Event::Started, Event::PrOpened, Event::CheckPassed, Event::Approved, Event::Landed]
-        {
+        for e in [
+            Event::Dispatch,
+            Event::Started,
+            Event::PrOpened,
+            Event::CheckPassed,
+            Event::Approved,
+            Event::Landed,
+        ] {
             j.apply(&e, 3, 0).expect("allowed");
         }
         assert_eq!(j.state, State::Landed);
@@ -221,9 +245,10 @@ mod tests {
 
     #[test]
     fn moves_out_of_order_are_refused() {
-        assert!(next(&State::Planned, &Event::Landed, 3).is_err());
-        assert!(next(&State::Working, &Event::Approved, 3).is_err(), "no review before a green check");
-        assert!(next(&State::Landed, &Event::Cancel, 3).is_err(), "final states stay final");
+        let refused = next(&State::Planned, &Event::Landed, 3).expect_err("not yet");
+        assert_eq!(refused.to_string(), "Landed is not allowed from planned");
+        next(&State::Working, &Event::Approved, 3).expect_err("no review before a green check");
+        next(&State::Landed, &Event::Cancel, 3).expect_err("final states stay final");
     }
 
     #[test]
@@ -244,8 +269,9 @@ mod tests {
 
     #[test]
     fn events_parse_from_cli_words() {
-        assert_eq!(Event::parse("check-failed"), Some(Event::CheckFailed));
-        assert_eq!(Event::parse("fail: thread stalled"), Some(Event::Fail("thread stalled".into())));
-        assert_eq!(Event::parse("nonsense"), None);
+        assert_eq!("check-failed".parse(), Ok(Event::CheckFailed));
+        assert_eq!("fail: thread stalled".parse(), Ok(Event::Fail("thread stalled".into())));
+        let err = "nonsense".parse::<Event>().expect_err("not an event");
+        assert_eq!(err.to_string(), "nonsense is not an event");
     }
 }

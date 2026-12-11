@@ -1,0 +1,8 @@
+# `cargo nextest run` (optional; `cargo test` runs the same tests). Every test here is a pure
+# function or a short CLI run on a temporary HOME, so one past a few seconds is wedged.
+[profile.default]
+slow-timeout = { period = "5s", terminate-after = 2 }
+
+[profile.ci]
+slow-timeout = { period = "5s", terminate-after = 2 }
+fail-fast = true

@@ -5,9 +5,17 @@
 pub fn tip_from_ls_remote(out: &str) -> Option<&str> {
     out.lines().find_map(|l| {
         let (sha, name) = l.split_once('\t')?;
-        (name.trim() == "refs/heads/main" && sha.len() >= 40 && sha.bytes().all(|b| b.is_ascii_hexdigit()))
-            .then_some(sha)
+        (name.trim() == "refs/heads/main"
+            && sha.len() >= 40
+            && sha.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then_some(sha)
     })
+}
+
+/// A commit's first twelve characters, as people read it; the whole of anything shorter, or of
+/// anything that is not a plain hex id (`fleet gated` takes the commit as typed).
+pub fn short(commit: &str) -> &str {
+    commit.get(..12).unwrap_or(commit)
 }
 
 /// What one look at main found.
@@ -28,13 +36,13 @@ pub fn judge(project: &str, tip: &str, gated: Option<&str>, alarmed: Option<&str
     } else if alarmed == Some(tip) {
         Verdict::Reported
     } else {
-        let short = &tip[..tip.len().min(12)];
         let since = gated.map_or_else(
             || "no gated commit on record".to_owned(),
-            |g| format!("the train gated {}", &g[..g.len().min(12)]),
+            |g| format!("the train gated {}", short(g)),
         );
         Verdict::Alarm(format!(
-            "{project}: main is at {short}, which the train did not ship ({since}); the lead reverts it"
+            "{project}: main is at {}, which the train did not ship ({since}); the lead reverts it",
+            short(tip)
         ))
     }
 }
@@ -62,5 +70,12 @@ mod tests {
             "optics: main is at 0b68d6274b55, which the train did not ship (the train gated 51f647463501); the lead reverts it"
         );
         assert_eq!(judge("optics", B, Some(A), Some(B)), Verdict::Reported);
+    }
+
+    #[test]
+    fn a_short_commit_never_splits_a_character() {
+        assert_eq!(short(A), "51f647463501");
+        assert_eq!(short("abc"), "abc");
+        assert_eq!(short("aééééééé"), "aééééééé", "byte 12 is inside a character");
     }
 }

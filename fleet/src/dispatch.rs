@@ -27,7 +27,8 @@ pub fn decide<'a>(
         return Decision::Wait { reasons: vec![format!("{project} is not an enabled project")] };
     };
     let holding = |name: &str| {
-        u32::try_from(jobs.iter().filter(|j| j.project == name && j.state.holds_a_thread()).count()).unwrap_or(u32::MAX)
+        u32::try_from(jobs.iter().filter(|j| j.project == name && j.state.holds_a_thread()).count())
+            .unwrap_or(u32::MAX)
     };
     let mut reasons = Vec::new();
     let here = holding(p.name);
@@ -37,7 +38,10 @@ pub fn decide<'a>(
     for g in config.cap_groups.iter().filter(|g| g.projects.iter().any(|n| n == p.name)) {
         let together: u32 = g.projects.iter().map(|n| holding(n)).sum();
         if together >= g.max {
-            reasons.push(format!("{} have {together} threads together, their cap", g.projects.join(" and ")));
+            reasons.push(format!(
+                "{} have {together} threads together, their cap",
+                g.projects.join(" and ")
+            ));
         }
     }
     if !reasons.is_empty() {
@@ -52,7 +56,7 @@ pub fn decide<'a>(
         let meters = readings.get(&seat.account).map_or(&[][..], Vec::as_slice);
         match quota::room(meters, &config.quota, role, model) {
             Ok(room) if best.is_none_or(|(_, r)| room > r) => best = Some((seat, room)),
-            Ok(_) => {}
+            Ok(_) => {},
             Err(why) => reasons.push(format!("{}: {why}", seat.account)),
         }
     }
@@ -100,7 +104,9 @@ mod tests {
     }
 
     fn reading(session: u32, week: u32) -> Vec<Meter> {
-        parse_usage(&format!("Current session: {session}% used\nCurrent week (all models): {week}% used\n"))
+        parse_usage(&format!(
+            "Current session: {session}% used\nCurrent week (all models): {week}% used\n"
+        ))
     }
 
     fn working(project: &str, n: usize) -> Vec<Job> {
@@ -116,12 +122,18 @@ mod tests {
     #[test]
     fn the_account_with_most_room_takes_it() {
         let c = config();
-        let readings = BTreeMap::from([("f6".to_owned(), reading(70, 40)), ("f9".to_owned(), reading(10, 20))]);
+        let readings = BTreeMap::from([
+            ("f6".to_owned(), reading(70, 40)),
+            ("f9".to_owned(), reading(10, 20)),
+        ]);
         match decide(&c, "optics", Some("routine"), &[], &readings) {
             Decision::Go { seat, model, .. } => {
-                assert_eq!(seat.account, "f9", "f9 leads, but at 20% it still has more room under 70%");
+                assert_eq!(
+                    seat.account, "f9",
+                    "f9 leads, but at 20% it still has more room under 70%"
+                );
                 assert_eq!(model, Some("claude-sonnet-5-5"));
-            }
+            },
             other @ Decision::Wait { .. } => panic!("{other:?}"),
         }
     }
@@ -129,9 +141,14 @@ mod tests {
     #[test]
     fn the_lead_reserve_turns_a_lead_account_away() {
         let c = config();
-        let readings = BTreeMap::from([("f6".to_owned(), reading(80, 85)), ("f9".to_owned(), reading(10, 75))]);
+        let readings = BTreeMap::from([
+            ("f6".to_owned(), reading(80, 85)),
+            ("f9".to_owned(), reading(10, 75)),
+        ]);
         match decide(&c, "optics", None, &[], &readings) {
-            Decision::Go { seat, .. } => assert_eq!(seat.account, "f6", "f9 is past its 70% manager line"),
+            Decision::Go { seat, .. } => {
+                assert_eq!(seat.account, "f6", "f9 is past its 70% manager line");
+            },
             other @ Decision::Wait { .. } => panic!("{other:?}"),
         }
     }
@@ -140,7 +157,9 @@ mod tests {
     fn caps_hold_alone_and_together() {
         let c = config();
         let readings = BTreeMap::from([("f6".to_owned(), reading(0, 0))]);
-        let Decision::Wait { reasons } = decide(&c, "optics", None, &working("optics", 2), &readings) else {
+        let Decision::Wait { reasons } =
+            decide(&c, "optics", None, &working("optics", 2), &readings)
+        else {
             panic!("over its own cap")
         };
         assert_eq!(reasons, ["optics has 2 threads, its cap"]);
@@ -156,7 +175,9 @@ mod tests {
     fn no_room_anywhere_says_why_for_each_account() {
         let c = config();
         let readings = BTreeMap::from([("f6".to_owned(), reading(95, 10))]);
-        let Decision::Wait { reasons } = decide(&c, "optics", None, &[], &readings) else { panic!("no room") };
+        let Decision::Wait { reasons } = decide(&c, "optics", None, &[], &readings) else {
+            panic!("no room")
+        };
         assert_eq!(reasons.len(), 2);
         assert!(reasons[0].starts_with("f6: five_hour at 95%"), "{reasons:?}");
         assert!(reasons[1].starts_with("f9: usage unreadable"), "{reasons:?}");

@@ -69,7 +69,6 @@ impl Laptop {
         Command::new(env!("CARGO_BIN_EXE_fleet"))
             .args(args)
             .env("HOME", self.home.path())
-            .env("PATH", "/usr/bin:/bin")
             .output()
             .expect("fleet runs")
     }
@@ -77,12 +76,21 @@ impl Laptop {
     /// Run fleet and return its stdout, asserting it exited with `code`.
     fn ok(&self, args: &[&str], code: i32) -> String {
         let out = self.fleet(args);
-        assert_eq!(out.status.code(), Some(code), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(
+            out.status.code(),
+            Some(code),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         String::from_utf8(out.stdout).expect("utf-8")
     }
 
     fn main_tip(&self) -> String {
-        let out = Command::new("git").args(["-C"]).arg(self.path("origin")).args(["rev-parse", "main"]).output();
+        let out = Command::new("git")
+            .args(["-C"])
+            .arg(self.path("origin"))
+            .args(["rev-parse", "main"])
+            .output();
         String::from_utf8(out.expect("git").stdout).expect("utf-8").trim().to_owned()
     }
 }
@@ -108,19 +116,29 @@ fn check_passes_a_clean_config_and_lists_every_problem() {
     let l = Laptop::new();
     assert_eq!(l.ok(&["check"], 0), "ok: 2 accounts, 1 enabled projects\n");
 
-    fs::write(l.path("bad.toml"), "skills_pin = \"<x>\"\n[accounts]\n[projects]\n").expect("bad config");
+    fs::write(l.path("bad.toml"), "skills_pin = \"<x>\"\n[accounts]\n[projects]\n")
+        .expect("bad config");
     let bad = l.path("bad.toml");
     let out = l.ok(&["--config", bad.to_str().expect("utf-8"), "check"], 1);
     assert_eq!(out, "skills_pin: must name an agents commit\naccounts: lists no account\n");
     let refused = l.fleet(&["--config", bad.to_str().expect("utf-8"), "status"]);
     assert_eq!(refused.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("the config has problems; `fleet check` lists them"));
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("the config has problems; `fleet check` lists them")
+    );
 }
 
 #[test]
 fn a_job_runs_its_course_through_dispatch_review_and_the_digest() {
     let l = Laptop::new();
-    assert_eq!(l.ok(&["job", "new", "o1-x", "--project", "optics", "--issue", "1", "--kind", "routine"], 0), "o1-x: planned\n");
+    assert_eq!(
+        l.ok(
+            &["job", "new", "o1-x", "--project", "optics", "--issue", "1", "--kind", "routine"],
+            0
+        ),
+        "o1-x: planned\n"
+    );
     let again = l.fleet(&["job", "new", "o1-x", "--project", "optics", "--issue", "1"]);
     assert_eq!(again.status.code(), Some(1));
     assert_eq!(String::from_utf8_lossy(&again.stderr), "fleet: job o1-x exists\n");
@@ -136,7 +154,10 @@ fn a_job_runs_its_course_through_dispatch_review_and_the_digest() {
         "o1-x: f6 project chan_o6 with 70% room, model claude-sonnet-5-5\n",
         "f9 leads, so its manager line is 70% and f6 has more room"
     );
-    assert_eq!(l.ok(&["quota"], 0), "f6: five_hour 10%, seven_day 20%\nf9: five_hour 10%, seven_day 20%\n");
+    assert_eq!(
+        l.ok(&["quota"], 0),
+        "f6: five_hour 10%, seven_day 20%\nf9: five_hour 10%, seven_day 20%\n"
+    );
     assert_eq!(l.ok(&["job", "move", "o1-x", "started"], 0), "o1-x: working\n");
     assert_eq!(l.ok(&["job", "move", "o1-x", "pr-opened", "--pr", "12"], 0), "o1-x: pr_open\n");
     assert_eq!(l.ok(&["job", "move", "o1-x", "check-failed"], 0), "o1-x: check red (round 1)\n");
@@ -147,22 +168,37 @@ fn a_job_runs_its_course_through_dispatch_review_and_the_digest() {
     );
     assert_eq!(l.ok(&["job", "list"], 0), "o1-x optics #1: check red (round 1)\n");
 
-    let review = ["review", "o1-x", "--paths", "src/a.rs,src/b.rs", "--lines", "10", "--fail-first", "--green"];
+    let review = [
+        "review",
+        "o1-x",
+        "--paths",
+        "src/a.rs,src/b.rs",
+        "--lines",
+        "10",
+        "--fail-first",
+        "--green",
+    ];
     assert_eq!(
         l.ok(&review, 0),
         "o1-x: Small tier\nsend back: the diff reaches files the brief did not name\n"
     );
-    let passed = [&review[..], &["--in-scope", "--reviewed-by", "strong", "--verdict", "pass"]].concat();
+    let passed =
+        [&review[..], &["--in-scope", "--reviewed-by", "strong", "--verdict", "pass"]].concat();
     assert_eq!(l.ok(&passed, 0), "o1-x: Small tier\nto the lead\n");
     assert_eq!(l.ok(&["promote", "kind:routine"], 0), "");
     assert_eq!(l.ok(&["promote", "kind:routine"], 0), "", "promoting twice keeps one entry");
-    assert_eq!(fs::read_to_string(l.path("fleet/state/review/promoted")).expect("promoted"), "kind:routine\n");
+    assert_eq!(
+        fs::read_to_string(l.path("fleet/state/review/promoted")).expect("promoted"),
+        "kind:routine\n"
+    );
     assert_eq!(
         l.ok(&[&review[..], &["--in-scope"]].concat(), 0),
         "o1-x: Strong tier (job kind routine was promoted by a spot check)\nstrong review: the diff needs the strong tier\n"
     );
     assert!(!l.fleet(&[&passed[..], &["--verdict", "maybe"]].concat()).status.success());
-    assert!(!l.fleet(&["review", "o1-x", "--lines", "1", "--reviewed-by", "medium"]).status.success());
+    assert!(
+        !l.fleet(&["review", "o1-x", "--lines", "1", "--reviewed-by", "medium"]).status.success()
+    );
 
     for e in ["check-passed", "approved", "landed"] {
         l.ok(&["job", "move", "o1-x", e], 0);
@@ -211,7 +247,8 @@ fn setup_writes_what_changed_and_doctor_checks_it() {
 
     let wrote = l.ok(&["setup", "--out", out_arg], 0);
     assert!(wrote.ends_with("`systemctl --user enable --now` it\n"), "{wrote}");
-    let unit = fs::read_to_string(out.join("systemd/fleet-bridge-optics-f6.service")).expect("unit");
+    let unit =
+        fs::read_to_string(out.join("systemd/fleet-bridge-optics-f6.service")).expect("unit");
     assert!(unit.starts_with("# Written by fleet setup"), "{unit}");
     let again = l.ok(&["setup", "--out", out_arg, "--dry-run"], 0);
     assert!(again.lines().all(|line| line.starts_with("same     ")), "{again}");

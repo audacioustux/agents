@@ -8,5 +8,7 @@ pkgs.rustPlatform.buildRustPackage {
     filter = path: _type: !(pkgs.lib.hasInfix "/target" path);
   };
   cargoLock.lockFile = ./Cargo.lock;
+  # tests/cli.rs drives a local git remote for the main alarm.
+  nativeCheckInputs = [ pkgs.git ];
   meta.mainProgram = "fleet";
 }

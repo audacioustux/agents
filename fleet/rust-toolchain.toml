@@ -1,4 +1,6 @@
 [toolchain]
+# Pinned, not bare `stable`: a floating channel lets a new Clippy add warnings to an unrelated
+# commit. Take new lints on a deliberate bump.
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]
 profile = "minimal"

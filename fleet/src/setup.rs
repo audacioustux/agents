@@ -2,7 +2,6 @@
 //! systemd user service. Rendering is pure; the caller writes the files, reports what changed, and
 //! never starts, stops or enables a service on its own.
 
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
@@ -18,7 +17,8 @@ pub struct File {
 }
 
 /// Paths a bridge must never read, beyond other accounts' config.
-const DENY: [&str; 6] = ["~/.ssh", "~/.config/gh", "~/.git-credentials", "~/.netrc", "~/.aws", "~/.npmrc"];
+const DENY: [&str; 6] =
+    ["~/.ssh", "~/.config/gh", "~/.git-credentials", "~/.netrc", "~/.aws", "~/.npmrc"];
 
 /// Where the inputs that are not in the config come from.
 #[derive(Debug, Clone)]
@@ -29,6 +29,13 @@ pub struct Host<'a> {
     pub socat_dir: Option<&'a Path>,
     /// The PATH the bridge gets after `socat_dir`.
     pub path: &'a str,
+}
+
+impl<'a> Host<'a> {
+    /// The laptop as fleet runs on it: NixOS's system profile, then the usual directories.
+    pub fn laptop(home: &'a Path, socat_dir: Option<&'a Path>) -> Self {
+        Self { home, socat_dir, path: "/run/current-system/sw/bin:/usr/bin:/bin" }
+    }
 }
 
 /// The bridge's name: `<project>-<account>`.
@@ -44,8 +51,10 @@ pub fn render(config: &Config, host: &Host<'_>) -> Vec<File> {
             let id = bridge_id(p.name, seat);
             let settings = settings_json(config, seat, host.home);
             let hash = hex8(&settings);
-            let settings_path = PathBuf::from("bridges").join(&id).join(format!("settings-{hash}.json"));
-            let unit = unit_text(config, seat, &id, &host.home.join("fleet").join(&settings_path), host);
+            let settings_path =
+                PathBuf::from("bridges").join(&id).join(format!("settings-{hash}.json"));
+            let unit =
+                unit_text(config, seat, &id, &host.home.join("fleet").join(&settings_path), host);
             files.push(File { path: settings_path, content: settings });
             files.push(File {
                 path: PathBuf::from("systemd").join(format!("fleet-bridge-{id}.service")),
@@ -82,35 +91,59 @@ fn settings_json(config: &Config, seat: &Seat, home: &Path) -> String {
     text
 }
 
+/// The systemd user unit for one bridge; `{name}` placeholders are filled by [`unit_text`].
+const UNIT_TEMPLATE: &str = include_str!("setup/bridge.service");
+
 fn unit_text(config: &Config, seat: &Seat, id: &str, settings: &Path, host: &Host<'_>) -> String {
-    let dir = config.accounts.get(&seat.account).map(|a| expand(&a.dir, host.home)).unwrap_or_default();
-    let work = host.home.join("fleet").join("bridges").join(id);
+    let config_dir =
+        config.accounts.get(&seat.account).map(|a| expand(&a.dir, host.home)).unwrap_or_default();
+    let work_dir = host.home.join("fleet").join("bridges").join(id);
     let path = match host.socat_dir {
         Some(s) => format!("{}:{}", s.display(), host.path),
         None => host.path.to_owned(),
     };
-    let mut u = String::new();
-    // Writing to a String cannot fail.
-    let _ = writeln!(u, "# Written by fleet setup; edit fleet.toml, not this file.");
-    let _ = writeln!(u, "[Unit]\nDescription=fleet bridge {id} (project {})", seat.project);
-    let _ = writeln!(u, "After=network-online.target\nWants=network-online.target\n");
-    let _ = writeln!(u, "[Service]");
-    let _ = writeln!(u, "Environment=CLAUDE_CONFIG_DIR={}", dir.display());
-    let _ = writeln!(u, "Environment=PATH={path}");
-    let _ = writeln!(u, "WorkingDirectory={}", work.display());
-    let _ = writeln!(u, "ExecStartPre=/usr/bin/env mkdir -p {}", work.display());
-    let _ =
-        writeln!(u, "ExecStart={} remote-control --spawn same-dir --settings {}", config.claude, settings.display());
-    let _ = writeln!(u, "Restart=on-failure\nRestartSec=30\n");
-    let _ = writeln!(u, "[Install]\nWantedBy=default.target");
-    u
+    fill(
+        UNIT_TEMPLATE,
+        &[
+            ("id", id),
+            ("project", &seat.project),
+            ("config_dir", &config_dir.display().to_string()),
+            ("path", &path),
+            ("work_dir", &work_dir.display().to_string()),
+            ("claude", &config.claude),
+            ("settings", &settings.display().to_string()),
+        ],
+    )
 }
 
+/// `template` with each `{name}` replaced by its value from `vars`, in one pass: a value is never
+/// read for placeholders of its own.
+///
+/// # Panics
+///
+/// On a placeholder `vars` does not name, or one left open: the template is fleet's own, so either
+/// is a bug in it, and the golden-file test catches it.
+fn fill(template: &str, vars: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some((text, tail)) = rest.split_once('{') {
+        let (name, after) = tail.split_once('}').expect("every template placeholder is closed");
+        let value = vars
+            .iter()
+            .find_map(|&(k, v)| (k == name).then_some(v))
+            .unwrap_or_else(|| panic!("the template names {{{name}}}, which nothing fills"));
+        out.push_str(text);
+        out.push_str(value);
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The first four bytes of `text`'s SHA-256, as hex: enough to tell one settings file from the next.
 fn hex8(text: &str) -> String {
-    Sha256::digest(text.as_bytes()).iter().take(4).fold(String::new(), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    let h = Sha256::digest(text.as_bytes());
+    format!("{:08x}", u32::from_be_bytes([h[0], h[1], h[2], h[3]]))
 }
 
 /// How a rendered file compares with what is on disk.
@@ -172,21 +205,29 @@ mod tests {
     fn a_bridge_cannot_read_other_accounts_or_credentials() {
         let files = rendered();
         let s = files.iter().find(|f| f.path.starts_with("bridges/optics-f6")).expect("settings");
-        assert!(s.content.contains("/home/dev/.claude.6b08c1f9"), "another account's config is denied");
+        assert!(
+            s.content.contains("/home/dev/.claude.6b08c1f9"),
+            "another account's config is denied"
+        );
         assert!(!s.content.contains("/home/dev/.claude.6b08c1f6\""), "its own is not");
-        assert!(s.content.contains("/home/dev/.config/gh") && s.content.contains("\"failIfUnavailable\": true"));
+        assert!(
+            s.content.contains("/home/dev/.config/gh")
+                && s.content.contains("\"failIfUnavailable\": true")
+        );
     }
 
     #[test]
     fn the_unit_runs_the_bridge_sandboxed_and_restarts_it() {
         let files = rendered();
-        let u = files.iter().find(|f| f.path.ends_with("fleet-bridge-optics-f9.service")).expect("unit");
+        let u = files
+            .iter()
+            .find(|f| f.path.ends_with("fleet-bridge-optics-f9.service"))
+            .expect("unit");
         assert!(u.content.contains("Environment=CLAUDE_CONFIG_DIR=/home/dev/.claude.6b08c1f9"));
         assert!(u.content.contains("Environment=PATH=/nix/store/x-socat/bin:/usr/bin"));
-        assert!(
-            u.content
-                .contains("remote-control --spawn same-dir --settings /home/dev/fleet/bridges/optics-f9/settings-")
-        );
+        assert!(u.content.contains(
+            "remote-control --spawn same-dir --settings /home/dev/fleet/bridges/optics-f9/settings-"
+        ));
         assert!(u.content.contains("Restart=on-failure"));
     }
 
@@ -197,16 +238,39 @@ mod tests {
         c.accounts.remove("f4");
         let host = Host { home: Path::new("/home/dev"), socat_dir: None, path: "/usr/bin" };
         let b = render(&c, &host);
-        let name = |fs: &[File]| fs.iter().find(|f| f.path.starts_with("bridges/optics-f9")).map(|f| f.path.clone());
+        let name = |fs: &[File]| {
+            fs.iter().find(|f| f.path.starts_with("bridges/optics-f9")).map(|f| f.path.clone())
+        };
         assert_ne!(name(&a), name(&b));
     }
 
     #[test]
     fn the_unit_and_settings_are_byte_for_byte_these() {
         let files = rendered();
-        let file = |name: &str| files.iter().find(|f| f.path.ends_with(name)).expect(name).content.as_str();
-        assert_eq!(file("fleet-bridge-optics-f9.service"), include_str!("setup/testdata/fleet-bridge-optics-f9.service"));
-        assert_eq!(file("settings-c800b58e.json"), include_str!("setup/testdata/optics-f9.settings.json"));
+        let file = |name: &str| {
+            files.iter().find(|f| f.path.ends_with(name)).expect(name).content.as_str()
+        };
+        assert_eq!(
+            file("fleet-bridge-optics-f9.service"),
+            include_str!("setup/testdata/fleet-bridge-optics-f9.service")
+        );
+        assert_eq!(
+            file("settings-c800b58e.json"),
+            include_str!("setup/testdata/optics-f9.settings.json")
+        );
+    }
+
+    #[test]
+    fn fill_replaces_each_placeholder_once() {
+        let got = fill("{a} and {b}, {a}", &[("a", "{b}"), ("b", "2")]);
+        assert_eq!(got, "{b} and 2, {b}", "a value is not read again for placeholders");
+        assert_eq!(fill("no placeholders", &[]), "no placeholders");
+    }
+
+    #[test]
+    #[should_panic(expected = "the template names {c}, which nothing fills")]
+    fn fill_refuses_a_placeholder_nothing_fills() {
+        fill("{c}", &[("a", "1")]);
     }
 
     #[test]

@@ -72,7 +72,10 @@ pub struct Account {
     /// Its `CLAUDE_CONFIG_DIR`.
     pub dir: String,
     #[serde(default)]
-    #[expect(dead_code, reason = "a note for people reading the config; nothing branches on the plan yet")]
+    #[expect(
+        dead_code,
+        reason = "a note for people reading the config; nothing branches on the plan yet"
+    )]
     pub plan: Option<String>,
 }
 
@@ -184,43 +187,51 @@ impl Config {
                     None => add(at("peers"), &format!("names {peer}, which is not a project")),
                     Some(other) if !other.peers.iter().any(|x| x == name) => {
                         add(at("peers"), &format!("names {peer}, which does not name {name} back"));
-                    }
-                    Some(_) => {}
+                    },
+                    Some(_) => {},
                 }
             }
             if !p.enabled {
                 continue;
             }
-            match p.repo.as_deref() {
-                Some(r) if r.split('/').filter(|s| !s.is_empty()).count() == 2 => {}
-                _ => add(at("repo"), "must be owner/name"),
+            let owner_name = |r: &str| r.split('/').filter(|s| !s.is_empty()).count() == 2;
+            if p.repo.as_deref().is_none_or(|r| !owner_name(r)) {
+                add(at("repo"), "must be owner/name");
             }
             if p.local.is_none() {
-                add(at("local"), "is missing: the train and the main alarm need the laptop's checkout");
+                add(
+                    at("local"),
+                    "is missing: the train and the main alarm need the laptop's checkout",
+                );
             }
-            match p.cap {
-                None | Some(0) => add(at("cap"), "must be at least 1"),
-                Some(_) => {}
+            if matches!(p.cap, None | Some(0)) {
+                add(at("cap"), "must be at least 1");
             }
             match &p.lead {
                 None => add(at("lead"), "is missing: every enabled project has one lead"),
                 Some(s) if !known(&s.account) => {
                     add(at("lead"), &format!("names account {}, which is not listed", s.account));
-                }
-                Some(_) => {}
+                },
+                Some(_) => {},
             }
             if p.managers.is_empty() {
                 add(at("managers"), "lists none: issue threads need a manager project");
             }
             for m in &p.managers {
                 if !known(&m.account) {
-                    add(at("managers"), &format!("names account {}, which is not listed", m.account));
+                    add(
+                        at("managers"),
+                        &format!("names account {}, which is not listed", m.account),
+                    );
                 }
             }
             let mut seen = BTreeSet::new();
             for s in p.lead.iter().chain(&p.managers) {
                 if !s.project.starts_with("chan_") {
-                    add(at("project ids"), &format!("{} is not a claude.ai project id (chan_...)", s.project));
+                    add(
+                        at("project ids"),
+                        &format!("{} is not a claude.ai project id (chan_...)", s.project),
+                    );
                 }
                 if !seen.insert(&s.project) {
                     add(at("project ids"), &format!("{} is listed twice", s.project));
@@ -288,7 +299,10 @@ mod tests {
     fn the_example_is_clean_but_for_its_placeholders() {
         let c = Config::parse(EXAMPLE).expect("parses");
         let problems: Vec<String> = c.problems().iter().map(ToString::to_string).collect();
-        assert!(problems.iter().all(|p| p.starts_with("skills_pin") || p.contains("chan_")), "{problems:#?}");
+        assert!(
+            problems.iter().all(|p| p.starts_with("skills_pin") || p.contains("chan_")),
+            "{problems:#?}"
+        );
         assert_eq!(c.active().count(), 4, "thegrid stays off");
     }
 
@@ -331,7 +345,8 @@ mod tests {
 
     #[test]
     fn unknown_keys_are_refused() {
-        let err = Config::parse("skills_pin = \"a\"\ncaps = 3\n[accounts]\n[projects]\n").unwrap_err();
+        let err =
+            Config::parse("skills_pin = \"a\"\ncaps = 3\n[accounts]\n[projects]\n").unwrap_err();
         assert!(err.to_string().contains("unknown field"), "{err}");
     }
 

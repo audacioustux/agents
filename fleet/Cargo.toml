@@ -18,24 +18,49 @@ toml = "1.1.8"
 [dev-dependencies]
 tempfile = "3"
 
+# Lint levels live here; clippy.toml holds only what a level cannot say. Adapted from TheGrid's
+# workspace set: the groups and M-STATIC-VERIFICATION lints carry over; nursery and cargo do not
+# (nursery's lints are unfinished, and cargo's metadata lints are for published crates), and
+# missing_errors_doc / must_use_candidate stay at their defaults because a binary exports nothing
+# they would fire on.
 [lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"
 unused_lifetimes = "warn"
 redundant_lifetimes = "warn"
 trivial_numeric_casts = "warn"
+ambiguous_negative_literals = "warn"
 
 [lints.clippy]
+correctness = { level = "deny", priority = 1 }
+suspicious = { level = "deny", priority = 1 }
 pedantic = { level = "warn", priority = -1 }
-module_name_repetitions = "allow"
-missing_errors_doc = "allow"
-must_use_candidate = "allow"
+module_name_repetitions = "allow"   # `setup::Host`, `review::Policy` read better than shortened names
+# Restriction lints, one at a time.
 allow_attributes_without_reason = "warn"
 clone_on_ref_ptr = "warn"
 dbg_macro = "warn"
 todo = "warn"
 map_err_ignore = "warn"
+unwrap_used = "warn"                # say why with `expect`; tests are exempt (clippy.toml)
+wildcard_imports = "warn"           # `use super::*` in a test module is exempt
+# Pragmatic Rust Guidelines (M-STATIC-VERIFICATION)
+as_pointer_underscore = "warn"
+assertions_on_result_states = "warn"
+disallowed_script_idents = "warn"
+empty_enum_variants_with_brackets = "warn"
+fn_to_numeric_cast_any = "warn"
+redundant_type_annotations = "warn"
+unneeded_field_pattern = "warn"
+
+[profile.dev]
+# Full DWARF costs relink time and buys nothing here: backtraces resolve the same with line tables.
+debug = "line-tables-only"
 
 [profile.release]
-lto = "thin"
+lto = true
+codegen-units = 1
+# fleet catches no panic, so unwinding buys nothing; overflow traps instead of wrapping silently.
+panic = "abort"
+overflow-checks = true
 strip = true

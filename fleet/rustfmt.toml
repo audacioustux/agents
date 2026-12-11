@@ -1,2 +1,10 @@
-max_width = 120
+# Stable rustfmt only: the toolchain is a pinned stable, so TheGrid's nightly-only options
+# (imports_granularity, group_imports, format_code_in_doc_comments) would be ignored with a
+# warning. Imports are still grouped std / external / crate by hand.
+style_edition = "2024"
+max_width = 100
 use_small_heuristics = "Max"
+newline_style = "Unix"
+use_field_init_shorthand = true
+use_try_shorthand = true
+match_block_trailing_comma = true

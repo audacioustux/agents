@@ -1,0 +1,18 @@
+# Clippy options a `[lints]` level cannot express. Levels live in Cargo.toml.
+
+# Tests may unwrap: the panic is the failure report.
+allow-unwrap-in-tests = true
+
+# A function past six parameters wants a struct; TheGrid's threshold, below Clippy's seven.
+too-many-arguments-threshold = 6
+type-complexity-threshold = 200
+
+# The caller's environment is read in one place, `host`, so where HOME and PATH come from is one
+# decision rather than one per call site (relay's audit finding 5).
+disallowed-methods = [
+    { path = "std::env::var", reason = "read the caller's environment through `host`" },
+    { path = "std::env::var_os", reason = "read the caller's environment through `host`" },
+    { path = "std::env::vars", reason = "read the caller's environment through `host`" },
+    { path = "std::env::vars_os", reason = "read the caller's environment through `host`" },
+    { path = "std::env::home_dir", reason = "use `host::home`" },
+]

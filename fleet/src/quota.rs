@@ -24,7 +24,9 @@ impl Meter {
     pub fn governs(&self, model: Option<&str>) -> bool {
         match &self.scope {
             None => true,
-            Some(s) => model.is_some_and(|m| m.to_ascii_lowercase().contains(&s.to_ascii_lowercase())),
+            Some(s) => {
+                model.is_some_and(|m| m.to_ascii_lowercase().contains(&s.to_ascii_lowercase()))
+            },
         }
     }
 }
@@ -48,7 +50,8 @@ fn parse_line(line: &str) -> Option<Meter> {
         if inner == "all models" {
             ("seven_day".to_owned(), None)
         } else {
-            let scope = MODELS.iter().find(|m| m.eq_ignore_ascii_case(inner)).map(|m| (*m).to_owned());
+            let scope =
+                MODELS.iter().find(|m| m.eq_ignore_ascii_case(inner)).map(|m| (*m).to_owned());
             (format!("seven_day_{}", inner.to_ascii_lowercase().replace(' ', "_")), scope)
         }
     };
@@ -85,13 +88,21 @@ fn strip_ansi(text: &str) -> String {
     out
 }
 
+/// The meter nearest its limit.
+pub fn fullest<'a>(meters: impl IntoIterator<Item = &'a Meter>) -> Option<&'a Meter> {
+    meters.into_iter().max_by(|a, b| a.used.total_cmp(&b.used))
+}
+
 /// Who the job is for, which sets the line it must stay under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     /// The lead's own work on its account: the full allowance.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "the lead's own threads are dispatched by hand until the lead brief lands")
+        expect(
+            dead_code,
+            reason = "the lead's own threads are dispatched by hand until the lead brief lands"
+        )
     )]
     Lead,
     /// A manager thread. On an account that also leads a project, it stops `lead_reserve` earlier.
@@ -111,14 +122,19 @@ impl fmt::Display for Refusal {
             Self::Unreadable => f.write_str("usage unreadable (signed out, or /usage changed)"),
             Self::Full { meter, used, line } => {
                 write!(f, "{meter} at {:.0}% (stops at {:.0}%)", used * 100.0, line * 100.0)
-            }
+            },
         }
     }
 }
 
 /// The room left for a job on `model`: one minus the fullest meter that governs it, measured
 /// against the line for `role`.
-pub fn room(meters: &[Meter], policy: &QuotaPolicy, role: Role, model: Option<&str>) -> Result<f64, Refusal> {
+pub fn room(
+    meters: &[Meter],
+    policy: &QuotaPolicy,
+    role: Role,
+    model: Option<&str>,
+) -> Result<f64, Refusal> {
     if meters.is_empty() {
         return Err(Refusal::Unreadable);
     }
@@ -126,9 +142,10 @@ pub fn room(meters: &[Meter], policy: &QuotaPolicy, role: Role, model: Option<&s
         Role::Lead | Role::Manager { on_lead_account: false } => policy.stop_at,
         Role::Manager { on_lead_account: true } => policy.stop_at - policy.lead_reserve,
     };
-    let fullest = meters.iter().filter(|m| m.governs(model)).max_by(|a, b| a.used.total_cmp(&b.used));
-    match fullest {
-        Some(m) if m.used >= line => Err(Refusal::Full { meter: m.name.clone(), used: m.used, line }),
+    match fullest(meters.iter().filter(|m| m.governs(model))) {
+        Some(m) if m.used >= line => {
+            Err(Refusal::Full { meter: m.name.clone(), used: m.used, line })
+        },
         Some(m) => Ok(line - m.used),
         None => Ok(line),
     }
@@ -170,9 +187,13 @@ mod tests {
         let m = parse_usage("Current session: 10% used\nCurrent week (all models): 75% used\n");
         let p = QuotaPolicy::default();
         let got = room(&m, &p, Role::Manager { on_lead_account: true }, Some("claude-opus-5-5"));
-        assert_eq!(got, Err(Refusal::Full { meter: "seven_day".into(), used: 0.75, line: 0.90 - 0.20 }));
-        assert!(room(&m, &p, Role::Manager { on_lead_account: false }, Some("claude-opus-5-5")).is_ok());
-        assert!(room(&m, &p, Role::Lead, None).is_ok(), "the lead itself keeps the full allowance");
+        assert_eq!(
+            got,
+            Err(Refusal::Full { meter: "seven_day".into(), used: 0.75, line: 0.90 - 0.20 })
+        );
+        room(&m, &p, Role::Manager { on_lead_account: false }, Some("claude-opus-5-5"))
+            .expect("off a lead account, the full line");
+        room(&m, &p, Role::Lead, None).expect("the lead itself keeps the full allowance");
     }
 
     #[test]

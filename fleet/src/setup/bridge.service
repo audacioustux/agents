@@ -7,9 +7,8 @@ Wants=network-online.target
 [Service]
 Environment=CLAUDE_CONFIG_DIR={config_dir}
 Environment=PATH={path}
-WorkingDirectory={work_dir}
-ExecStartPre=/usr/bin/env mkdir -p {work_dir}
-ExecStart={claude} remote-control --spawn same-dir --settings {settings}
+WorkingDirectory={checkout}
+ExecStart={claude} remote-control --spawn worktree --no-create-session-in-dir --capacity {capacity} --settings {settings}
 Restart=on-failure
 RestartSec=30
 

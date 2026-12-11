@@ -56,11 +56,21 @@ pub fn doctor(ctx: &Ctx, socat_dir: Option<&Path>) -> ExitCode {
         Err(e) => report.check(false, format_args!("the accounts' /usage read: {e:#}")),
     }
     for p in config.active() {
-        if let Some(local) = &p.project.local {
-            let dir = expand(local, home);
+        let dir = expand(p.local, home);
+        report.check(
+            dir.join(".git").exists(),
+            format_args!("{} checkout at {}", p.name, dir.display()),
+        );
+        for seat in std::iter::once(p.lead).chain(p.managers) {
+            let Some(account) = config.accounts.get(&seat.account) else { continue };
             report.check(
-                dir.join(".git").exists(),
-                format_args!("{} checkout at {}", p.name, dir.display()),
+                trusts(&expand(&account.dir, home), &dir),
+                format_args!(
+                    "account {} trusts {}, where {}'s bridge works",
+                    seat.account,
+                    dir.display(),
+                    p.name
+                ),
             );
         }
     }
@@ -102,6 +112,19 @@ fn signed_in(dir: &Path) -> bool {
             .is_some_and(|config| config.get("oauthAccount").is_some())
 }
 
+/// Whether the account at `dir` has accepted Claude Code's trust dialog for `folder`. A bridge
+/// cannot answer the dialog, so on an untrusted folder it exits at once and systemd restarts it
+/// forever; running `claude` there once under that account and accepting it fixes that.
+fn trusts(dir: &Path, folder: &Path) -> bool {
+    fs::read_to_string(dir.join(".claude.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|config| {
+            config.get("projects")?.get(folder.to_str()?)?.get("hasTrustDialogAccepted")?.as_bool()
+        })
+        .unwrap_or(false)
+}
+
 /// The doctor's tally.
 #[derive(Debug, Default)]
 struct Report {
@@ -137,5 +160,26 @@ mod tests {
         fs::remove_file(&config).expect("removed");
         fs::write(dir.path().join(".credentials.json"), "{}").expect("written");
         assert!(signed_in(dir.path()));
+    }
+
+    #[test]
+    fn a_folder_is_trusted_only_once_its_dialog_was_accepted() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config = dir.path().join(".claude.json");
+        let optics = Path::new("/workspaces/Optics");
+        assert!(!trusts(dir.path(), optics));
+        fs::write(
+            &config,
+            r#"{"projects": {"/workspaces/Optics": {"hasTrustDialogAccepted": false}}}"#,
+        )
+        .expect("written");
+        assert!(!trusts(dir.path(), optics));
+        fs::write(
+            &config,
+            r#"{"projects": {"/workspaces/Optics": {"hasTrustDialogAccepted": true}}}"#,
+        )
+        .expect("written");
+        assert!(trusts(dir.path(), optics));
+        assert!(!trusts(dir.path(), Path::new("/workspaces/Tickify")));
     }
 }

@@ -202,6 +202,14 @@ mod tests {
     }
 
     #[test]
+    fn the_unit_and_settings_are_byte_for_byte_these() {
+        let files = rendered();
+        let file = |name: &str| files.iter().find(|f| f.path.ends_with(name)).expect(name).content.as_str();
+        assert_eq!(file("fleet-bridge-optics-f9.service"), include_str!("setup/testdata/fleet-bridge-optics-f9.service"));
+        assert_eq!(file("settings-c800b58e.json"), include_str!("setup/testdata/optics-f9.settings.json"));
+    }
+
+    #[test]
     fn compare_tells_new_changed_and_same() {
         let f = File { path: "x".into(), content: "a".into() };
         assert_eq!(compare(&f, None), Change::New);

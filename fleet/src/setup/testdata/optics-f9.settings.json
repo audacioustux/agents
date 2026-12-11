@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/home/dev/.claude.6b08c1f4/**)",
+      "Read(/home/dev/.claude.6b08c1f5/**)",
+      "Read(/home/dev/.claude.6b08c1f6/**)",
+      "Read(/home/dev/.claude.6b08c1fa/**)",
+      "Read(/home/dev/.ssh/**)",
+      "Read(/home/dev/.config/gh/**)",
+      "Read(/home/dev/.git-credentials/**)",
+      "Read(/home/dev/.netrc/**)",
+      "Read(/home/dev/.aws/**)",
+      "Read(/home/dev/.npmrc/**)"
+    ]
+  },
+  "sandbox": {
+    "allowUnsandboxedCommands": false,
+    "autoAllowBashIfSandboxed": true,
+    "enabled": true,
+    "failIfUnavailable": true,
+    "filesystem": {
+      "denyRead": [
+        "/home/dev/.claude.6b08c1f4",
+        "/home/dev/.claude.6b08c1f5",
+        "/home/dev/.claude.6b08c1f6",
+        "/home/dev/.claude.6b08c1fa",
+        "/home/dev/.ssh",
+        "/home/dev/.config/gh",
+        "/home/dev/.git-credentials",
+        "/home/dev/.netrc",
+        "/home/dev/.aws",
+        "/home/dev/.npmrc"
+      ]
+    }
+  }
+}

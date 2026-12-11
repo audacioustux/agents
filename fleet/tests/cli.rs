@@ -151,8 +151,9 @@ fn a_job_runs_its_course_through_dispatch_review_and_the_digest() {
 
     assert_eq!(
         l.ok(&["dispatch", "o1-x", "--record"], 0),
-        "o1-x: f6 project chan_o6 with 70% room, model claude-sonnet-5-5\n",
-        "f9 leads, so its manager line is 70% and f6 has more room"
+        "o1-x: f6 project chan_o6, furthest under its pace: 75 points under pace, 75% room, \
+         model claude-sonnet-5-5\n",
+        "f9 leads, so its manager line is 75% and f6 is further under"
     );
     assert_eq!(
         l.ok(&["quota"], 0),

@@ -39,21 +39,54 @@ fn default_claude() -> String {
     "claude".to_owned()
 }
 
-/// When an account stops getting new threads.
+/// How accounts share out new threads: each spreads its week over the days, the one furthest
+/// under its pace takes the next job, and a hard line stops any account outright.
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields, default)]
 pub struct QuotaPolicy {
-    /// No new thread once any meter that governs the job is at or past this share.
+    /// The backstop: no new thread once any meter that governs the job is at or past this share.
     pub stop_at: f64,
     /// On a lead's account, manager work stops this much earlier, so the lead is never starved.
     pub lead_reserve: f64,
+    /// How far ahead of an even spread of its week an account may run and still count as on pace.
+    pub pace_slack: f64,
+    /// How much more headroom another account needs before a job leaves the account that already
+    /// has its issue's context.
+    pub switch_margin: f64,
     /// How long a `/usage` reading is reused before it is read again.
     pub cache_secs: u64,
 }
 
+impl QuotaPolicy {
+    /// Each setting out of its range, with what it must be.
+    fn problems(self) -> Vec<(&'static str, &'static str)> {
+        let mut out = Vec::new();
+        if !(0.0..=1.0).contains(&self.stop_at) || self.stop_at == 0.0 {
+            out.push(("quota.stop_at", "must be a share above 0 and at most 1"));
+        }
+        if !(0.0..self.stop_at.max(f64::MIN_POSITIVE)).contains(&self.lead_reserve) {
+            out.push(("quota.lead_reserve", "must be at least 0 and below stop_at"));
+        }
+        for (at, share) in
+            [("quota.pace_slack", self.pace_slack), ("quota.switch_margin", self.switch_margin)]
+        {
+            if !(0.0..=1.0).contains(&share) {
+                out.push((at, "must be a share from 0 to 1"));
+            }
+        }
+        out
+    }
+}
+
 impl Default for QuotaPolicy {
     fn default() -> Self {
-        Self { stop_at: 0.90, lead_reserve: 0.20, cache_secs: 300 }
+        Self {
+            stop_at: 0.95,
+            lead_reserve: 0.20,
+            pace_slack: 0.10,
+            switch_margin: 0.15,
+            cache_secs: 300,
+        }
     }
 }
 
@@ -165,12 +198,8 @@ impl Config {
         if self.skills_pin.trim().is_empty() || self.skills_pin.contains('<') {
             add("skills_pin".into(), "must name an agents commit");
         }
-        let q = self.quota;
-        if !(0.0..=1.0).contains(&q.stop_at) || q.stop_at == 0.0 {
-            add("quota.stop_at".into(), "must be a share above 0 and at most 1");
-        }
-        if !(0.0..q.stop_at.max(f64::MIN_POSITIVE)).contains(&q.lead_reserve) {
-            add("quota.lead_reserve".into(), "must be at least 0 and below stop_at");
+        for (at, what) in self.quota.problems() {
+            add(at.into(), what);
         }
         if self.accounts.is_empty() {
             add("accounts".into(), "lists no account");

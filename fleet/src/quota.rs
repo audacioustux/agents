@@ -2,7 +2,11 @@
 //! start there. The format and the model scoping follow relay's reader (`relay/src/harness/claude.rs`),
 //! which was checked against hundreds of real readings; this one keeps only what dispatch needs.
 
+mod reset;
+
 use std::fmt;
+
+use jiff::tz::TimeZone;
 
 use crate::config::QuotaPolicy;
 
@@ -15,8 +19,25 @@ pub struct Meter {
     pub used: f64,
     /// The model a model's week governs alone (`Fable`); `None` governs every job.
     pub scope: Option<String>,
-    /// The reset as printed (`3pm`, `Dec 14 at 9am`), for people; dispatch does not parse it.
-    pub resets: Option<String>,
+    pub window: Window,
+    /// When it resets, in unix seconds, if `/usage` said and it reads as a reset of this window.
+    pub resets_at: Option<i64>,
+}
+
+/// How long a meter counts for before it resets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Window {
+    FiveHours,
+    Week,
+}
+
+impl Window {
+    pub const fn seconds(self) -> i64 {
+        match self {
+            Self::FiveHours => 5 * 3_600,
+            Self::Week => 7 * 24 * 3_600,
+        }
+    }
 }
 
 impl Meter {
@@ -29,43 +50,55 @@ impl Meter {
             },
         }
     }
+
+    /// The share of this week gone by at `now`, 0 to 1: what an account that spreads its week
+    /// evenly over the days would have used. `None` for the five-hour meter, or a reset not known.
+    pub fn week_elapsed(&self, now: i64) -> Option<f64> {
+        if self.window != Window::Week {
+            return None;
+        }
+        let left = self.resets_at? - now;
+        #[expect(clippy::cast_precision_loss, reason = "seconds within a week are exact in an f64")]
+        let share = 1.0 - left as f64 / Window::Week.seconds() as f64;
+        Some(share.clamp(0.0, 1.0))
+    }
 }
 
 /// The model families `/usage` meters a week of apart.
 const MODELS: [&str; 4] = ["Opus", "Sonnet", "Haiku", "Fable"];
 
-/// Every meter in a `/usage` printout. Lines that are not meters are skipped, so an empty result
-/// means the reading failed (signed out, or the format moved).
-pub fn parse_usage(text: &str) -> Vec<Meter> {
-    strip_ansi(text).lines().filter_map(|l| parse_line(l.trim())).collect()
+/// Every meter in a `/usage` printout read at `now`, with resets that name no zone read in
+/// `local`, the zone `claude` printed them in. Lines that are not meters are skipped, so an empty
+/// result means the reading failed (signed out, or the format moved).
+pub fn parse_usage(text: &str, now: i64, local: &TimeZone) -> Vec<Meter> {
+    strip_ansi(text).lines().filter_map(|l| parse_line(l.trim(), now, local)).collect()
 }
 
-fn parse_line(line: &str) -> Option<Meter> {
+fn parse_line(line: &str, now: i64, local: &TimeZone) -> Option<Meter> {
     let rest = line.strip_prefix("Current ")?;
     let (what, rest) = rest.split_once(':')?;
-    let (name, scope) = if what == "session" {
-        ("five_hour".to_owned(), None)
+    let (name, scope, window) = if what == "session" {
+        ("five_hour".to_owned(), None, Window::FiveHours)
     } else {
         let inner = what.strip_prefix("week (")?.strip_suffix(')')?.trim();
         if inner == "all models" {
-            ("seven_day".to_owned(), None)
+            ("seven_day".to_owned(), None, Window::Week)
         } else {
             let scope =
                 MODELS.iter().find(|m| m.eq_ignore_ascii_case(inner)).map(|m| (*m).to_owned());
-            (format!("seven_day_{}", inner.to_ascii_lowercase().replace(' ', "_")), scope)
+            let name = format!("seven_day_{}", inner.to_ascii_lowercase().replace(' ', "_"));
+            (name, scope, Window::Week)
         }
     };
-    let rest = rest.trim();
-    let (pct, rest) = rest.split_once("% used")?;
+    let (pct, rest) = rest.trim().split_once("% used")?;
     let used = pct.trim().parse::<f64>().ok()? / 100.0;
-    let resets = rest
+    let resets_at = rest
         .trim()
         .trim_start_matches('·')
         .trim()
         .strip_prefix("resets")
-        .map(|r| r.trim().to_owned())
-        .filter(|r| !r.is_empty());
-    Some(Meter { name, used, scope, resets })
+        .and_then(|r| reset::resets_at(r, now, window.seconds(), local));
+    Some(Meter { name, used, scope, window, resets_at })
 }
 
 /// Drop terminal colour codes (`ESC [ ... letter`).
@@ -109,7 +142,7 @@ pub enum Role {
     Manager { on_lead_account: bool },
 }
 
-/// Why an account may not take a job.
+/// Why an account may not take a job at all.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Refusal {
     Unreadable,
@@ -127,14 +160,33 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// The room left for a job on `model`: one minus the fullest meter that governs it, measured
-/// against the line for `role`.
-pub fn room(
+/// Where an account stands for a job: how far under its pace, and how far under its hard line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Standing {
+    /// The least, over the meters that govern the job, of what each may still use now: a week's
+    /// share of its line for the days gone by plus `pace_slack` (so a quiet day's share carries
+    /// forward), the five-hour meter's whole line. Above 0 means on pace.
+    pub headroom: f64,
+    /// The hard line less the fullest governing meter: the room left at all.
+    pub room: f64,
+}
+
+impl Standing {
+    pub fn on_pace(self) -> bool {
+        self.headroom > 0.0
+    }
+}
+
+/// Where the account whose `meters` these are stands for a job on `model` at `now`, or why it may
+/// take none: a governing meter at or past the hard line (`stop_at`, less `lead_reserve` for
+/// manager work on a lead's account).
+pub fn assess(
     meters: &[Meter],
     policy: &QuotaPolicy,
     role: Role,
     model: Option<&str>,
-) -> Result<f64, Refusal> {
+    now: i64,
+) -> Result<Standing, Refusal> {
     if meters.is_empty() {
         return Err(Refusal::Unreadable);
     }
@@ -142,65 +194,133 @@ pub fn room(
         Role::Lead | Role::Manager { on_lead_account: false } => policy.stop_at,
         Role::Manager { on_lead_account: true } => policy.stop_at - policy.lead_reserve,
     };
-    match fullest(meters.iter().filter(|m| m.governs(model))) {
+    let governing = || meters.iter().filter(|m| m.governs(model));
+    let room = match fullest(governing()) {
         Some(m) if m.used >= line => {
-            Err(Refusal::Full { meter: m.name.clone(), used: m.used, line })
+            return Err(Refusal::Full { meter: m.name.clone(), used: m.used, line });
         },
-        Some(m) => Ok(line - m.used),
-        None => Ok(line),
-    }
+        Some(m) => line - m.used,
+        None => line,
+    };
+    let allowed = |m: &Meter| {
+        m.week_elapsed(now).map_or(line, |elapsed| (elapsed * line + policy.pace_slack).min(line))
+    };
+    let headroom = governing().map(|m| allowed(m) - m.used).fold(room, f64::min);
+    Ok(Standing { headroom, room })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const READING: &str = "\u{1b}[1mCurrent session\u{1b}[0m: 34% used · resets 3pm (Asia/Dhaka)\n\
-        Current week (all models): 61% used · resets Dec 14 at 9am\n\
-        Current week (Fable): 88% used · resets Dec 14 at 9am\n\
+    /// 2026-12-11T12:00:00Z.
+    const NOW: i64 = 1_796_990_400;
+    const DAY: i64 = 24 * 3_600;
+
+    const READING: &str = "\u{1b}[1mCurrent session\u{1b}[0m: 34% used · resets 3pm (UTC)\n\
+        Current week (all models): 61% used · resets Dec 14 at 12pm (UTC)\n\
+        Current week (Fable): 88% used · resets Dec 14 at 12pm (UTC)\n\
         Something else entirely\n";
 
+    fn read(text: &str) -> Vec<Meter> {
+        parse_usage(text, NOW, &TimeZone::UTC)
+    }
+
+    /// A week with `used` of it gone, `days_left` days before it resets.
+    fn week(used: u32, days_left: i64) -> Vec<Meter> {
+        let mut m =
+            read(&format!("Current session: 10% used\nCurrent week (all models): {used}% used\n"));
+        m[1].resets_at = Some(NOW + days_left * DAY);
+        m
+    }
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-9
+    }
+
     #[test]
-    fn reads_every_meter_and_its_scope() {
-        let m = parse_usage(READING);
+    fn reads_every_meter_its_scope_and_its_reset() {
+        let m = read(READING);
         assert_eq!(m.len(), 3);
-        assert_eq!(m[0].name, "five_hour");
-        assert!((m[0].used - 0.34).abs() < 1e-9);
-        assert_eq!(m[0].resets.as_deref(), Some("3pm (Asia/Dhaka)"));
-        assert_eq!(m[1].name, "seven_day");
+        assert_eq!((m[0].name.as_str(), m[0].window), ("five_hour", Window::FiveHours));
+        assert!(close(m[0].used, 0.34));
+        assert_eq!(m[0].resets_at, Some(NOW + 3 * 3_600));
+        assert_eq!((m[1].name.as_str(), m[1].window), ("seven_day", Window::Week));
+        assert_eq!(m[1].resets_at, Some(NOW + 3 * DAY));
         assert_eq!(m[2].name, "seven_day_fable");
         assert_eq!(m[2].scope.as_deref(), Some("Fable"));
     }
 
     #[test]
-    fn a_models_week_governs_only_that_model() {
-        let m = parse_usage(READING);
+    fn a_week_four_days_in_allows_four_sevenths_of_its_line_and_the_slack() {
         let p = QuotaPolicy::default();
-        let opus = room(&m, &p, Role::Lead, Some("claude-opus-5-5")).expect("room");
-        assert!((opus - (0.90 - 0.61)).abs() < 1e-9);
-        let fable = room(&m, &p, Role::Lead, Some("claude-fable-5-2"));
-        assert!(matches!(fable, Ok(r) if (r - 0.02).abs() < 1e-9), "{fable:?}");
+        let m = read(READING);
+        assert!(close(m[1].week_elapsed(NOW).expect("a week"), 4.0 / 7.0));
+        assert_eq!(m[0].week_elapsed(NOW), None, "the session is not paced");
+        let s = assess(&m, &p, Role::Lead, Some("claude-opus-5-5"), NOW).expect("under the line");
+        let allowed = 4.0 / 7.0 * p.stop_at + p.pace_slack;
+        assert!(close(s.headroom, allowed - 0.61), "{s:?}");
+        assert!(close(s.room, p.stop_at - 0.61));
+        assert!(s.on_pace());
     }
 
     #[test]
-    fn manager_work_on_a_lead_account_stops_early() {
-        let m = parse_usage("Current session: 10% used\nCurrent week (all models): 75% used\n");
+    fn a_week_spent_ahead_of_its_days_is_over_pace_but_not_refused() {
         let p = QuotaPolicy::default();
-        let got = room(&m, &p, Role::Manager { on_lead_account: true }, Some("claude-opus-5-5"));
-        assert_eq!(
-            got,
-            Err(Refusal::Full { meter: "seven_day".into(), used: 0.75, line: 0.90 - 0.20 })
+        let s = assess(&week(60, 5), &p, Role::Lead, None, NOW).expect("under the hard line");
+        assert!(!s.on_pace(), "60% used two days in: {s:?}");
+        assert!(close(s.room, p.stop_at - 0.60));
+    }
+
+    #[test]
+    fn unused_days_carry_forward() {
+        let p = QuotaPolicy::default();
+        let quiet = assess(&week(10, 1), &p, Role::Lead, None, NOW).expect("room");
+        let busy = assess(&week(80, 1), &p, Role::Lead, None, NOW).expect("room");
+        assert!(quiet.headroom > busy.headroom);
+        let one_day = p.stop_at / 7.0 + p.pace_slack;
+        assert!(
+            quiet.headroom > 3.0 * one_day,
+            "late in a quiet week, more than three days. shares are still free: {quiet:?}"
         );
-        room(&m, &p, Role::Manager { on_lead_account: false }, Some("claude-opus-5-5"))
+    }
+
+    #[test]
+    fn a_full_session_bounds_the_headroom() {
+        let p = QuotaPolicy::default();
+        let mut m = week(10, 3);
+        m[0].used = 0.90;
+        let s = assess(&m, &p, Role::Lead, None, NOW).expect("under the line");
+        assert!(close(s.headroom, p.stop_at - 0.90), "{s:?}");
+    }
+
+    #[test]
+    fn a_models_week_governs_only_that_model() {
+        let m = read(READING);
+        let p = QuotaPolicy::default();
+        let opus = assess(&m, &p, Role::Lead, Some("claude-opus-5-5"), NOW).expect("room");
+        assert!(close(opus.room, p.stop_at - 0.61));
+        let fable = assess(&m, &p, Role::Lead, Some("claude-fable-5-2"), NOW).expect("room");
+        assert!(close(fable.room, p.stop_at - 0.88));
+    }
+
+    #[test]
+    fn the_hard_line_refuses_and_a_lead_account_keeps_its_reserve() {
+        let m = read("Current session: 10% used\nCurrent week (all models): 80% used\n");
+        let p = QuotaPolicy::default();
+        let got = assess(&m, &p, Role::Manager { on_lead_account: true }, None, NOW);
+        let line = p.stop_at - p.lead_reserve;
+        assert_eq!(got, Err(Refusal::Full { meter: "seven_day".into(), used: 0.80, line }));
+        assess(&m, &p, Role::Manager { on_lead_account: false }, None, NOW)
             .expect("off a lead account, the full line");
-        room(&m, &p, Role::Lead, None).expect("the lead itself keeps the full allowance");
+        let full = read("Current week (all models): 96% used\n");
+        assess(&full, &p, Role::Lead, None, NOW).expect_err("past the 95% backstop");
     }
 
     #[test]
     fn nothing_readable_is_a_refusal() {
-        assert_eq!(
-            room(&parse_usage("Please run /login"), &QuotaPolicy::default(), Role::Lead, None),
-            Err(Refusal::Unreadable)
-        );
+        let got =
+            assess(&read("Please run /login"), &QuotaPolicy::default(), Role::Lead, None, NOW);
+        assert_eq!(got, Err(Refusal::Unreadable));
     }
 }

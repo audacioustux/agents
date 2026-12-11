@@ -7,7 +7,7 @@ use anyhow::{Context as _, Result, bail};
 use super::Ctx;
 use crate::cli::JobCmd;
 use crate::clock;
-use crate::dispatch::{self, Decision};
+use crate::dispatch::{self, Decision, Pick};
 use crate::job::{Event, Job};
 
 /// Red checks a thread gets before its job fails back to the lead.
@@ -46,19 +46,27 @@ pub fn job(ctx: &Ctx, what: JobCmd) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// `fleet dispatch`: the manager project with the most room, or why the job waits (exit 3).
+/// `fleet dispatch`: the manager project furthest under its pace (or the one holding the issue's
+/// context, when it is close enough), or why the job waits (exit 3).
 pub fn dispatch(ctx: &Ctx, id: &str, record: bool) -> Result<ExitCode> {
     let mut j = ctx.store.job(id)?.with_context(|| format!("no job {id}"))?;
     let jobs = ctx.store.jobs()?;
     let readings = ctx.readings(false)?;
-    match dispatch::decide(&ctx.config, &j.project, j.kind.as_deref(), &jobs, &readings) {
-        Decision::Go { seat, model, room } => {
+    match dispatch::decide(&ctx.config, &j, &jobs, &readings, clock::now()) {
+        Decision::Go { seat, model, standing, pick } => {
             let on_model = model.map(|m| format!(", model {m}")).unwrap_or_default();
+            let why = match pick {
+                Pick::Kept => "it holds the issue's context",
+                Pick::OnPace => "furthest under its pace",
+                Pick::MostRoom => "every account is over its pace; most room",
+            };
+            let points = (standing.headroom * 100.0).abs();
+            let side = if standing.on_pace() { "under" } else { "over" };
             println!(
-                "{id}: {} project {} with {:.0}% room{on_model}",
+                "{id}: {} project {}, {why}: {points:.0} points {side} pace, {:.0}% room{on_model}",
                 seat.account,
                 seat.project,
-                room * 100.0
+                standing.room * 100.0
             );
             if record {
                 j.apply(&Event::Dispatch, MAX_ROUNDS, clock::now())?;

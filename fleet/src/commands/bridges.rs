@@ -43,9 +43,17 @@ pub fn doctor(ctx: &Ctx, socat_dir: Option<&Path>) -> ExitCode {
     let mut report = Report::default();
     for (name, a) in &config.accounts {
         let dir = expand(&a.dir, home);
-        let signed_in =
-            dir.join(".claude.json").is_file() || dir.join(".credentials.json").is_file();
-        report.check(signed_in, format_args!("account {name} signed in at {}", dir.display()));
+        report
+            .check(signed_in(&dir), format_args!("account {name} signed in at {}", dir.display()));
+    }
+    match ctx.readings(false) {
+        Ok(readings) => {
+            for (name, meters) in readings {
+                let readable = !meters.is_empty();
+                report.check(readable, format_args!("account {name}'s /usage reads its meters"));
+            }
+        },
+        Err(e) => report.check(false, format_args!("the accounts' /usage read: {e:#}")),
     }
     for p in config.active() {
         if let Some(local) = &p.project.local {
@@ -83,6 +91,17 @@ pub fn doctor(ctx: &Ctx, socat_dir: Option<&Path>) -> ExitCode {
     report.exit_code()
 }
 
+/// Whether the account at `dir` has signed in. Any run of Claude Code writes `.claude.json`, a
+/// `/usage` read on a fresh folder included, so that file alone proves nothing: the sign-in is
+/// `.credentials.json`, or the account `.claude.json` names once it has one.
+fn signed_in(dir: &Path) -> bool {
+    dir.join(".credentials.json").is_file()
+        || fs::read_to_string(dir.join(".claude.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .is_some_and(|config| config.get("oauthAccount").is_some())
+}
+
 /// The doctor's tally.
 #[derive(Debug, Default)]
 struct Report {
@@ -99,5 +118,24 @@ impl Report {
 
     fn exit_code(&self) -> ExitCode {
         if self.failed == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_config_file_any_run_writes_is_not_a_sign_in() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config = dir.path().join(".claude.json");
+        assert!(!signed_in(dir.path()), "nothing there");
+        fs::write(&config, r#"{"firstStartTime": "2026-12-11T11:33:36.674Z"}"#).expect("written");
+        assert!(!signed_in(dir.path()), "what a /usage read on a fresh folder leaves");
+        fs::write(&config, r#"{"oauthAccount": {"accountUuid": "x"}}"#).expect("written");
+        assert!(signed_in(dir.path()));
+        fs::remove_file(&config).expect("removed");
+        fs::write(dir.path().join(".credentials.json"), "{}").expect("written");
+        assert!(signed_in(dir.path()));
     }
 }

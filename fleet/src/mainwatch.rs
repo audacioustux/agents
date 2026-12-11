@@ -27,22 +27,23 @@ pub enum Verdict {
     Reported,
     /// Main moved outside the train: say so.
     Alarm(String),
+    /// The train has gated nothing yet, so there is nothing to hold main to. Telling the lead to
+    /// revert a main that may be healthy would be worse than staying quiet.
+    NoBaseline,
 }
 
 /// Judge `tip` against the train's last gated commit and the last tip already alarmed on.
 pub fn judge(project: &str, tip: &str, gated: Option<&str>, alarmed: Option<&str>) -> Verdict {
-    if gated == Some(tip) {
+    let Some(gated) = gated else { return Verdict::NoBaseline };
+    if gated == tip {
         Verdict::Quiet
     } else if alarmed == Some(tip) {
         Verdict::Reported
     } else {
-        let since = gated.map_or_else(
-            || "no gated commit on record".to_owned(),
-            |g| format!("the train gated {}", short(g)),
-        );
         Verdict::Alarm(format!(
-            "{project}: main is at {}, which the train did not ship ({since}); the lead reverts it",
-            short(tip)
+            "{project}: main is at {}, which the train did not ship (the train gated {}); the lead reverts it",
+            short(tip),
+            short(gated)
         ))
     }
 }
@@ -70,6 +71,11 @@ mod tests {
             "optics: main is at 0b68d6274b55, which the train did not ship (the train gated 51f647463501); the lead reverts it"
         );
         assert_eq!(judge("optics", B, Some(A), Some(B)), Verdict::Reported);
+    }
+
+    #[test]
+    fn nothing_gated_yet_raises_nothing() {
+        assert_eq!(judge("optics", A, None, None), Verdict::NoBaseline);
     }
 
     #[test]

@@ -22,7 +22,7 @@ impl Laptop {
         for account in ["f6", "f9"] {
             let dir = h.join(format!(".claude.{account}"));
             fs::create_dir_all(&dir).expect("account dir");
-            fs::write(dir.join(".claude.json"), "{}").expect("signed in");
+            fs::write(dir.join(".credentials.json"), "{}").expect("signed in");
         }
         let claude = h.join("bin/claude");
         fs::create_dir_all(claude.parent().expect("bin")).expect("bin dir");
@@ -218,6 +218,13 @@ fn the_main_alarm_rings_once_per_foreign_tip() {
     let l = Laptop::new();
     assert!(!l.fleet(&["gated", "nowhere", "abc"]).status.success());
     let tip = l.main_tip();
+    let unwatched = l.fleet(&["watch-main"]);
+    assert_eq!(unwatched.status.code(), Some(0), "nothing gated yet is no alarm");
+    assert_eq!(unwatched.stdout, b"");
+    assert!(
+        String::from_utf8_lossy(&unwatched.stderr).contains(&format!("fleet gated optics {tip}"))
+    );
+    assert!(!l.path("alarms.txt").exists(), "the alarm did not ring");
     assert_eq!(l.ok(&["gated", "optics", &tip], 0), "");
     assert_eq!(l.ok(&["watch-main"], 0), "", "main is where the train left it");
 
@@ -257,6 +264,7 @@ fn setup_writes_what_changed_and_doctor_checks_it() {
     let text = String::from_utf8(doctor.stdout).expect("utf-8");
     for want in [
         "ok   account f6 signed in at",
+        "ok   account f9's /usage reads its meters",
         "ok   optics checkout at",
         "ok   state folder",
         "FAIL unit fleet-bridge-optics-f6.service installed and current",

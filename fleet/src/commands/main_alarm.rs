@@ -35,13 +35,18 @@ pub fn watch_main(ctx: &Ctx) -> Result<ExitCode> {
         };
         let gated = ctx.store.gated(p.name)?;
         let alarmed = ctx.store.alarmed(p.name)?;
-        if let Verdict::Alarm(message) =
-            mainwatch::judge(p.name, tip, gated.as_deref(), alarmed.as_deref())
-        {
-            println!("{message}");
-            system::ring(&ctx.config.alarm.command, &message);
-            ctx.store.set_alarmed(p.name, tip)?;
-            raised = true;
+        match mainwatch::judge(p.name, tip, gated.as_deref(), alarmed.as_deref()) {
+            Verdict::Quiet | Verdict::Reported => {},
+            Verdict::NoBaseline => eprintln!(
+                "{}: no gated commit on record, so main is not watched; once it is known good: fleet gated {} {tip}",
+                p.name, p.name
+            ),
+            Verdict::Alarm(message) => {
+                println!("{message}");
+                system::ring(&ctx.config.alarm.command, &message);
+                ctx.store.set_alarmed(p.name, tip)?;
+                raised = true;
+            },
         }
     }
     Ok(if raised { ExitCode::from(ALARMED) } else { ExitCode::SUCCESS })

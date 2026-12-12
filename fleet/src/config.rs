@@ -388,4 +388,21 @@ mod tests {
         assert_eq!(expand("~/fleet/state", home), Path::new("/home/dev/fleet/state"));
         assert_eq!(expand("/abs", home), Path::new("/abs"));
     }
+
+    #[test]
+    fn each_quota_setting_out_of_range_is_named() {
+        let bad = QuotaPolicy {
+            stop_at: 0.0,
+            lead_reserve: -0.1,
+            pace_slack: 1.5,
+            switch_margin: -0.1,
+            cache_secs: 300,
+        };
+        let named: Vec<&str> = bad.problems().into_iter().map(|(at, _)| at).collect();
+        assert_eq!(
+            named,
+            ["quota.stop_at", "quota.lead_reserve", "quota.pace_slack", "quota.switch_margin"]
+        );
+        assert_eq!(QuotaPolicy::default().problems(), []);
+    }
 }

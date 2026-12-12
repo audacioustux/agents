@@ -85,7 +85,7 @@ pub fn decide<'a>(
         candidates.iter().find(|(s, theirs)| {
             s.account == account
                 && theirs.on_pace() == any_on_pace
-                && score(&standing) - score(theirs) < config.quota.switch_margin
+                && score(&standing) - score(theirs) <= config.quota.switch_margin
         })
     });
     match kept {
@@ -153,6 +153,9 @@ mod tests {
     /// 2026-12-11T12:00:00Z, a Friday.
     const NOW: i64 = 1_796_990_400;
 
+    /// A week four days in.
+    const MID: Option<&str> = Some("Dec 14 at 12pm");
+
     /// An account's meters: the session and week `used`, the week resetting `resets` if given.
     fn reading(session: u32, week: u32, resets: Option<&str>) -> Vec<Meter> {
         let resets = resets.map(|r| format!(" · resets {r} (UTC)")).unwrap_or_default();
@@ -203,7 +206,7 @@ mod tests {
     #[test]
     fn the_account_furthest_under_its_pace_takes_it() {
         let c = config();
-        let r = readings(reading(70, 40, None), reading(10, 20, None));
+        let r = readings(reading(70, 40, MID), reading(10, 20, MID));
         let (account, model, pick) = go(decide(&c, &job(Some("routine")), &[], &r, NOW));
         assert_eq!(account, "f9", "f9 leads, but at 20% it is further under its 75% line");
         assert_eq!(model, Some("claude-sonnet-5-5"));
@@ -235,7 +238,7 @@ mod tests {
     #[test]
     fn the_lead_reserve_turns_a_lead_account_away() {
         let c = config();
-        let r = readings(reading(80, 85, None), reading(10, 75, None));
+        let r = readings(reading(80, 85, MID), reading(10, 75, MID));
         let (account, ..) = go(decide(&c, &job(None), &[], &r, NOW));
         assert_eq!(account, "f6", "f9 is past its 75% manager line");
     }
@@ -244,11 +247,11 @@ mod tests {
     fn an_issue_stays_with_the_account_holding_its_context_unless_another_is_clearly_better() {
         let c = config();
         let before = [earlier("f9")];
-        // f6 has 55 points of headroom, f9 45: inside the 15-point margin, so f9 keeps it.
-        let near = readings(reading(10, 40, None), reading(10, 30, None));
+        // Four days in, f6 has 24 points of headroom and f9 23: inside the margin, so f9 keeps it.
+        let near = readings(reading(10, 40, MID), reading(10, 30, MID));
         assert_eq!(go(decide(&c, &job(None), &before, &near, NOW)), ("f9", None, Pick::Kept));
-        // f9 down to 25: 30 points behind, so the issue moves.
-        let far = readings(reading(10, 40, None), reading(10, 50, None));
+        // f9 at 50% has 3: 21 points behind, so the issue moves.
+        let far = readings(reading(10, 40, MID), reading(10, 50, MID));
         assert_eq!(go(decide(&c, &job(None), &before, &far, NOW)), ("f6", None, Pick::OnPace));
         // Over its pace while f6 is under it, f9 gives it up whatever the margin.
         let over = readings(
@@ -257,6 +260,17 @@ mod tests {
         );
         let (account, _, pick) = go(decide(&c, &job(None), &before, &over, NOW));
         assert_eq!((account, pick), ("f6", Pick::OnPace));
+    }
+
+    #[test]
+    fn the_latest_job_on_the_issue_names_the_account_with_its_context() {
+        let c = config();
+        let mut older = earlier("f6");
+        older.id = "o7-first".into();
+        older.log[0].0 = NOW - 7_200;
+        let before = [older, earlier("f9")];
+        let r = readings(reading(10, 40, MID), reading(10, 30, MID));
+        assert_eq!(go(decide(&c, &job(None), &before, &r, NOW)), ("f9", None, Pick::Kept));
     }
 
     #[test]

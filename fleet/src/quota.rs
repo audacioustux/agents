@@ -91,7 +91,7 @@ fn parse_line(line: &str, now: i64, local: &TimeZone) -> Option<Meter> {
         }
     };
     let (pct, rest) = rest.trim().split_once("% used")?;
-    let used = pct.trim().parse::<f64>().ok()? / 100.0;
+    let used = pct.trim().parse::<f64>().ok().filter(|p| p.is_finite() && *p >= 0.0)? / 100.0;
     let resets_at = rest
         .trim()
         .trim_start_matches('·')
@@ -165,7 +165,7 @@ impl fmt::Display for Refusal {
 pub struct Standing {
     /// The least, over the meters that govern the job, of what each may still use now: a week's
     /// share of its line for the days gone by plus `pace_slack` (so a quiet day's share carries
-    /// forward), the five-hour meter's whole line. Above 0 means on pace.
+    /// forward; none gone by when its reset is unread), the five-hour meter's whole line. Above 0 means on pace.
     pub headroom: f64,
     /// The hard line less the fullest governing meter: the room left at all.
     pub room: f64,
@@ -202,8 +202,11 @@ pub fn assess(
         Some(m) => line - m.used,
         None => line,
     };
-    let allowed = |m: &Meter| {
-        m.week_elapsed(now).map_or(line, |elapsed| (elapsed * line + policy.pace_slack).min(line))
+    // A week whose reset could not be read is taken as just begun: the account is held back,
+    // never favoured, when `/usage` changes its wording.
+    let allowed = |m: &Meter| match m.window {
+        Window::FiveHours => line,
+        Window::Week => (m.week_elapsed(now).unwrap_or(0.0) * line + policy.pace_slack).min(line),
     };
     let headroom = governing().map(|m| allowed(m) - m.used).fold(room, f64::min);
     Ok(Standing { headroom, room })
@@ -322,5 +325,39 @@ mod tests {
         let got =
             assess(&read("Please run /login"), &QuotaPolicy::default(), Role::Lead, None, NOW);
         assert_eq!(got, Err(Refusal::Unreadable));
+    }
+
+    #[test]
+    fn a_week_with_an_unread_reset_is_held_back_not_favoured() {
+        let p = QuotaPolicy::default();
+        let mut m = week(30, 1);
+        m[1].resets_at = None;
+        let s = assess(&m, &p, Role::Lead, None, NOW).expect("under the line");
+        assert!(close(s.headroom, p.pace_slack - 0.30), "taken as the week's first hour: {s:?}");
+    }
+
+    #[test]
+    fn the_last_hours_of_a_week_allow_the_line_and_no_more() {
+        let p = QuotaPolicy::default();
+        let s = assess(&week(40, 0), &p, Role::Lead, None, NOW).expect("under the line");
+        assert!(close(s.headroom, s.room), "the slack never lifts a week past its line: {s:?}");
+        let early = &week(5, 8)[1];
+        assert_eq!(
+            early.week_elapsed(NOW),
+            Some(0.0),
+            "a reset past a week ahead reads as none gone"
+        );
+    }
+
+    #[test]
+    fn a_usage_that_is_not_a_share_is_not_a_meter() {
+        assert_eq!(
+            read(
+                "Current session: NaN% used
+Current week (all models): -50% used
+"
+            ),
+            []
+        );
     }
 }

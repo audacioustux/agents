@@ -47,7 +47,8 @@ day's share carries forward and a busy start is held back; the five-hour meter m
 line. An account's headroom is the least, over its governing meters, of that allowance less what is
 used. The account with the most headroom takes the job; when every account is past its pace, the
 one with the most room under its hard line does. Reset times come from `/usage` (`resets Dec 14 at
-12pm (UTC)`); a week whose reset cannot be read is not paced.
+12pm (UTC)`); a week whose reset cannot be read is paced as just begun, so the account is held
+back rather than favoured, and `fleet quota` says so.
 
 An issue stays where its context is: a job goes back to the account its last job on the same issue
 ran on, unless that account is past its pace while another is not, or another has more than

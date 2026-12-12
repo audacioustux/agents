@@ -30,7 +30,7 @@ pub fn resets_at(text: &str, now: i64, window: i64, local: &TimeZone) -> Option<
         Some("UTC" | "GMT") => TimeZone::UTC,
         Some(name) => TimeZone::get(name).ok()?,
     };
-    let mut hour: i8 = c["h"].parse().ok()?;
+    let mut hour: i8 = c["h"].parse().ok().filter(|h| (1..=12).contains(h))?;
     let minute: i8 = c.name("m").map_or(Some(0), |m| m.as_str().parse().ok())?;
     if hour == 12 {
         hour = 0;
@@ -94,6 +94,28 @@ mod tests {
         );
         assert_eq!(resets_at("Dec 18, 3pm (UTC)", NOW, WEEK, &utc), None, "past the week ahead");
         assert_eq!(resets_at("Dec 18, 11am (UTC)", NOW, WEEK, &utc), Some(NOW + WEEK - HOUR));
+    }
+
+    #[test]
+    fn a_date_early_next_year_is_next_year() {
+        // 2026-12-31T20:00:00Z.
+        let nye = NOW + 20 * 24 * HOUR + 8 * HOUR;
+        let reset = resets_at("Jan 2 at 9am (UTC)", nye, WEEK, &TimeZone::UTC);
+        assert_eq!(reset, Some(nye + 37 * HOUR), "2027-01-02T09:00Z");
+    }
+
+    #[test]
+    fn a_reset_just_passed_on_yesterdays_date_is_still_that_one() {
+        // At +12, NOW is midnight starting Dec 12: 11:59pm was a minute ago, on Dec 11.
+        let east = TimeZone::fixed(jiff::tz::offset(12));
+        assert_eq!(resets_at("11:59pm", NOW, 5 * HOUR, &east), Some(NOW - 60));
+    }
+
+    #[test]
+    fn an_hour_outside_one_to_twelve_is_not_a_time() {
+        assert_eq!(resets_at("13am (UTC)", NOW, WEEK, &TimeZone::UTC), None);
+        assert_eq!(resets_at("0pm (UTC)", NOW, WEEK, &TimeZone::UTC), None);
+        assert_eq!(resets_at("12am (UTC)", NOW, WEEK, &TimeZone::UTC), Some(NOW + 12 * HOUR));
     }
 
     #[test]

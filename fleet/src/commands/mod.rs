@@ -24,7 +24,7 @@ pub use self::main_alarm::{gated, watch_main};
 pub use self::review::{promote, review};
 use crate::clock;
 use crate::config::{Active, Config, expand};
-use crate::quota::{self, Meter};
+use crate::quota::{self, Meter, Window};
 use crate::store::Store;
 use crate::system;
 
@@ -113,10 +113,11 @@ pub fn quota(ctx: &Ctx, refresh: bool) -> Result<ExitCode> {
         let line: Vec<String> = meters
             .iter()
             .map(|m| {
-                let gone = m
-                    .week_elapsed(now)
-                    .map(|e| format!(" ({:.0}% of its week gone)", e * 100.0))
-                    .unwrap_or_default();
+                let gone = match (m.window, m.week_elapsed(now)) {
+                    (Window::Week, Some(e)) => format!(" ({:.0}% of its week gone)", e * 100.0),
+                    (Window::Week, None) => " (reset unreadable: paced as just begun)".to_owned(),
+                    (Window::FiveHours, _) => String::new(),
+                };
                 format!("{} {:.0}%{gone}", m.name, m.used * 100.0)
             })
             .collect();

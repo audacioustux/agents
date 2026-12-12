@@ -163,6 +163,13 @@ services:
       ACCESS_TOKEN: ${NOBINALO_ORG_ACCESS_TOKEN:?}
       RUNNER_NAME_PREFIX: dokploy-optics
       LABELS: dokploy-optics
+      # Only a job that names dokploy-optics lands here. With the image's
+      # default labels (self-hosted, Linux, X64) any job in the runner group
+      # asking for `self-hosted` could take these runners too. On 12 Dec 2026
+      # this pool's fresh runners went busy at once with no Optics job, every
+      # Optics job queued behind them, while runner-optics-main, the same in
+      # all but this, sat idle.
+      NO_DEFAULT_LABELS: "true"
       # One job a registration (12 Dec 2026): after its job the runner
       # leaves, the container restarts (restart: unless-stopped; /nix and
       # ~/.cache kept) and registers afresh. GitHub unregisters an ephemeral
@@ -241,6 +248,8 @@ services:
       ACCESS_TOKEN: ${NOBINALO_ORG_ACCESS_TOKEN:?}
       RUNNER_NAME_PREFIX: dokploy-thegrid
       LABELS: dokploy-thegrid
+      # Only a job that names dokploy-thegrid, as runner-optics.
+      NO_DEFAULT_LABELS: "true"
       # Persistent, as the others: TheGrid's checkouts use
       # persist-credentials: false, and actions/checkout cleans the tree.
       DISABLE_AUTO_UPDATE: "true"

@@ -39,7 +39,7 @@ repositories — and, for the Optics pool, the workflows — that should use it:
 | Pool | Group | Repositories | Allowed workflows |
 |---|---|---|---|
 | `runner-tickify-nonprod`, `runner-tickify` | `tickify-ci` (stage-crew) | `stage-crew/tickify` | any workflow in that repo |
-| `runner-optics`, `runner-optics-main`, `runner-thegrid` | `grid-ci` (nobinalo) | `nobinalo/Optics`, `nobinalo/TheGrid` | Optics' `check.yml`, `pr.yml`, `dev-shell.yml`; TheGrid's `ci.yml` (`pr.yml` must be added to the group's list by hand, in the organisation's settings) |
+| `runner-optics`, `runner-optics-main`, `runner-thegrid` | `grid-ci` (nobinalo) | `nobinalo/Optics`, `nobinalo/TheGrid` | Optics' `check.yml`, `dev-shell.yml`; TheGrid's `ci.yml` (Optics' `pr.yml`, not on that list, took grid-ci's runners on 12 Dec 2026: run 48980322455) |
 
 `RUNNER_GROUP` in the compose file is what puts a pool's runners in that
 group on every registration; without it they land in the organisation's

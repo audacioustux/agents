@@ -144,6 +144,8 @@ impl fmt::Display for Problem {
 pub struct Active<'a> {
     pub name: &'a str,
     pub repo: &'a str,
+    /// The laptop's checkout: the train's, the main alarm's, and where its bridges' threads work.
+    pub local: &'a str,
     pub cap: u32,
     pub lead: &'a Seat,
     pub managers: &'a [Seat],
@@ -262,6 +264,7 @@ impl Config {
             Some(Active {
                 name,
                 repo: p.repo.as_deref()?,
+                local: p.local.as_deref()?,
                 cap: p.cap?,
                 lead: p.lead.as_ref()?,
                 managers: &p.managers,

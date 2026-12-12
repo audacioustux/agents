@@ -1,5 +1,5 @@
-//! What `fleet setup` writes: one sandboxed bridge per Claude project, as a settings file and a
-//! systemd user service. Rendering is pure; the caller writes the files, reports what changed, and
+//! What `fleet setup` writes: one sandboxed bridge per account and project checkout, serving every
+//! Claude project of that account that works there, as a settings file and a systemd user service. Rendering is pure; the caller writes the files, reports what changed, and
 //! never starts, stops or enables a service on its own.
 
 use std::path::{Path, PathBuf};
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::config::{Config, Seat, expand};
+use crate::config::{Active, Config, Seat, expand};
 
 /// One file setup wants on disk, relative to its output directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,8 +53,8 @@ pub fn render(config: &Config, host: &Host<'_>) -> Vec<File> {
             let hash = hex8(&settings);
             let settings_path =
                 PathBuf::from("bridges").join(&id).join(format!("settings-{hash}.json"));
-            let unit =
-                unit_text(config, seat, &id, &host.home.join("fleet").join(&settings_path), host);
+            let settings_at = host.home.join("fleet").join(&settings_path);
+            let unit = unit_text(config, &p, seat, &id, &settings_at, host);
             files.push(File { path: settings_path, content: settings });
             files.push(File {
                 path: PathBuf::from("systemd").join(format!("fleet-bridge-{id}.service")),
@@ -94,10 +94,21 @@ fn settings_json(config: &Config, seat: &Seat, home: &Path) -> String {
 /// The systemd user unit for one bridge; `{name}` placeholders are filled by [`unit_text`].
 const UNIT_TEMPLATE: &str = include_str!("setup/bridge.service");
 
-fn unit_text(config: &Config, seat: &Seat, id: &str, settings: &Path, host: &Host<'_>) -> String {
+/// The unit runs the bridge in the project's checkout, which the account has accepted the trust
+/// dialog for, and gives each thread's session a git worktree of its own (`--spawn worktree`), so
+/// threads running at once never share a working tree; at most the project's cap run at once.
+/// Every project of the account that asks for this checkout is served by this one bridge.
+fn unit_text(
+    config: &Config,
+    project: &Active<'_>,
+    seat: &Seat,
+    id: &str,
+    settings: &Path,
+    host: &Host<'_>,
+) -> String {
+    let checkout = expand(project.local, host.home);
     let config_dir =
         config.accounts.get(&seat.account).map(|a| expand(&a.dir, host.home)).unwrap_or_default();
-    let work_dir = host.home.join("fleet").join("bridges").join(id);
     let path = match host.socat_dir {
         Some(s) => format!("{}:{}", s.display(), host.path),
         None => host.path.to_owned(),
@@ -109,7 +120,8 @@ fn unit_text(config: &Config, seat: &Seat, id: &str, settings: &Path, host: &Hos
             ("project", &seat.project),
             ("config_dir", &config_dir.display().to_string()),
             ("path", &path),
-            ("work_dir", &work_dir.display().to_string()),
+            ("checkout", &checkout.display().to_string()),
+            ("capacity", &project.cap.to_string()),
             ("claude", &config.claude),
             ("settings", &settings.display().to_string()),
         ],
@@ -226,7 +238,7 @@ mod tests {
         assert!(u.content.contains("Environment=CLAUDE_CONFIG_DIR=/home/dev/.claude.6b08c1f9"));
         assert!(u.content.contains("Environment=PATH=/nix/store/x-socat/bin:/usr/bin"));
         assert!(u.content.contains(
-            "remote-control --spawn same-dir --settings /home/dev/fleet/bridges/optics-f9/settings-"
+            "remote-control --spawn worktree --no-create-session-in-dir --capacity 4 --settings /home/dev/fleet/bridges/optics-f9/settings-"
         ));
         assert!(u.content.contains("Restart=on-failure"));
     }

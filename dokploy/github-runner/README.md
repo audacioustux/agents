@@ -11,6 +11,7 @@ GitHub plan; jobs run here instead of drawing on the hosted-runner quota.
 | `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod` | 2 (10 CPUs each) |
 | `runner-tickify` | org `stage-crew` | `dokploy-tickify` only | 1 (4 CPUs, 8 GB) |
 | `runner-optics` | org `nobinalo` | `dokploy-optics` | 2 (4 CPUs each, default weight) |
+| `runner-optics-main` | org `nobinalo` | `dokploy-optics-main` only | 2 (4 CPUs each, default weight): Optics' full Check on main |
 | `runner-thegrid` | org `nobinalo` | `dokploy-thegrid` | 2 (4 CPUs each, idle cores only) |
 
 A runner registers to exactly one scope, so each pool is its own service;
@@ -38,7 +39,7 @@ repositories — and, for the Optics pool, the workflows — that should use it:
 | Pool | Group | Repositories | Allowed workflows |
 |---|---|---|---|
 | `runner-tickify-nonprod`, `runner-tickify` | `tickify-ci` (stage-crew) | `stage-crew/tickify` | any workflow in that repo |
-| `runner-optics`, `runner-thegrid` | `grid-ci` (nobinalo) | `nobinalo/Optics`, `nobinalo/TheGrid` | Optics' `check.yml`, `dev-shell.yml`; TheGrid's `ci.yml` |
+| `runner-optics`, `runner-optics-main`, `runner-thegrid` | `grid-ci` (nobinalo) | `nobinalo/Optics`, `nobinalo/TheGrid` | Optics' `check.yml`, `pr.yml`, `dev-shell.yml`; TheGrid's `ci.yml` (`pr.yml` must be added to the group's list by hand, in the organisation's settings) |
 
 `RUNNER_GROUP` in the compose file is what puts a pool's runners in that
 group on every registration; without it they land in the organisation's
@@ -116,8 +117,8 @@ compose only once tickify's workflows request `-nonprod` for everything but
 production's jobs (tickify's `ci/prod-runner-labels`); until then the CI pool
 is the only runner with the bare label, and tickify's CI relies on it.
 
-CPU: the services' limits sum to 40 CPUs on the host's 20 (production 4, CI
-2 x 10, Optics 2 x 4, TheGrid 2 x 4). The owner allowed 32 on 20 Oct;
+CPU: the services' limits sum to 48 CPUs on the host's 20 (production 4, CI
+2 x 10, Optics 2 x 4 for pull requests and 2 x 4 for main, TheGrid 2 x 4). The owner allowed 32 on 20 Oct;
 TheGrid's 8 run at a small weight (64), on idle cores. A limit is a cap and
 not a reservation, and a busy host divides CPU by weight: production's runner,
 at the default weight beside CI's two replicas and Optics' two, all at the
@@ -134,3 +135,7 @@ Optics chooses with a repository variable instead:
 to `dokploy-optics` once its runners show as online, and unset it to go
 back to hosted runners. A job sent to a pool with no runner online waits in
 the queue rather than falling back.
+`CHECK_MAIN_RUNNER`, set to `dokploy-optics-main`, sends main's full Check
+(`check.yml`) to `runner-optics-main`, so a pull request's gate (`pr.yml`, on
+`CHECK_RUNNER`) never waits behind it; unset, main's run falls back to
+`CHECK_RUNNER`.

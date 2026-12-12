@@ -72,6 +72,8 @@ impl Digest<'_> {
 
 #[cfg(test)]
 mod tests {
+    use jiff::tz::TimeZone;
+
     use super::*;
     use crate::job::Event;
     use crate::quota::parse_usage;
@@ -101,7 +103,11 @@ mod tests {
         let readings = BTreeMap::from([
             (
                 "f6".to_owned(),
-                parse_usage("Current session: 12% used\nCurrent week (all models): 40% used"),
+                parse_usage(
+                    "Current session: 12% used\nCurrent week (all models): 40% used",
+                    0,
+                    &TimeZone::UTC,
+                ),
             ),
             ("f9".to_owned(), Vec::new()),
         ]);

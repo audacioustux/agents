@@ -151,12 +151,15 @@ fn a_job_runs_its_course_through_dispatch_review_and_the_digest() {
 
     assert_eq!(
         l.ok(&["dispatch", "o1-x", "--record"], 0),
-        "o1-x: f6 project chan_o6 with 70% room, model claude-sonnet-5-5\n",
-        "f9 leads, so its manager line is 70% and f6 has more room"
+        "o1-x: f6 project chan_o6, every account is over its pace; most room: 10 points over \
+         pace, 75% room, model claude-sonnet-5-5\n",
+        "the fake /usage prints no reset, so each week is paced as just begun and both accounts \
+         are over; f9 leads, so its manager line is 75% and f6 has the most room"
     );
     assert_eq!(
         l.ok(&["quota"], 0),
-        "f6: five_hour 10%, seven_day 20%\nf9: five_hour 10%, seven_day 20%\n"
+        "f6: five_hour 10%, seven_day 20% (reset unreadable: paced as just begun)\n\
+         f9: five_hour 10%, seven_day 20% (reset unreadable: paced as just begun)\n"
     );
     assert_eq!(l.ok(&["job", "move", "o1-x", "started"], 0), "o1-x: working\n");
     assert_eq!(l.ok(&["job", "move", "o1-x", "pr-opened", "--pr", "12"], 0), "o1-x: pr_open\n");

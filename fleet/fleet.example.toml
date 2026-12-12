@@ -6,8 +6,10 @@ state_dir = "~/fleet/state"      # dispatch, train and gate state; nothing else 
 claude = "claude"
 
 [quota]
-stop_at = 0.90       # no new thread once a governing meter is at 90%
-lead_reserve = 0.20  # on a lead's account, manager work stops at 70%
+stop_at = 0.95        # the backstop: no new thread once a governing meter is at 95%
+lead_reserve = 0.20   # on a lead's account, manager work stops 20 points earlier (75%)
+pace_slack = 0.10     # a week may run 10 points ahead of an even spread over its days
+switch_margin = 0.15  # a job leaves the account with its issue's context only for 15 points more headroom
 cache_secs = 300     # a /usage reading is reused for five minutes
 
 [alarm]

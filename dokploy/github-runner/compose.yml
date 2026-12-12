@@ -168,6 +168,34 @@ services:
       # step removes it, and it expires when the job ends.
       DISABLE_AUTO_UPDATE: "true"
 
+  # Optics' full Check on main (check.yml reads CHECK_MAIN_RUNNER, set to
+  # dokploy-optics-main), on runners of its own: a full run is some 35 jobs
+  # over hours, and on the shared pool every pull request's gate (pr.yml,
+  # CHECK_RUNNER, dokploy-optics) queued behind it. The same image, network,
+  # weight and limits as runner-optics, whose comment has the reasons; only
+  # the label differs, so neither pool takes the other's jobs.
+  runner-optics-main:
+    <<: *runner
+    deploy:
+      replicas: 2
+      resources:
+        reservations:
+          memory: 2G
+        limits:
+          cpus: 4
+          memory: 8G
+    environment:
+      RUNNER_SCOPE: org
+      ORG_NAME: nobinalo
+      RUNNER_GROUP: grid-ci
+      ACCESS_TOKEN: ${NOBINALO_ORG_ACCESS_TOKEN:?}
+      RUNNER_NAME_PREFIX: dokploy-optics-main
+      LABELS: dokploy-optics-main
+      # Without the default labels, only a job that names dokploy-optics-main
+      # lands here, never one asking for `self-hosted`.
+      NO_DEFAULT_LABELS: "true"
+      DISABLE_AUTO_UPDATE: "true"
+
   runner-thegrid:
     <<: *runner
     # nobinalo/TheGrid's ci.yml: plan, then policy, clippy, the tests that

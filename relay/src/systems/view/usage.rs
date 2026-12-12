@@ -299,10 +299,7 @@ impl Usage<'_> {
                     id: IDS.chars().nth(i).unwrap_or('*'),
                     color: PALETTE[i % PALETTE.len()],
                     data: points.iter().map(|p| (x(p.t), (p.utilization * 100.0).clamp(0.0, 100.0))).collect(),
-                    label: format!(
-                        "{}{last}",
-                        labels.get(&(account, meter)).map(rows::Label::text).unwrap_or_default()
-                    ),
+                    label: format!("{}{last}", labels.get(&(account, meter)).map_or_default(rows::Label::text)),
                 }
             })
             .collect()

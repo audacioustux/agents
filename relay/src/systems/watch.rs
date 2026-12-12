@@ -184,7 +184,7 @@ fn cost_feed() -> mpsc::Receiver<String> {
         let mut full_at: Option<Instant> = None;
         let mut kept = None;
         loop {
-            let prices = crate::config::Policy::load().map(|p| p.map(|(p, _)| p.prices().clone()).unwrap_or_default());
+            let prices = crate::config::Policy::load().map(|p| p.map_or_default(|(p, _)| p.prices().clone()));
             let full = full_at.is_none_or(|t| t.elapsed() >= COST_FULL_SWEEP);
             if full {
                 full_at = Some(Instant::now());

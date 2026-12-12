@@ -6,10 +6,9 @@ use std::process::ExitCode;
 use anyhow::Result;
 
 use super::Ctx;
-use crate::clock;
 use crate::digest::Digest;
 use crate::job::State;
-use crate::mainwatch;
+use crate::{clock, mainwatch};
 
 pub fn digest(ctx: &Ctx) -> Result<ExitCode> {
     let jobs = ctx.store.jobs()?;

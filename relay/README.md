@@ -29,7 +29,7 @@ Linux only. It replaces `lanes`, the Deno runner that was here before. See
   (`~/.omp/profiles/<name>`), `puku-cli` per config dir and sign-in
   (`PUKU_CONFIG_DIR=~/.puku-cli.work APP_NAME=pukucode.work puku-cli auth login`). puku also
   needs `node`, which it runs on anyway, for its quota (found as a program is, below).
-- Rust 1.99 to build it (the toolchain file pins it).
+- A nightly Rust to build it (rust-toolchain.toml pins the date).
 
 ```sh
 cargo install --path relay --locked      # puts `relay` in ~/.cargo/bin (--root ~/.local: ~/.local/bin)

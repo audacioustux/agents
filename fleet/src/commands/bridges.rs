@@ -10,8 +10,7 @@ use anyhow::Result;
 use super::Ctx;
 use crate::config::expand;
 use crate::setup::{self, Change, Host};
-use crate::store;
-use crate::system;
+use crate::{store, system};
 
 /// `fleet setup`: write each bridge's files under `out` that are new or changed, and list them all.
 pub fn setup(ctx: &Ctx, out: &str, socat_dir: Option<&Path>, dry_run: bool) -> Result<ExitCode> {

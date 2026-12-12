@@ -149,7 +149,7 @@ pub fn run(ctx: &Ctx, cmd: Cmd) -> Result<()> {
             if job.is_some_and(|j| j.status.is_live() || j.attempts > 0) {
                 fail!(Conflict, "job {name} exists; pick another name, or: relay land clean {name}");
             }
-            let replaced = add.declare.review_of().map(|b| chain(world.jobs(), b)).unwrap_or_default();
+            let replaced = add.declare.review_of().map_or_default(|b| chain(world.jobs(), b));
             let queued = add.queued(ctx, world.jobs())?;
             // One live chain per job: the new review takes the old one's place, in the same breath.
             events.extend(

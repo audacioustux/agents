@@ -1967,10 +1967,8 @@ fn configure(env: &Env, limits: &str, extra: &str) {
 fn decisions(env: &Env, name: &str) -> Vec<serde_json::Value> {
     let out = relay(env, &["view", "status", "--json"]);
     let world: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    let mut ds: Vec<serde_json::Value> = world["decisions"]
-        .as_object()
-        .map(|m| m.values().filter(|d| d["job"] == name).cloned().collect())
-        .unwrap_or_default();
+    let mut ds: Vec<serde_json::Value> =
+        world["decisions"].as_object().map_or_default(|m| m.values().filter(|d| d["job"] == name).cloned().collect());
     ds.sort_by_key(|d| d["requested_at"].as_u64());
     ds
 }
@@ -4631,7 +4629,7 @@ fn outside_a_project_the_accounts_pane_is_machine_wide_and_calls_no_account_read
     assert!(inside.lines().any(|l| l.contains("claude:solo") && l.contains("disabled")), "{inside}");
     std::fs::remove_file(env.repo.join("relay.toml")).unwrap();
     let outside = board(&env);
-    let accounts = outside.split_once("accounts").map(|(_, a)| a).unwrap_or_default();
+    let accounts = outside.split_once("accounts").map_or_default(|(_, a)| a);
     assert!(accounts.contains("machine-wide"), "{outside}");
     assert!(accounts.lines().any(|l| l.contains("claude:solo") && l.contains("40%")), "the shared reading: {outside}");
     assert!(!accounts.contains("ready"), "no project's rules judged it: {outside}");

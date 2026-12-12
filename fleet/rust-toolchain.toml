@@ -1,6 +1,7 @@
 [toolchain]
-# Pinned, not bare `stable`: a floating channel lets a new Clippy add warnings to an unrelated
-# commit. Take new lints on a deliberate bump.
-channel = "1.99.1"
+# Nightly, dated rather than bare `nightly`: a floating channel lets each machine resolve a
+# different compiler, and a new Clippy then adds warnings to an unrelated commit. Take new lints on
+# a deliberate bump, and move fleet, relay and TheGrid together.
+channel = "nightly-2026-12-11"
 components = ["clippy", "rustfmt"]
 profile = "minimal"

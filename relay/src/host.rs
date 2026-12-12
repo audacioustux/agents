@@ -123,7 +123,7 @@ fn resolve_as(
         return if found { Program::Found(as_path.to_path_buf()) } else { Program::Missing(name.to_owned()) };
     }
     let key = name.to_string_lossy().into_owned();
-    if let Some(p) = recorded(&record.map(read).unwrap_or_default(), &key, discovered) {
+    if let Some(p) = recorded(&record.map_or_default(read), &key, discovered) {
         return Program::Found(p);
     }
     let Some(found) = on_path_in(dirs, name, discovered) else { return Program::Missing(name.to_owned()) };

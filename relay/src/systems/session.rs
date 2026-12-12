@@ -379,7 +379,7 @@ fn workspace(ctx: &Ctx, job: &Job) -> Result<Step<Workspace>> {
     let cwd = if job.readonly() {
         ctx.cfg.repo.clone()
     } else {
-        clone_dir.as_ref().map(|c| c.path().to_path_buf()).unwrap_or_default()
+        clone_dir.as_ref().map_or_default(|c| c.path().to_path_buf())
     };
     let scratch = ctx.job_scratch(&job.name);
     std::fs::create_dir_all(&scratch)?;
@@ -618,7 +618,7 @@ fn at_cap(ctx: &Ctx, job: &Job, run: &Ran<'_>) -> Result<Capped> {
                 (Action::Stop { why }, true) if !why.is_empty() => why.clone(),
                 _ => d.why.clone(),
             },
-            message: next.map(|cap| checkpoint::resume_message(n, cap, verdict, &message)).unwrap_or_default(),
+            message: next.map_or_default(|cap| checkpoint::resume_message(n, cap, verdict, &message)),
             next_cap_usd: next,
             head: now.head.clone(),
             tree: now.tree.clone(),

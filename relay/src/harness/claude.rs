@@ -156,7 +156,7 @@ impl Account for ClaudeAccount {
         let field = |k: &str| account.and_then(|a| a.get(k)).and_then(Value::as_str).filter(|s| !s.is_empty());
         let Some(uuid) = field("accountUuid") else { return SignIn::Out };
         let plan = field("planDisplayName").or(field("billingType")).unwrap_or_default().to_owned();
-        let fetched = account.and_then(|a| a.get("profileFetchedAt")).map(Value::to_string).unwrap_or_default();
+        let fetched = account.and_then(|a| a.get("profileFetchedAt")).map_or_default(Value::to_string);
         let stamp = digest(
             &[uuid, field("organizationUuid").unwrap_or(""), &plan, field("billingType").unwrap_or(""), &fetched]
                 .join("\n"),

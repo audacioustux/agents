@@ -266,7 +266,7 @@ impl Ui {
         let entry = b.jobs.get(self.index);
         let fresh = |d: &Detail| Some(&d.key) == entry.map(|e| &e.key) && d.generation == self.generation;
         if !self.detail.as_ref().is_some_and(fresh) {
-            let answer = self.detail.take().map(|d| d.answer).unwrap_or_default();
+            let answer = self.detail.take().map_or_default(|d| d.answer);
             self.detail = Some(match entry {
                 Some(e) => Detail::of(e, b, self.generation, answer),
                 None => Detail::empty(b, self.generation),

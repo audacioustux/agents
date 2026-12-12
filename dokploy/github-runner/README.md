@@ -10,9 +10,9 @@ GitHub plan; jobs run here instead of drawing on the hosted-runner quota.
 |---|---|---|---|
 | `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod` | 2 (10 CPUs each) |
 | `runner-tickify` | org `stage-crew` | `dokploy-tickify` only | 1 (4 CPUs, 8 GB) |
-| `runner-optics` | org `nobinalo` | `dokploy-optics` | 2 (4 CPUs each, default weight) |
+| `runner-optics` | org `nobinalo` | `dokploy-optics` only | 2 (4 CPUs each, default weight) |
 | `runner-optics-main` | org `nobinalo` | `dokploy-optics-main` only | 2 (4 CPUs each, default weight): Optics' full Check on main |
-| `runner-thegrid` | org `nobinalo` | `dokploy-thegrid` | 2 (4 CPUs each, idle cores only) |
+| `runner-thegrid` | org `nobinalo` | `dokploy-thegrid` only | 2 (4 CPUs each, idle cores only) |
 
 A runner registers to exactly one scope, so each pool is its own service;
 scaling is its `deploy.replicas`. Add pools only for repos whose jobs are

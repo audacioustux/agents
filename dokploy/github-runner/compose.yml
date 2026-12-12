@@ -163,9 +163,18 @@ services:
       ACCESS_TOKEN: ${NOBINALO_ORG_ACCESS_TOKEN:?}
       RUNNER_NAME_PREFIX: dokploy-optics
       LABELS: dokploy-optics
-      # Persistent, as tickify's. Optics' checkout keeps the default
-      # persist-credentials, but that is the job's own GITHUB_TOKEN: its post
-      # step removes it, and it expires when the job ends.
+      # One job a registration (12 Dec 2026): after its job the runner
+      # leaves, the container restarts (restart: unless-stopped; /nix and
+      # ~/.cache kept) and registers afresh. GitHub unregisters an ephemeral
+      # runner after its job, so fewer offline entries are left behind than
+      # the persistent ones' redeploys left. It does not by itself free a
+      # listener stuck online and busy with no job, as two were from 21:17
+      # that day: only a restart does, as this change's redeploy did. The job's
+      # GITHUB_TOKEN, which Optics' checkout persists, expires with it.
+      # The workdir is fixed: unset, the image puts it under the runner's
+      # random name, a new directory every registration, each left behind.
+      RUNNER_WORKDIR: /_work
+      EPHEMERAL: "true"
       DISABLE_AUTO_UPDATE: "true"
 
   # Optics' full Check on main (check.yml reads CHECK_MAIN_RUNNER, set to
@@ -194,6 +203,9 @@ services:
       # Without the default labels, only a job that names dokploy-optics-main
       # lands here, never one asking for `self-hosted`.
       NO_DEFAULT_LABELS: "true"
+      # One job a registration, in a fixed workdir, as runner-optics.
+      RUNNER_WORKDIR: /_work
+      EPHEMERAL: "true"
       DISABLE_AUTO_UPDATE: "true"
 
   runner-thegrid:

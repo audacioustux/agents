@@ -10,7 +10,7 @@ GitHub plan; jobs run here instead of drawing on the hosted-runner quota.
 |---|---|---|---|
 | `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod` | 2 (10 CPUs each) |
 | `runner-tickify` | org `stage-crew` | `dokploy-tickify` only | 1 (4 CPUs, 8 GB) |
-| `runner-optics` | org `nobinalo` | `dokploy-optics` | 2 (4 CPUs each, idle cores only) |
+| `runner-optics` | org `nobinalo` | `dokploy-optics` | 2 (4 CPUs each, default weight) |
 | `runner-thegrid` | org `nobinalo` | `dokploy-thegrid` | 2 (4 CPUs each, idle cores only) |
 
 A runner registers to exactly one scope, so each pool is its own service;
@@ -84,11 +84,13 @@ to nobody — a visible failure rather than a silent one.
   shared `.env` would hand each pool's `<POOL>_ORG_ACCESS_TOKEN` to the
   other's jobs. A pool's own token stays readable by its root jobs
   (`/proc/1/environ`).
-- CPU: tickify's two replicas hold the host's 20 cores. Optics' replicas
-  borrow idle ones at a small weight (`cpu_shares: 64` each against
-  tickify's default): with all four busy, Optics gets roughly 0.6-2.1 cores
-  depending on the host's cgroup version, and tickify keeps 89-97%. If
-  Optics' jobs time out while tickify is busy, raise that weight.
+- CPU: Optics' replicas run at the default weight, as tickify's CI does
+  (owner, 12 Dec 2026: over-committing this host is fine). At weight 64 they
+  took only idle cores, and beside tickify's back-to-back CI one Optics check
+  took 8 h 20 min (run 48670378875). With every pool busy and production
+  idle, Optics now gets about 8 cores (4 a replica, its cap) and tickify's CI
+  about 10. TheGrid's replicas still borrow idle cores at weight 64. If
+  tickify's units hit their caps, lower Optics' weight again.
 - Persistent runners, container-local state: each replica self-registers on
   start and deregisters on graceful stop (the 60 s grace period exists for
   that trap), so redeploys don't leak offline duplicates. `/nix` stays warm
@@ -116,10 +118,10 @@ is the only runner with the bare label, and tickify's CI relies on it.
 
 CPU: the services' limits sum to 40 CPUs on the host's 20 (production 4, CI
 2 x 10, Optics 2 x 4, TheGrid 2 x 4). The owner allowed 32 on 20 Oct;
-TheGrid's 8 run at Optics' small weight, on idle cores. A limit is a cap and
+TheGrid's 8 run at a small weight (64), on idle cores. A limit is a cap and
 not a reservation, and a busy host divides CPU by weight: production's runner,
-at the default weight beside CI's two replicas and Optics' two at 64, is owed
-about 6.4 cores, so CI cannot hold it below its limit of 4. Production's runner
+at the default weight beside CI's two replicas and Optics' two, all at the
+default, is owed about 3.9 cores with everything busy, about its limit of 4. Production's runner
 shares the host, the repository and the access token with the CI pool, whose
 jobs hold the Docker socket and run as root; that isolation is deferred.
 

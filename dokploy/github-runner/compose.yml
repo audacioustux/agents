@@ -83,9 +83,18 @@ services:
       ACCESS_TOKEN: ${TICKIFY_ORG_ACCESS_TOKEN:?}
       RUNNER_NAME_PREFIX: dokploy-tickify-nonprod
       LABELS: dokploy-tickify-nonprod
-      # Persistent runner (not EPHEMERAL): keeps the workspace and /nix warm
-      # across jobs. Safe for these workflows: every checkout uses
+      # One job a registration (14 Dec 2026), as runner-optics since 12 Dec:
+      # after its job the runner leaves, the container restarts (restart:
+      # unless-stopped; /nix and the fixed workdir below kept in its layer)
+      # and registers afresh, so a listener lives one job, not days. It does
+      # not by itself free a listener stuck online and busy with no job, as
+      # both were from about 20:00 and 21:00 UTC on 13 Dec: only a restart
+      # does, as this change's redeploy did. Every checkout here uses
       # persist-credentials:false and actions/checkout cleans the tree.
+      # The workdir is fixed: unset, the image puts it under the runner's
+      # random name, a new directory every registration, each left behind.
+      RUNNER_WORKDIR: /_work
+      EPHEMERAL: "true"
       DISABLE_AUTO_UPDATE: "true"
 
   # stage-crew/tickify's production jobs (label dokploy-tickify; no

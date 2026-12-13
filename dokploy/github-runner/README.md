@@ -92,7 +92,7 @@ to nobody — a visible failure rather than a silent one.
   idle, Optics now gets about 8 cores (4 a replica, its cap) and tickify's CI
   about 10. TheGrid's replicas still borrow idle cores at weight 64. If
   tickify's units hit their caps, lower Optics' weight again.
-- Optics' two pools are ephemeral (one job a registration, a fixed `RUNNER_WORKDIR`, 12 Dec 2026: compose.yml says why); the others are persistent. Persistent runners, container-local state: each replica self-registers on
+- Optics' two pools (12 Dec 2026) and tickify's CI pool `runner-tickify-nonprod` (14 Dec 2026) are ephemeral (one job a registration, a fixed `RUNNER_WORKDIR`: compose.yml says why); the others are persistent. Persistent runners, container-local state: each replica self-registers on
   start and deregisters on graceful stop (the 60 s grace period exists for
   that trap), so redeploys don't leak offline duplicates. `/nix` stays warm
   for the replica's lifetime and is cold after a redeploy — a shared volume

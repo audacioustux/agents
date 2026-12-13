@@ -88,7 +88,14 @@ impl Harness for Omp {
     }
 
     fn caps(&self) -> Caps {
-        Caps { read_only_by_capability: false, fork: false, preset_session_id: false, budget: false, quota: true }
+        Caps {
+            read_only_by_capability: false,
+            fork: false,
+            preset_session_id: false,
+            budget: false,
+            quota: true,
+            session_cost: false,
+        }
     }
 
     /// omp is a `cli.js` with `#!/usr/bin/env bun`, so every run needs a `bun` it can start from any

@@ -263,15 +263,28 @@ fn attempt(ctx: &Ctx, job: &Job, spend: &mut (f64, u32)) -> Result<Ended> {
     let mut launch = go!(launch(ctx, job, &seat, &work, &found, &dev)?);
     // An earlier attempt's answer must not pass for this one's.
     let _ = std::fs::remove_file(ctx.job_file(&job.name, "result.md"));
+    // A harness that reports its session's whole spend counts a resumed session's earlier runs again.
+    let session_cost = seat.harness.caps().session_cost;
+    let spent_before_usd = job
+        .session_spent
+        .as_ref()
+        .filter(|(id, _)| session_cost && *id == launch.session_id)
+        .map_or(0.0, |(_, total)| *total);
     let run = Run {
         session_id: Some(&launch.session_id),
         budget_usd: job.budget_usd,
+        spent_before_usd,
         log: "log.ndjson",
         stderr: "stderr.log",
         measure: work.clone.iter().map(SessionRepo::path).chain([work.tmp.as_path()]).collect(),
     };
     let (mut report, ending, disk) =
         drive(ctx, job, &seat.key, &run, &mut launch.cmd, launch.stdin.as_deref(), seat.harness.reader(), &|| true)?;
+    if session_cost && report.cost_usd > 0.0 {
+        let session_id = report.session_id.clone().unwrap_or_else(|| launch.session_id.clone());
+        port(ctx, job).emit(SessionEvent::Spent { job: job.name.clone(), session_id, total_usd: report.cost_usd })?;
+    }
+    report.cost_usd = run_cost(report.cost_usd, spent_before_usd);
     let marker = &ctx.cfg.session.final_marker;
     report.zone = Some(launch.zone.clone());
     report.choose(marker);
@@ -704,6 +717,7 @@ pub fn consult(
         let run = Run {
             session_id: None,
             budget_usd: agent.budget_usd,
+            spent_before_usd: 0.0,
             log: "check.ndjson",
             stderr: "check-stderr.log",
             measure: Vec::new(),
@@ -995,11 +1009,19 @@ fn build<E>(
     }
 }
 
+/// What this run spent, from what its harness reported less the session's spend before it (none unless the
+/// harness reports a session's whole spend, [`crate::harness::Caps::session_cost`]).
+fn run_cost(reported_usd: f64, spent_before_usd: f64) -> f64 {
+    (reported_usd - spent_before_usd).max(0.0)
+}
+
 /// One run's own limits and files.
 struct Run<'a> {
     /// The session whose renaming the harness reports, for the worker; none for a check.
     session_id: Option<&'a str>,
     budget_usd: f64,
+    /// The session's spend before this run, when it resumes one whose harness reports a session total.
+    spent_before_usd: f64,
     /// The job's files its stream and its stderr go to.
     log: &'a str,
     stderr: &'a str,
@@ -1265,7 +1287,7 @@ fn drive(
                         port.emit(SessionEvent::Identified { job: job.name.clone(), session_id: id.to_owned() })?;
                         id.clone_into(named);
                     }
-                    if r.cost_usd > run.budget_usd {
+                    if run_cost(r.cost_usd, run.spent_before_usd) > run.budget_usd {
                         ending.over_budget = true;
                         child.kill();
                         break;

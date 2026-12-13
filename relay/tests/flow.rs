@@ -1504,6 +1504,26 @@ fn max_per_day_counts_starts_from_the_bus_and_the_profile_stays_across_resumes()
     ok(&relay(&env, &["queue", "dequeue", "d3"]), "dequeue d3");
 }
 
+/// claude reports a session's whole spend, so a resumed run's total includes the runs before it: it is
+/// counted once, and the run is held to its cap by its own part (o195 on 13 Dec 2026 read $33.67 for $22.72).
+#[test]
+fn a_resumed_session_counts_what_it_spent_once() {
+    if !have_bwrap() {
+        return;
+    }
+    let env = setup("resume-cost", false);
+    claude_account(&env.home, "a", 10, false);
+    ok(&relay(&env, &["queue", "add", "r", "--text", "[status-done] One.", "--budget", "0.03"]), "queue");
+    let first = wait_for(&env, "r");
+    assert_eq!((first["status"].as_str(), first["cost_usd"].as_f64()), (Some("done"), Some(0.02)), "{first}");
+    ok(&relay(&env, &["queue", "resume", "r", "--message", "[status-done] Go on."]), "resume");
+    let second = wait_for(&env, "r");
+    assert_eq!((second["status"].as_str(), second["attempts"].as_u64()), (Some("done"), Some(2)), "{second}");
+    // The second result says $0.04, the session's whole spend: $0.02 of it is this run's, under its $0.03.
+    assert!((second["cost_usd"].as_f64().unwrap() - 0.04).abs() < 1e-9, "{second}");
+    assert!(second["overran"].is_null(), "{second}");
+}
+
 #[test]
 fn a_resumed_job_keeps_its_profile() {
     if !have_bwrap() {

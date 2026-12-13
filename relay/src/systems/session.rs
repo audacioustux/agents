@@ -263,13 +263,8 @@ fn attempt(ctx: &Ctx, job: &Job, spend: &mut (f64, u32)) -> Result<Ended> {
     let mut launch = go!(launch(ctx, job, &seat, &work, &found, &dev)?);
     // An earlier attempt's answer must not pass for this one's.
     let _ = std::fs::remove_file(ctx.job_file(&job.name, "result.md"));
-    // A harness that reports its session's whole spend counts a resumed session's earlier runs again.
     let session_cost = seat.harness.caps().session_cost;
-    let spent_before_usd = job
-        .session_spent
-        .as_ref()
-        .filter(|(id, _)| session_cost && *id == launch.session_id)
-        .map_or(0.0, |(_, total)| *total);
+    let spent_before_usd = if session_cost { spent_before(job, &launch.session_id) } else { 0.0 };
     let run = Run {
         session_id: Some(&launch.session_id),
         budget_usd: job.budget_usd,
@@ -1009,10 +1004,18 @@ fn build<E>(
     }
 }
 
-/// What this run spent, from what its harness reported less the session's spend before it (none unless the
-/// harness reports a session's whole spend, [`crate::harness::Caps::session_cost`]).
+/// What session `session_id` had spent when the job last ran in it, for a harness that reports a session's whole
+/// spend ([`crate::harness::Caps::session_cost`]): 0 for a session the job has not run in, a new or a forked one.
+fn spent_before(job: &Job, session_id: &str) -> f64 {
+    job.session_spent.as_ref().filter(|(id, _)| id == session_id).map_or(0.0, |(_, total)| *total)
+}
+
+/// What this run spent, from what its harness reported and the session's spend before it. A total below that
+/// spend is a session whose count started again (claude restores it only from the account's config for that
+/// directory, which another session there replaces), so it is all this run's. A total at or above it that
+/// started again cannot be told apart, and is taken as including it.
 fn run_cost(reported_usd: f64, spent_before_usd: f64) -> f64 {
-    (reported_usd - spent_before_usd).max(0.0)
+    if reported_usd >= spent_before_usd { reported_usd - spent_before_usd } else { reported_usd }
 }
 
 /// One run's own limits and files.
@@ -1734,5 +1737,26 @@ mod env_tests {
                 .map(|(_, v)| v.to_string_lossy().into_owned());
             assert_eq!(got.as_deref(), Some(want.as_str()), "the {who}'s environment");
         }
+    }
+}
+
+#[cfg(test)]
+mod cost_tests {
+    use super::{Job, run_cost, spent_before};
+
+    #[test]
+    fn a_run_costs_what_it_added_to_its_sessions_spend() {
+        assert!((run_cost(26.46, 11.71) - 14.75).abs() < 1e-9, "o194's second run");
+        assert!((run_cost(2.0, 0.0) - 2.0).abs() < 1e-9, "a new session");
+        assert!((run_cost(2.0, 5.0) - 2.0).abs() < 1e-9, "a count that started again is all this run's");
+    }
+
+    #[test]
+    fn only_the_session_the_job_last_ran_in_has_spent_before() {
+        let mut job = Job::default();
+        assert!(spent_before(&job, "s1").abs() < f64::EPSILON, "never ran");
+        job.session_spent = Some(("s1".into(), 11.71));
+        assert!((spent_before(&job, "s1") - 11.71).abs() < 1e-9);
+        assert!(spent_before(&job, "s2").abs() < f64::EPSILON, "a new session after a requeue, or a fork");
     }
 }

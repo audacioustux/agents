@@ -42,7 +42,7 @@ services:
   # Every stage-crew/tickify job but production's takes
   # dokploy-tickify-nonprod, which only this pool carries: no production job
   # can land here (production's runner is below).
-  runner-tickify-nonprod:
+  runner-tickify-nonprod: &tickify-ci
     <<: *runner
     # Jobs start sibling containers on the host daemon (socket below) with
     # host-published ports (Tickify's ci.yml: postgres:18 on 5432, redis:8).
@@ -67,8 +67,11 @@ services:
     # once without contention, and the check's CHECK_CONCURRENCY=auto reads the
     # 10-CPU limit (5 units at a time instead of 4). The Optics pool below
     # shares this pool's weight since 12 Dec 2026; TheGrid's borrows idle cores.
+    #
+    # One replica since 15 Dec 2026: the second is runner-tickify-train below,
+    # kept for trains and main. 1 x 10 here plus 1 x 10 there is the same 20.
     deploy:
-      replicas: 2
+      replicas: 1
       resources:
         reservations:
           cpus: 2
@@ -93,6 +96,32 @@ services:
       # persist-credentials:false and actions/checkout cleans the tree.
       # The workdir is fixed: unset, the image puts it under the runner's
       # random name, a new directory every registration, each left behind.
+      RUNNER_WORKDIR: /_work
+      EPHEMERAL: "true"
+      DISABLE_AUTO_UPDATE: "true"
+
+  # stage-crew/tickify's trains and main (label dokploy-tickify-train; owner,
+  # 14 Dec 2026: "plus reserve a runner"). A train's CI queued 77 minutes
+  # behind PR runs on 14 Dec with both CI replicas busy; GitHub has no job
+  # priority, so only a runner PR jobs cannot take keeps one free for trains.
+  # The same build as runner-tickify-nonprod (Docker socket, host network,
+  # /dev/shm, one job a registration), carrying only dokploy-tickify-train:
+  # no PR job requests it, so while no train or main run is queued it sits
+  # idle rather than take PR work. Rollout order: this service first, then
+  # tickify's ci.yml routes train and main refs to dokploy-tickify-train;
+  # the other way round, a train would request a label no runner has.
+  runner-tickify-train:
+    <<: *tickify-ci
+    environment:
+      RUNNER_SCOPE: org
+      ORG_NAME: stage-crew
+      RUNNER_GROUP: tickify-ci
+      ACCESS_TOKEN: ${TICKIFY_ORG_ACCESS_TOKEN:?}
+      RUNNER_NAME_PREFIX: dokploy-tickify-train
+      LABELS: dokploy-tickify-train
+      # Without `self-hosted`, `Linux` and `X64`, only a job that names
+      # dokploy-tickify-train lands here.
+      NO_DEFAULT_LABELS: "true"
       RUNNER_WORKDIR: /_work
       EPHEMERAL: "true"
       DISABLE_AUTO_UPDATE: "true"

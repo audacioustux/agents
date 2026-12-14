@@ -85,7 +85,11 @@ services:
       RUNNER_GROUP: tickify-ci
       ACCESS_TOKEN: ${TICKIFY_ORG_ACCESS_TOKEN:?}
       RUNNER_NAME_PREFIX: dokploy-tickify-nonprod
-      LABELS: dokploy-tickify-nonprod
+      # Also dokploy-tickify-train (15 Dec 2026): a train's or main's jobs
+      # take this runner or runner-tickify-train below, whichever is free, so
+      # a train's two shards run at once when both are; PR jobs request only
+      # dokploy-tickify-nonprod, which runner-tickify-train lacks.
+      LABELS: dokploy-tickify-nonprod,dokploy-tickify-train
       # One job a registration (14 Dec 2026), as runner-optics since 12 Dec:
       # after its job the runner leaves, the container restarts (restart:
       # unless-stopped; /nix and the fixed workdir below kept in its layer)
@@ -107,9 +111,11 @@ services:
   # The same build as runner-tickify-nonprod (Docker socket, host network,
   # /dev/shm, one job a registration), carrying only dokploy-tickify-train:
   # no PR job requests it, so while no train or main run is queued it sits
-  # idle rather than take PR work. Rollout order: this service first, then
-  # tickify's ci.yml routes train and main refs to dokploy-tickify-train;
-  # the other way round, a train would request a label no runner has.
+  # idle rather than take PR work. runner-tickify-nonprod carries the train
+  # label too, so a train's second shard runs on whichever frees first.
+  # Rollout order: this compose first, then tickify's ci.yml routes train
+  # and main refs to dokploy-tickify-train; the other way round, a train
+  # would request a label no runner has.
   runner-tickify-train:
     <<: *tickify-ci
     environment:

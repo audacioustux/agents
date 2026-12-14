@@ -8,7 +8,7 @@ GitHub plan; jobs run here instead of drawing on the hosted-runner quota.
 
 | Service | Scope | Label | Replicas |
 |---|---|---|---|
-| `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod` | 1 (10 CPUs) |
+| `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod`, `dokploy-tickify-train` | 1 (10 CPUs) |
 | `runner-tickify-train` | org `stage-crew` | `dokploy-tickify-train` only | 1 (10 CPUs) |
 | `runner-tickify` | org `stage-crew` | `dokploy-tickify` only | 1 (4 CPUs, 8 GB) |
 | `runner-optics` | org `nobinalo` | `dokploy-optics` only | 2 (4 CPUs each, default weight) |
@@ -106,7 +106,9 @@ Tickify: `runs-on: dokploy-tickify-nonprod` for every job but production's,
 `runs-on: dokploy-tickify` for production's.
 Trains and main take `runs-on: dokploy-tickify-train` (15 Dec 2026), a
 runner no PR job requests, so a train never waits behind PR runs; it sits
-idle while no train or main run is queued. Order: deploy this compose
+idle while no train or main run is queued. `runner-tickify-nonprod` carries
+that label as well, so a train's second shard takes whichever runner frees
+first. Order: deploy this compose
 first, then route tickify's ci.yml; the other way round, a train or main
 run requests a label no runner has and waits until the runner arrives. GitHub has no job priority, so a
 runner only production requests is what keeps a production deploy from

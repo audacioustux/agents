@@ -169,6 +169,7 @@ Design and domain ownership boundaries:
 | `weighing-quality-dimensions` | The 26 quality dimensions: what a decision moves, the reviewer's sweep, gates for measurable claims |
 | `running-design-salons` | Exploring an open design with several agent sessions: lenses, rounds, the fresh adversary, recording as proposed |
 | `reviewing-a-design-corpus` | Reviewing design documents rather than code: a context-free restatement, numbers first, consistency, drift from the code |
+| `choreographing-agent-delivery` | Delivery shared among agents: seats and their charters, a feature's states from brief to prod, review independence, events and their carrier (anydrop, or thread messages and git) |
 
 ```mermaid
 flowchart TD
@@ -181,6 +182,7 @@ flowchart TD
   plans["writing-plans"]
   reviews["requesting-code-review<br/>receiving-code-review<br/>reviewing-a-design-corpus"]
   salon["running-design-salons<br/>multi-session exploration"]
+  choreo["choreographing-agent-delivery<br/>delivery across agents"]
 
   domains --> inv & idem & contracts
   inv & idem & contracts --> domains
@@ -190,6 +192,7 @@ flowchart TD
   reviews --> quality
   quality --> plans & idem
   salon --> reviews & quality & brain
+  choreo --> reviews & idem
 ```
 
 `modelling-domains-and-events` runs before code and decides where a concept lives;
@@ -198,7 +201,9 @@ module. `weighing-quality-dimensions` is a sweep rather than a domain: planning 
 review skills defer the dimension check to it, and it owns no rule they restate.
 `running-design-salons` explores before any of them judges: its output is proposed
 until a review and the owner settle it, so it defers verification to the review
-skills and shaping with the owner to `brainstorming`.
+skills and shaping with the owner to `brainstorming`. `choreographing-agent-delivery` coordinates the seats that
+build, review and land work; it owns review independence and a feature's states, and defers how a review is asked
+for and answered to the review skills.
 
 ## Upstream tracking
 

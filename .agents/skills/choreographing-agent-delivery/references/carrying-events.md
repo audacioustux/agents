@@ -4,7 +4,7 @@ The protocol (events, charters, a feature's states) is the same in every phase. 
 
 | Phase | Carrier | Needs |
 |---|---|---|
-| 0 | structured thread messages; the log is `NOTES.md` on the branch; the train's thread keeps the lease ledger | nothing new |
+| 0 | structured thread messages; the log is the feature's notes file, `docs/plan/NOTES-<feature>.md` on its branch; the train's thread keeps the lease ledger | nothing new |
 | 1 | anydrop: `emit`, `send`, `recv` at turn boundaries and in hooks | fabric F0 to F3 on prod; the hosts allowed (below) |
 | 2 | anydrop held streams: `listen` under Monitor; wakes for serverless seats | F4a, F4b |
 | 3 | the arbiter and dispatcher as code seats on anydrop; relay's `--after` and `decide` hooks retired | F5 |
@@ -61,7 +61,7 @@ An idle seat holds no session (TheGrid's A10): the dispatcher starts one when an
 
 - **An event is a thread message** whose first line is `event <type> <feature>` and whose body is the envelope.
   `causes` name earlier messages by thread and id, or commits by sha.
-- **The log is `NOTES.md` on the branch**: one line a decision (date, what, why, the alternative) and one a
+- **The log is `docs/plan/NOTES-<feature>.md` on the branch**, beside the brief: one line a decision (date, what, why, the alternative) and one a
   checkpoint (sha, next step). It is the decider's record, as the anydrop log is.
 - **Leases** are asked of the train's thread, which already serialises landing; its reply is the grant.
 - **The watchdog's duties fall to the steward** until the watchdog runs as code: a pass over open items each turn.
@@ -70,7 +70,7 @@ An idle seat holds no session (TheGrid's A10): the dispatcher starts one when an
 When anydrop stops answering mid-flight (the command's exits 69 and 75): retry with the command's own backoff;
 after 15 minutes post the event in its Phase 0 form, and emit it on anydrop once it answers, with
 `"replayed": true` in its data. Readers drop a replay whose (feature, type, sha) they already hold. Git never
-depends on anydrop: the branch, its pull request and `NOTES.md` are always enough for any seat to go on.
+depends on anydrop: the branch, its pull request and its notes file are always enough for any seat to go on.
 
 ## Before Phase 1
 

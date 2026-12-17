@@ -100,7 +100,8 @@ prompt is not that.
 
 **Accepted = a fresh verdict of accept + gates green at that exact sha + the red-first evidence:** a test that
 failed at the base, not one that did not compile there; where the base cannot run it, each line that decides the
-behaviour, reverted, turns a test red. A verdict holds
+behaviour, reverted, turns a test red. A verdict names the sha its checkout read (`git rev-parse HEAD`); one that
+names another sha, or none, is no verdict, however right its reasoning sounds. A verdict holds
 for a rebased sha only when `git range-diff` shows the slice's own commits unchanged; a conflict you resolved is an
 edit nobody reviewed. Re-review it.
 

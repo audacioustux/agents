@@ -17,6 +17,7 @@ On anydrop this is the event's sealed text (fabric §2.2): the type, the contrac
     "feature": "f4a-listen",
     "repo": "nobinalo/anydrop.me",
     "sha": "9f1c2e4…",
+    "read": "9f1c2e4…",
     "pr": 212,
     "verdict": "reject",
     "findings": [{"path": "api/src/project/listen.rs", "line": 88, "problem": "a nudge after close is lost"}],
@@ -51,7 +52,7 @@ On anydrop this is the event's sealed text (fabric §2.2): the type, the contrac
 | `checkpoint` | builder | log | `branch`, `sha`, `notes` (path@sha), `next`, `spent_usd` | |
 | `slice.ready` | builder | log | `pr`, `sha`, `base`, `lines`, `paths`, `gates` (link and result at `sha`), `red_first` (link) | → reviewing |
 | `review.asked` | builder | reviewer's inbox | `pr`, `sha`, `tier`, `brief` | |
-| `review.verdict` | reviewer | log | `verdict` (accept, reject, escalate), `findings[]`, `checks[]`, `tier`, `model` | → queued, or → building |
+| `review.verdict` | reviewer | log | `verdict` (accept, reject, escalate), `read` (the sha its checkout was at), `findings[]`, `checks[]`, `tier`, `model` | → queued, or → building; `read` ≠ `sha` is no verdict |
 | `train.queued`, `train.gated`, `train.landed` | train | log | `batch` (shas), `gates` (link), `tip` | `train.gated` → staged, with `deploy.done` |
 | `train.bounced` | train | log, and the builder's inbox | `sha`, `reason` (conflict paths, or the failing stage) | → building |
 | `deploy.done`, `deploy.failed` | deployer | log | `env`, `sha`, `smoke` (link and result) | → staged, → released |

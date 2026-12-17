@@ -77,7 +77,8 @@ Each move is one event from the one seat chartered for it ([references/events.md
 feature's events into its state; a move out of order changes nothing.
 
 1. **Brief** (steward): intent in the owner's dated words; acceptance as checks red today; paths; the shared numbered
-   resources it takes (schema steps, migration numbers, routes); budget; whether it touches security paths.
+   resources it takes (schema steps, migration numbers, routes); budget; whether it touches security paths. The
+   brief file is the contract: answers and amendments go into it, and whoever rules on it reads it first.
 2. **Questions, then claim** (builder): `brief.questions` with the reading you would pick for each, building only
    what no question touches until answered. Lease the feature and its shared numbers from the arbiter.
 3. **Slices** (builder): from the newest train tip; one concern; red at the base, green at the tip
@@ -97,7 +98,9 @@ make it independent, and a deadline does not either: when no fresh reviewer can 
 Security paths also need a reviewer from another model family; a second reviewer of the same family with a harsher
 prompt is not that.
 
-**Accepted = a fresh verdict of accept + gates green at that exact sha + the red-first evidence.** A verdict holds
+**Accepted = a fresh verdict of accept + gates green at that exact sha + the red-first evidence:** a test that
+failed at the base, not one that did not compile there; where the base cannot run it, each line that decides the
+behaviour, reverted, turns a test red. A verdict holds
 for a rebased sha only when `git range-diff` shows the slice's own commits unchanged; a conflict you resolved is an
 edit nobody reviewed. Re-review it.
 

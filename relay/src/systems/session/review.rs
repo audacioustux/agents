@@ -1,24 +1,28 @@
-//! session: a review of a build job's branch. relay brings the branch to the repository the
-//! reviewer can read, tells it exactly which commit to judge, reads its verdict, and for a reject
-//! sends the findings back to the builder.
+//! session: a review of a build job's branch. relay makes the reviewer a fresh clone of its own,
+//! detached at exactly the commit to judge (never the live checkout), tells it which commit that is,
+//! reads its verdict, and for a reject sends the findings back to the builder.
 
 use std::path::Path;
+use std::process::Command;
 
 use anyhow::Result;
 
-use super::{Ran, checkpoint_rev, port};
+use super::{Ran, checkpoint_rev, pin, port};
 use crate::bus::{Reason, SessionEvent, Verdict};
 use crate::config::model_family;
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, SessionRepo};
 use crate::systems::checkpoint;
 use crate::systems::decide::Reviewing;
 use crate::world::Job;
 
-/// Fetches the branch a review reads into the repository, as `land fetch` does, and says what the
-/// reviewer is to read. Fails the review when the branch cannot be had, or when the reviewed job's
-/// profile asks for an independent family and this review runs on the same one. `None` for a job
-/// that reviews nothing.
-pub(super) fn setup(ctx: &Ctx, job: &Job, model: Option<&str>) -> Result<Option<Reviewing>, String> {
+/// Fetches the branch a review reads into the repository's refs, as `land fetch` does (onto no branch),
+/// makes the review's own clone detached at the commit to judge, and says what the reviewer is to read
+/// and where it stands. The commit is the one the review was queued for (`--sha`), else the branch's tip
+/// as it is now. Fails the review, before any session, when the branch cannot be had, when the commit
+/// does not hold the base its build job was queued with, when the clone is not at that commit, or when
+/// the reviewed job's profile asks for an independent family and this review runs on the same one.
+/// `None` for a job that reviews nothing.
+pub(super) fn setup(ctx: &Ctx, job: &Job, model: Option<&str>) -> Result<Option<(Reviewing, SessionRepo)>, String> {
     let Some(of) = job.review_of() else { return Ok(None) };
     let world = ctx.world().map_err(|e| format!("{e:#}"))?;
     let Some(builder) = world.jobs().get(of) else { return Err(format!("the job under review, {of}, is gone")) };
@@ -26,13 +30,105 @@ pub(super) fn setup(ctx: &Ctx, job: &Job, model: Option<&str>) -> Result<Option<
     let reference = format!("refs/relay/review/{}", job.name);
     fetch(ctx, builder, &reference).map_err(|e| format!("fetching {of}'s branch for review: {e}"))?;
     let repo = &ctx.cfg.repo;
-    let commit = checkpoint_rev(repo, &reference).ok_or_else(|| format!("{reference} was not created"))?;
+    let tip = checkpoint_rev(repo, &reference).ok_or_else(|| format!("{reference} was not created"))?;
+    let judged = match &job.pinned_sha {
+        Some(sha) => pinned(ctx, builder, sha, &reference).map(|()| sha.clone()),
+        None => Ok(tip),
+    };
+    // The same test `land fetch` and the build's own end hold the tip to: off its base, it is not handed on.
+    let held = judged.and_then(|commit| {
+        let lost = builder.pinned_base.as_deref().and_then(|b| pin::lost_base(&mut Ctx::git(repo), of, b, &commit));
+        lost.map_or(Ok(commit), |why| Err(format!("{why}: not reviewed")))
+    });
+    let commit = match held {
+        Ok(commit) => commit,
+        Err(why) => {
+            // Nothing the review will not judge stays in the repository under its name.
+            let _ = Ctx::git(repo).args(["update-ref", "-d", &reference]).output();
+            return Err(why);
+        }
+    };
     let base = builder
         .base
         .clone()
         .filter(|b| checkpoint_rev(repo, &format!("{b}^{{commit}}")).is_some())
         .or_else(|| merge_base(repo, &commit));
-    Ok(Some(Reviewing { job: of.to_owned(), reference, commit, base }))
+    let stand = clone_at(ctx, &job.name, &commit)?;
+    Ok(Some((Reviewing { job: of.to_owned(), reference, commit, base }, stand)))
+}
+
+/// Points `reference` at `sha`, the commit a review of `builder` was queued for (`--sha`), once the
+/// repository has it: it came with the branch, was there already, or is fetched from the clone by name.
+fn pinned(ctx: &Ctx, builder: &Job, sha: &str, reference: &str) -> Result<(), String> {
+    let repo = &ctx.cfg.repo;
+    let has = || checkpoint_rev(repo, &format!("{sha}^{{commit}}")).is_some();
+    if !has()
+        && let Some(dir) = builder.workdir.as_ref().filter(|d| d.path().exists())
+    {
+        let _ = Ctx::git(repo).args(["fetch", "--quiet"]).arg(dir.path()).arg(sha).output();
+    }
+    if !has() {
+        return Err(format!(
+            "{}'s commit {sha} (--sha) is in neither its clone's branch nor the repository",
+            builder.name
+        ));
+    }
+    let moved = Ctx::git(repo).args(["update-ref", reference, sha]).status().is_ok_and(|s| s.success());
+    if moved { Ok(()) } else { Err(format!("git update-ref {reference} failed")) }
+}
+
+/// Where the review `name`'s clone is: one directory, made again for every run, so a resumed session
+/// finds the path it knew.
+fn clone_dir(ctx: &Ctx, name: &str) -> std::path::PathBuf {
+    ctx.clones.join(name)
+}
+
+/// A fresh clone of the repository for the review `name`, detached at `commit` and unable to push: made
+/// anew for every run, so nothing an earlier run or the live checkout holds is in it. Refused, and
+/// removed, unless `git rev-parse HEAD` there is `commit`: the review would judge something else.
+fn clone_at(ctx: &Ctx, name: &str, commit: &str) -> Result<SessionRepo, String> {
+    // Relay's own until the session starts, so plain git; the next run removes it before git runs there again.
+    let dir = clone_dir(ctx, name);
+    let ok = |c: &mut Command, what: &str| -> Result<(), String> {
+        let out = c.output().map_err(|e| format!("{what}: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(format!("{what}: {}", String::from_utf8_lossy(&out.stderr).trim()))
+        }
+    };
+    let made = (|| {
+        std::fs::create_dir_all(&ctx.clones).map_err(|e| format!("{}: {e}", ctx.clones.display()))?;
+        crate::hostdir::remove_tree(&dir).map_err(|e| format!("removing the review's last clone: {e}"))?;
+        ok(
+            Command::new("git").args(["clone", "--quiet", "--shared", "--no-checkout"]).arg(&ctx.cfg.repo).arg(&dir),
+            "git clone",
+        )?;
+        ok(Ctx::git(&dir).args(["checkout", "--quiet", "--detach", commit]), "git checkout")?;
+        ok(Ctx::git(&dir).args(["remote", "set-url", "--push", "origin", "relay-jobs-do-not-push"]), "git remote")?;
+        pin::head_is(checkpoint_rev(&dir, "HEAD").as_deref(), commit, "the commit under review")
+    })();
+    if made.is_err() {
+        let _ = crate::hostdir::remove_tree(&dir);
+    }
+    made.map(|()| SessionRepo::new(dir)).map_err(|e| format!("the review's clone: {e}"))
+}
+
+/// Removes the clone the review `job`'s run stood in, once that run is over: the next run makes its own,
+/// at the commit it is to judge then. Not when the job has gone on to another attempt meanwhile (resumed
+/// by hand while this one waited at a decision): the directory is then that run's. Under the jobs lock,
+/// so no dispatch starts that other run while this one looks.
+pub(super) fn drop_clone(ctx: &Ctx, job: &Job) {
+    if job.review_of().is_none() {
+        return;
+    }
+    let Ok(_lock) = ctx.jobs_lock() else { return };
+    let ours = ctx.world().is_ok_and(|w| {
+        w.jobs().get(&job.name).is_some_and(|j| j.attempts == job.attempts && j.created_at == job.created_at)
+    });
+    if ours {
+        let _ = crate::hostdir::remove_tree(&clone_dir(ctx, &job.name));
+    }
 }
 
 /// Refuses a review on the family that built `builder` when its profile asks for independence.
@@ -84,17 +180,25 @@ fn merge_base(repo: &Path, commit: &str) -> Option<String> {
 /// What a review is told before anything else, on every start and every resume: the commit it is to
 /// judge now, which can be newer than the one it saw before.
 pub(super) fn preamble(r: &Reviewing) -> String {
-    let base = r.base.as_deref().unwrap_or("HEAD");
-    let range = format!("{base}..{}", r.reference);
     let codes: Vec<&str> = Reason::ALL.iter().map(|r| r.as_str()).collect();
+    // With no base known, the commit alone is named: the reviewer's clone has no branch to compare with.
+    let change = r.base.as_deref().map_or_else(
+        || "`git show HEAD` is its last commit".to_owned(),
+        |base| {
+            let range = format!("{base}..HEAD");
+            format!(
+                "It started from {base}, so `git log {range}` lists its commits and `git diff {range}` is its change"
+            )
+        },
+    );
     format!(
-        "This is a review of job {job}'s branch. relay fetched it into the repository as `{reference}`, at commit \
-         {commit}: judge exactly that commit, even if you saw an earlier one. It started from {base}, so \
-         `git log {range}` lists its commits and `git diff {range}` is its change. Judge the work as the brief asks.\n\n\
+        "This is a review of job {job}'s branch, at commit {commit}: judge exactly that commit, even if you saw \
+         an earlier one. You are in a fresh clone of the repository, made for this run and detached at that \
+         commit (`HEAD`), so the files here are the ones to judge; the repository's own checkout is not, and may \
+         be at another commit. {change}. Judge the work as the brief asks.\n\n\
          End your FINAL section with a line `verdict: accept` or `verdict: reject`. For a reject, add a line \
          `reason: <code>` ({codes}) and put the findings the builder must act on in `notes`.",
         job = r.job,
-        reference = r.reference,
         commit = r.commit,
         codes = codes.join(", "),
     )
@@ -225,6 +329,8 @@ fn resume_rejecting(ctx: &Ctx, builder: &str, only: Option<&str>) -> Result<Vec<
         .jobs()
         .values()
         .filter(|r| r.review_of() == Some(builder) && r.unchained.is_none() && only.is_none_or(|o| o == r.name))
+        // A review pinned to a commit (`--sha`) would judge that same commit again: only a person asks it to.
+        .filter(|r| r.pinned_sha.is_none())
         .filter(|r| {
             let last = b.verdicts.iter().rev().find(|v| v.reviewer == r.name);
             last.is_some_and(|v| {
@@ -279,10 +385,12 @@ mod tests {
         };
         let p = preamble(&r);
         assert!(
-            p.contains("at commit abc")
-                && p.contains("git diff def..refs/relay/review/r")
-                && p.contains("exactly that commit"),
+            p.contains("at commit abc") && p.contains("git diff def..HEAD") && p.contains("exactly that commit"),
             "{p}"
         );
+        assert!(p.contains("a fresh clone") && p.contains("detached at that commit"), "where it stands: {p}");
+        assert!(!p.contains("refs/relay/review"), "the range is in its own clone, not the repository's refs: {p}");
+        let p = preamble(&Reviewing { base: None, ..r });
+        assert!(p.contains("at commit abc") && p.contains("git show HEAD") && !p.contains(".."), "{p}");
     }
 }

@@ -501,6 +501,7 @@ mod tests {
                 depth: 0,
                 acceptance: crate::bus::Acceptance::None,
                 compiles: true,
+                pin: None,
             })
         };
         let dispatched = |job: &str| {

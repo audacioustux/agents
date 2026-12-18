@@ -60,7 +60,10 @@ passed on stdin or as a private file, never in argv, so it can be any size and i
   and fast) on the branch `relay/<name>`. The session commits there. Pushing is
   disabled, and your repository is mounted read-only.
 - **Read-only jobs** (`--readonly`) run in your repository mounted read-only,
-  for reviews and analysis.
+  for analysis.
+- **Reviews** (`--review-of JOB`) are read-only jobs that stand in a clone of
+  their own, made afresh for every run and detached at the commit they judge,
+  never in your checkout ([reviews](#reviews)).
 
 **Dependencies.** A job queued `--after` other jobs gets no seat until each is
 `done`, so build → review → fix chains need no watching. `view status` shows
@@ -86,6 +89,32 @@ build's branch. With several such jobs, it starts from the tip that
 holds all the others; when their branches diverge, so no tip holds them all,
 the job fails at once and says so: land one into another, or queue it after
 one of them. Read-only jobs read your repository, as before.
+
+**An exact base.** `queue add NAME --base <sha|ref>` starts a build job's clone at
+exactly that commit, whatever `HEAD` is when the job gets its seat and whatever the
+jobs it waits for built (`--after` then only says when it starts). The sha or ref is
+resolved in your repository when the job is queued and recorded in full, so a ref
+that moves later changes nothing; one that names no commit is refused (exit 2), and
+so is `--base` on a read-only job or with `--fork`. Two refusals hold the job to it:
+
+- **Before the session starts**, relay reads `git rev-parse HEAD` in the clone it
+  made. If that is not the base, the job fails with both commits in its reason, no
+  session starts (no model turn), and the clone is removed, so a resume makes and
+  checks another.
+- **When its branch is collected**, the tip must still have the base as an ancestor
+  (`git merge-base --is-ancestor`). A run that ends `done` on a tip that does not
+  (the session reset its branch, or rebuilt it elsewhere) ends `failed` instead,
+  `…'s tip <tip> does not have its base <base> as an ancestor (--base): not
+  collected`; `land fetch` refuses that tip the same way (exit 5), and a review of
+  it fails before its session starts (`not reviewed`). The commits stay in the clone:
+  resume the job with what to do about them.
+
+The base is `pinned_base` in `view status --json` from the moment the job is queued
+(`base`, where its clone started, joins it once there is a clone), the board shows
+`base <sha>`, and a resume, a requeue and a clone made again after gc keep it.
+Without `--base` nothing changes: a build job starts where the paragraph above says,
+its `base` is recorded when its clone is made, and no tip is refused. That is the
+default for now; a later version may ask every build job for a base.
 
 **Forks.** `queue add NAME --fork JOB` starts the new job as a fork of JOB's
 session (claude: `--resume ID --fork-session`): it begins with JOB's whole
@@ -129,8 +158,9 @@ prepend it to your briefs, or have each brief point to it.
 | `relay profiles` / `relay config show` | The resolved profiles with their notes / the merged policy and project config, and which file each part came from |
 | `relay queue resume NAME --message TEXT [--budget USD] [--model H=M]` | Continue an ended or checking session, on any account with room. `--budget` caps that run alone, not the job's total; `--model` moves the job to another model from this run on |
 | `relay queue add NAME ... --after A[,B]` | Start only once every named job is `done` (repeat or comma-separate; unknown names are refused, exit 3) |
+| `relay queue add NAME ... --base <sha\|ref>` | Start the build job's clone at exactly this commit, resolved now (exit 2 when it names none). Its session starts only if the clone's `HEAD` is that commit, and its tip is collected only while it has it as an ancestor ([an exact base](#what-a-job-is)) |
 | `relay queue add NAME ... --check CMD [--check-red-first]` | Declare the bar: a command that must pass in the job's clone before its run is accepted ([the bar](#the-bar)) |
-| `relay queue add NAME ... --review-of JOB` | A read-only review of build job JOB, after it, with its branch fetched for the reviewer; its verdict is kept on JOB. JOB has one live review chain: this replaces the current one ([reviews](#reviews)) |
+| `relay queue add NAME ... --review-of JOB [--sha SHA]` | A read-only review of build job JOB, after it, in a fresh clone detached at the commit it judges: JOB's tip when each run starts, or SHA on every run; its verdict is kept on JOB. JOB has one live review chain: this replaces the current one ([reviews](#reviews)) |
 | `relay queue resume JOB ... --review-brief FILE` | Also replace the brief of the review chained to JOB: its reviewer is told FILE's text when it judges the branch again (exit 4 when JOB has no chain) |
 | `relay queue unreview JOB` | Detach the review chained to JOB, with no replacement: it no longer re-reviews or resumes JOB (exit 4 when none is chained) |
 | `relay queue add NAME ... --fork JOB` | Start as a fork of JOB's session, from its branch when it is a build job ([forks](#what-a-job-is)) |
@@ -145,7 +175,7 @@ prepend it to your briefs, or have each brief point to it.
 | `relay view usage [--meter NAME] [--account H:L] [--harness H] [--since DURATION] [--chart] [--watch]` | Each account's quota as a row: gauge, sparkline, pace, and what the pace comes to by the reset ([usage](#usage)); `--chart` the line chart over time instead; inside a project, its accounts from every project's readings; outside one, every account. `--watch` opens `view watch` on the rows, read again every 10 seconds |
 | `relay view cost [--by day\|week] [--since DURATION] [--account LABEL] [--project NAME] [--model ID] [--split account\|project\|model]` | API-equivalent cost of every Claude account on this machine, at the list prices in the policy's `[prices]` (the accounts are subscriptions): today, this week and a row per day or week, from the transcripts, never from `claude` ([cost](#cost)) |
 | `relay quota show` / `refresh` / `enable L` / `disable L` | Account room for the configured model, with a `for <model>` sub-row for each other model a queued or running job asks of it, judged as the dispatcher judges it (a full account is `busy`, not `ready`); `show` starts a reading of each stale account and says `refreshing`. A fresh reading (one under way anywhere on the machine is waited for); switches |
-| `relay land fetch NAME` / `land clean NAME` | Copy the job's branch into your repository (no checkout), noting when no review has accepted its tip / delete its clone and records |
+| `relay land fetch NAME` / `land clean NAME` | Copy the job's branch into your repository (no checkout), noting when no review has accepted its tip, and refusing a tip that does not hold the job's `--base` (exit 5) / delete its clone and records |
 | `relay land gc [--dry-run]` | Remove what finished jobs no longer need: build outputs, old clones, old logs ([disk](#disk)) |
 | `relay devshell warm` | Enter `session.env_shell` now and record it for the sessions; the dispatcher does this itself ([the development environment](#the-development-environment)) |
 | `relay probe [--account H:L]` | Sandbox self-test for one account of each harness, with controls |
@@ -740,19 +770,43 @@ refuses job names that start with `needs-relay-`.
 
 ## Reviews
 
-`queue add NAME --review-of JOB` is sugar for a read-only job, `--after JOB`, with
-JOB's branch made visible. A read-only job mounts your repository read-only, and a
-build job's branch lives in the build's clone, so a plain review cannot see it.
+`queue add NAME --review-of JOB` is sugar for a read-only job, `--after JOB`, that
+stands in a clone of its own at the commit it judges. A build job's branch lives in
+the build's clone, and your checkout is wherever you left it (another commit, or
+half-edited), so a review never runs there, nor in a read-only mount of it.
 Before the reviewer starts, relay fetches the branch into your repository as
 `refs/relay/review/<NAME>` (as `land fetch` copies it, but not onto your branches),
-and the prompt's preamble gives the reviewer the ref, its commit and the diff base
-(the commit the builder started from). The preamble comes with **every** start and
-resume of the review, with the commit as the ref stands then, so a resumed review is
-told the exact commit to judge and a verdict never names one it did not see. The ref
+makes a fresh clone (`git clone --shared`, under relay's clones as `<NAME>`) detached
+at the commit to judge, and reads `git rev-parse HEAD` there: if that is not the
+commit, the clone is removed and the review fails before its session starts, with
+both commits in its reason (no model turn, no verdict). The session's directory is
+that clone, writable, so the reviewer can build the branch and run its tests in
+place; your repository is mounted read-only beside it, as for a build job. The
+prompt's preamble names the commit and the diff base (the commit the builder started
+from), as `git diff <base>..HEAD` in the clone. The clone and the preamble are made
+again for **every** start and resume of the review, at the commit to judge then, so
+a resumed review stands on and is told the exact commit, and a verdict never names
+one it did not see; nothing a run left in its clone reaches the next. The clone is
+removed when the run ends (`land clean` removes one a killed runner left). The ref
 goes with the review on `land clean`, and `land gc` removes the refs of reviews that
 are gone or ended `gc.outputs_after_hours` ago.
 JOB must be a build job; a review never forks it, and is never refused as a repeat
 question (the branch can move under one brief).
+
+**Which commit.** By default a review judges JOB's tip as it is when the run starts,
+so a re-review after a fix round judges the new tip. `--sha SHA` pins it: every run
+of that review, a resume by hand included, judges exactly that commit. SHA (a sha,
+abbreviated or not, or a ref) is resolved when the review is queued, in JOB's clone,
+else in your repository, and recorded in full; one that names no commit is refused
+(exit 2), so a review is pinned only to a commit that exists. A pinned commit the
+branch has left is judged all the same and its verdict recorded `stale-head`, as any
+verdict for a commit that is not the head; relay does not ask a pinned review again
+on its own, since it would judge the same commit: queue another review for the new
+tip. In `view status --json` a review carries `review_sha`, the commit its latest
+run's clone was at (also in that run's `started` event), and `pinned_sha` when it was
+queued with `--sha`; the board shows `reviews JOB at <sha>`, with `(pinned)` for a
+pin. A review of a job queued `--base` is refused when the commit to judge does not
+have that base as an ancestor ([an exact base](#what-a-job-is)).
 
 **Verdicts.** The reviewer is told to end its FINAL section with `verdict: accept` or
 `verdict: reject`, and for a reject `reason: <code>` and its findings in `notes`. The
@@ -772,8 +826,9 @@ so an earlier commit's reject is history, not the state.
   and another run keeps it under `limits.job_ceiling_usd`.
 - **A builder that answers a reject is judged again.** When that run ends `done`, relay
   resumes the reviewer whose latest verdict was the reject, on the new tip: its ref is
-  fetched again and the preamble names the new commit, so the board does not keep a
-  stale verdict. The same bounds apply (the job's ceiling and a banned model; and
+  fetched again, its clone is made again at the new commit and the preamble names it,
+  so the board does not keep a stale verdict. A reviewer pinned with `--sha` is not
+  resumed: its commit does not move. The same bounds apply (the job's ceiling and a banned model; and
   `hooks.max_decisions`, which caps the decisions on a job: a reviewer that has had
   its share is not resumed, since its verdict could not be recorded), so a reviewer
   and builder that keep rejecting each other stop there, and the board shows the last
@@ -1696,7 +1751,7 @@ own process, and owns one output port:
 | --- | --- | --- |
 | queue | takes work in (under a profile, if asked), withdraws it, stops it, releases it from its `--after` jobs, reroutes or forces a held one, replaces or detaches a review chain | queued, released, resumed, rerouted, forced, dequeued, unchained, review-briefed, stop-requested |
 | dispatch | gives queued jobs a seat on an account; reaps dead runners | dispatched, reaped |
-| session | runs one job, carries out the decisions at its cap and its end, runs its acceptance check, fetches a review's branch, measures its clone and stops it at the disk ceiling, and reports what happened | cloned, started, rate, limited, signed-out, follow-up, requeued, overran, checking, checked, bar-checked, reviewed, disk, ended |
+| session | runs one job, in a clone it checks is at the job's commit, carries out the decisions at its cap and its end, runs its acceptance check, fetches a review's branch and makes its clone, measures its clone and stops it at the disk ceiling, and reports what happened | cloned, started, rate, limited, signed-out, follow-up, requeued, overran, checking, checked, bar-checked, reviewed, disk, ended |
 | decide | runs a decision point's handler chain, in the process that reached it (a runner, or `decide held`, which dispatch starts); books an `agent:` session's seat; takes the orchestrator's answers | decision-requested, seated, unseated, parked, decided |
 | quota | account readings and switches | reading, unreadable, signed-out, account-enabled |
 | land | brings branches back; cleans up, and gc | forgotten, collected |

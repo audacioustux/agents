@@ -33,7 +33,10 @@ use crate::world::{Job, World};
 
 mod bar;
 mod end;
+mod pin;
 mod review;
+
+pub use pin::lost_base;
 
 use end::{Final, Halt, at_end, final_status_done, terminal};
 
@@ -108,6 +111,8 @@ pub fn run(ctx: &Ctx, Cmd::Run { name }: Cmd) -> Result<()> {
     let mut spend = (0.0, 0);
     let (outcome, reason) =
         attempt(ctx, &job, &mut spend).unwrap_or_else(|e| (Outcome::Failed, Some(format!("{e:#}"))));
+    // Before the end is on record: from then on another run of the review may be making its own.
+    review::drop_clone(ctx, &job);
     port.emit(SessionEvent::Ended { job: name.clone(), outcome, cost_usd: spend.0, turns: spend.1, reason })?;
     // A reviewed job that answered a reject is judged again, on its new tip.
     if outcome == Outcome::Done {
@@ -121,7 +126,11 @@ pub fn run(ctx: &Ctx, Cmd::Run { name }: Cmd) -> Result<()> {
 type Ended = (Outcome, Option<String>);
 
 fn workspace_note(ctx: &Ctx, job: &Job) -> String {
-    let place = if job.readonly() {
+    let place = if job.review_of().is_some() {
+        "You are in a private clone of the repository, detached at the commit under review; the repository itself \
+         is mounted read-only. Report; do not commit or push."
+            .to_owned()
+    } else if job.readonly() {
         "The repository is mounted read-only. Report; do not try to change files.".to_owned()
     } else {
         let branch = job.branch.clone().unwrap_or_else(|| format!("{}{}", ctx.cfg.session.branch_prefix, job.name));
@@ -214,8 +223,12 @@ struct Seat<'a> {
 /// inbox (what relay writes for it), and its `/tmp` (on disk).
 struct Workspace {
     clone: Option<SessionRepo>,
+    /// The clone's branch, on which the session commits.
+    branch: Option<String>,
     /// The commit the clone's branch started from: the job's record of it, or the clone just made.
     base: Option<String>,
+    /// For a review: the branch it judges, and the fresh clone, detached at that commit, it stands in.
+    review: Option<(Reviewing, SessionRepo)>,
     cwd: PathBuf,
     scratch: PathBuf,
     inbox: HostDir,
@@ -256,7 +269,7 @@ fn attempt(ctx: &Ctx, job: &Job, spend: &mut (f64, u32)) -> Result<Ended> {
     };
     let found = accounts::discover(&ctx.cfg);
     let seat = go!(seat(ctx, job, &found));
-    let work = go!(workspace(ctx, job)?);
+    let work = go!(workspace(ctx, job, &seat)?);
     if let Some(failed) = forkable(job, &found, seat.home, &work.cwd) {
         return Ok(failed);
     }
@@ -268,7 +281,7 @@ fn attempt(ctx: &Ctx, job: &Job, spend: &mut (f64, u32)) -> Result<Ended> {
         budget_usd: job.budget_usd,
         log: "log.ndjson",
         stderr: "stderr.log",
-        measure: work.clone.iter().map(SessionRepo::path).chain([work.tmp.as_path()]).collect(),
+        measure: work.checkout().map(SessionRepo::path).into_iter().chain([work.tmp.as_path()]).collect(),
     };
     let (mut report, ending, disk) =
         drive(ctx, job, &seat.key, &run, &mut launch.cmd, launch.stdin.as_deref(), seat.harness.reader(), &|| true)?;
@@ -304,7 +317,7 @@ fn attempt(ctx: &Ctx, job: &Job, spend: &mut (f64, u32)) -> Result<Ended> {
         }
         v => v,
     };
-    match v {
+    let ended = match v {
         // A cap authorizes more spend; a run that has said `status: done` needs none. It ends as its
         // report says, the overrun recorded, and the acceptance check and the `ended` chain judge it as usual.
         // A review is done only with its verdict too: without one, it is at its cap like any run.
@@ -335,6 +348,24 @@ fn attempt(ctx: &Ctx, job: &Job, spend: &mut (f64, u32)) -> Result<Ended> {
             let ended = conclude(ctx, job, &seat, v, now_s())?;
             at_end(ctx, job, seat.home, &ran, ended, ending.silent)
         }
+    }?;
+    Ok(never_done_off_base(job, &work, ended))
+}
+
+/// A run of a job queued `--base` whose branch no longer has that commit as an ancestor is never done,
+/// whoever accepted it: its tip is not collected. The one place a run's end is held to its base
+/// (`land fetch` and a review refuse the same tip, by the same test).
+fn never_done_off_base(job: &Job, work: &Workspace, ended: Ended) -> Ended {
+    let (Outcome::Done, Some(base), Some(dir)) = (ended.0, job.pinned_base.as_deref(), work.clone.as_ref()) else {
+        return ended;
+    };
+    let lost = match work.branch.as_deref().and_then(|b| dir.rev(&format!("refs/heads/{b}^{{commit}}"))) {
+        Some(tip) => lost_base(&mut dir.git(), &job.name, base, &tip),
+        None => Some(format!("{}'s branch is gone from its clone, so nothing holds its base (--base)", job.name)),
+    };
+    match lost {
+        Some(why) => (Outcome::Failed, Some(format!("{why}: not collected"))),
+        None => ended,
     }
 }
 
@@ -357,12 +388,15 @@ fn seat<'a>(ctx: &Ctx, job: &Job, found: &'a [Home]) -> Step<Seat<'a>> {
     ControlFlow::Continue(Seat { key, home, harness, conf, model })
 }
 
-/// A build job's clone, made on its first run; a read-only job stands in the repository.
-fn workspace(ctx: &Ctx, job: &Job) -> Result<Step<Workspace>> {
-    let (mut clone_dir, mut base) = (job.workdir.clone(), job.base.clone());
+/// A build job's clone, made on its first run, and a review's, made afresh for every run at the commit it
+/// judges; any other read-only job stands in the repository. A clone that is not at the commit it was made
+/// for ends the attempt here, before any session.
+fn workspace(ctx: &Ctx, job: &Job, seat: &Seat<'_>) -> Result<Step<Workspace>> {
+    let (mut clone_dir, mut base, mut branch) = (job.workdir.clone(), job.base.clone(), job.branch.clone());
     if !job.readonly() && clone_dir.is_none() {
         let bases = bases(&ctx.world()?, job);
-        let (dir, branch, made) = match clone(ctx, &job.name, &bases, job.session_id.is_some()) {
+        let pin = job.pinned_base.as_deref();
+        let (dir, on, made) = match clone(ctx, &job.name, &bases, job.session_id.is_some(), pin) {
             Ok(made) => made,
             Err(e) => return Ok(ControlFlow::Break((Outcome::Failed, Some(format!("{e:#}"))))),
         };
@@ -371,22 +405,34 @@ fn workspace(ctx: &Ctx, job: &Job) -> Result<Step<Workspace>> {
         port(ctx, job).emit(SessionEvent::Cloned {
             job: job.name.clone(),
             workdir: dir.clone(),
-            branch,
+            branch: on.clone(),
             base: made,
         })?;
-        clone_dir = Some(dir);
+        (clone_dir, branch) = (Some(dir), Some(on));
     }
-    let cwd = if job.readonly() {
-        ctx.cfg.repo.clone()
-    } else {
-        clone_dir.as_ref().map(|c| c.path().to_path_buf()).unwrap_or_default()
+    // A review reads a branch that lives in the builder's clone: it is brought to a clone of the review's own.
+    let review = match review::setup(ctx, job, seat.model.as_deref()) {
+        Ok(r) => r,
+        Err(why) => return Ok(ControlFlow::Break((Outcome::Failed, Some(why)))),
+    };
+    let cwd = match (&review, &clone_dir) {
+        (Some((_, stand)), _) => stand.path().to_path_buf(),
+        (None, _) if job.readonly() => ctx.cfg.repo.clone(),
+        (None, dir) => dir.as_ref().map(|c| c.path().to_path_buf()).unwrap_or_default(),
     };
     let scratch = ctx.job_scratch(&job.name);
     std::fs::create_dir_all(&scratch)?;
     let inbox = HostDir::open(&ctx.job_inbox(&job.name))?;
     let tmp = ctx.job_tmp(&job.name);
     std::fs::create_dir_all(&tmp)?;
-    Ok(ControlFlow::Continue(Workspace { clone: clone_dir, base, cwd, scratch, inbox, tmp }))
+    Ok(ControlFlow::Continue(Workspace { clone: clone_dir, branch, base, review, cwd, scratch, inbox, tmp }))
+}
+
+impl Workspace {
+    /// The checkout the session may write: a build job's clone, or a review's.
+    fn checkout(&self) -> Option<&SessionRepo> {
+        self.clone.as_ref().or(self.review.as_ref().map(|(_, stand)| stand))
+    }
 }
 
 /// Chooses the session (new, resumed or forked), records that it started, and builds its command.
@@ -403,11 +449,7 @@ fn launch(
     let session_id =
         fork.map(|f| f.session_id.clone()).or(resumed.clone()).unwrap_or_else(|| uuid::Uuid::now_v7().to_string());
     let brief = std::fs::read_to_string(ctx.job_file(&job.name, "prompt.md")).context("the job's brief is gone")?;
-    // A review reads a branch that lives in the builder's clone: bring it to the repository first.
-    let reviewing = match review::setup(ctx, job, seat.model.as_deref()) {
-        Ok(r) => r,
-        Err(why) => return Ok(ControlFlow::Break((Outcome::Failed, Some(why)))),
-    };
+    let reviewing = work.review.as_ref().map(|(r, _)| r.clone());
     let preamble = reviewing.as_ref().map(review::preamble);
     // A fork has its parent's context but not its own task: it is told its brief.
     // A review whose brief was replaced is told the new one when it picks its session up again.
@@ -421,13 +463,20 @@ fn launch(
     };
     let prompt = opening(&brief, message.as_deref(), resumed.is_some(), preamble.as_deref());
     // What a read-only job reads is the live repository, so its commit is taken now, not when queued.
-    let commit = if job.readonly() { Ctx::clean_head(&ctx.cfg.repo) } else { None };
+    // A review reads its own clone, at the commit that was checked there.
+    let review_sha = reviewing.as_ref().map(|r| r.commit.clone());
+    let commit = match &review_sha {
+        Some(sha) => Some(sha.clone()),
+        None if job.readonly() => Ctx::clean_head(&ctx.cfg.repo),
+        None => None,
+    };
     port(ctx, job).emit(SessionEvent::Started {
         job: job.name.clone(),
         account: seat.key.clone(),
         session_id: session_id.clone(),
         commit,
         family: job.review_of().and(seat.model.as_deref()).map(crate::config::model_family),
+        review_sha,
     })?;
     let session = match (fork, &resumed) {
         (Some(f), _) => Session::Fork(&f.session_id),
@@ -442,12 +491,12 @@ fn launch(
     inv.write_files(&work.inbox).context("writing the prompt file")?;
     // At every launch, not only at the clone's making: a clone made before `session.skills` was set,
     // or whose branch has since dropped a directory it tracked, gets the skills shown all the same.
-    if let Some(repo) = &work.clone {
+    if let Some(repo) = work.checkout() {
         exclude(repo.path(), &ctx.cfg.session.skills).context("excluding session.skills in the clone")?;
     }
     let mounts = Mounts {
         home: seat.home,
-        workdir: work.clone.as_ref().map(SessionRepo::path),
+        workdir: work.checkout().map(SessionRepo::path),
         scratch: &work.scratch,
         inbox: Some(work.inbox.path()),
         tmp: &work.tmp,
@@ -1369,6 +1418,8 @@ pub fn pick_base(
 /// A private clone that borrows the repository's objects (`--shared`), so it is
 /// small and works across filesystems, on its own branch, unable to push.
 /// A build job with `bases` starts from the newest of their branch tips (`pick_base`).
+/// A job queued `--base` (`pin`) starts at exactly that commit instead, whatever its bases built, and
+/// the clone is refused unless `git rev-parse HEAD` there says so.
 /// A job that has run (`ran`) and lost its clone to gc starts from its own work in
 /// the repository instead: the rescue ref gc made, else its branch as fetched.
 fn clone(
@@ -1376,6 +1427,7 @@ fn clone(
     name: &str,
     bases: &[(String, PathBuf, String)],
     ran: bool,
+    pin: Option<&str>,
 ) -> Result<(SessionRepo, String, Option<String>)> {
     // Relay's own until the session starts, so plain git; from then on the session's (`SessionRepo`).
     let dir = ctx.clones.join(name);
@@ -1393,7 +1445,8 @@ fn clone(
     let made = (|| -> Result<Option<String>> {
         ok(Command::new("git").args(["clone", "--quiet", "--shared"]).arg(&ctx.cfg.repo).arg(&dir), "git clone")?;
         let mut tips = Vec::new();
-        for (job, from, b) in bases {
+        // A pinned job takes nothing from the jobs it waits for: they only say when it starts.
+        for (job, from, b) in bases.iter().filter(|_| pin.is_none()) {
             let what = format!("fetching {job}'s branch {b}");
             ok(Ctx::git(&dir).arg("fetch").arg("--quiet").arg(from).arg(format!("{b}:refs/relay/base/{job}")), &what)?;
             let tip = checkpoint_rev(&dir, &format!("refs/relay/base/{job}")).with_context(|| what.clone())?;
@@ -1405,8 +1458,9 @@ fn clone(
         let own = [format!("refs/relay/rescue/{name}"), format!("refs/heads/{branch}")]
             .into_iter()
             .find(|r| ran && checkpoint_rev(&ctx.cfg.repo, r).is_some());
-        let start = match own {
-            Some(r) => {
+        let fresh = own.is_none();
+        let start = match (own, pin) {
+            (Some(r), _) => {
                 let what = format!("fetching {name}'s own work from {r}");
                 ok(
                     Ctx::git(&dir).arg("fetch").arg("--quiet").arg(&ctx.cfg.repo).arg(format!("+{r}:refs/relay/own")),
@@ -1414,11 +1468,18 @@ fn clone(
                 )?;
                 checkpoint_rev(&dir, "refs/relay/own")
             }
-            None => pick_base(&tips, ancestor).map_err(|e| anyhow::anyhow!(e))?,
+            (None, Some(pin)) => Some(pin.to_owned()),
+            (None, None) => pick_base(&tips, ancestor).map_err(|e| anyhow::anyhow!(e))?,
         };
         let mut switch = Ctx::git(&dir);
         switch.args(["switch", "--quiet", "-c", &branch]).args(start.as_deref());
         ok(&mut switch, "git switch")?;
+        // What git says the clone is at, not what the switch was asked for.
+        if let (true, Some(pin)) = (fresh, pin) {
+            let head = checkpoint_rev(&dir, "HEAD");
+            pin::head_is(head.as_deref(), pin, "the base it was queued with (--base)")
+                .map_err(|e| anyhow::anyhow!(e))?;
+        }
         ok(Ctx::git(&dir).args(["remote", "set-url", "--push", "origin", "relay-jobs-do-not-push"]), "git remote")?;
         // Where the branch started, for a job that starts fresh: the revert control runs the check here.
         Ok(if ran { None } else { checkpoint_rev(&dir, "HEAD") })

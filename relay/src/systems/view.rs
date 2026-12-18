@@ -520,7 +520,16 @@ fn overran(j: &Job) -> Option<String> {
 /// The latest acceptance check and the latest review of a job, for its board row.
 fn declared(j: &Job) -> Vec<String> {
     let left = j.unchained.as_ref().map_or(String::new(), |u| format!(" ({})", u.summary()));
-    let mut out: Vec<String> = j.review_of().map(|b| format!("reviews {b}{left}")).into_iter().collect();
+    let short = |c: &str| c.get(..12).unwrap_or(c).to_owned();
+    // The commit a review judges: the one it was queued for, else the one its latest run's clone was at.
+    let at = match (&j.pinned_sha, &j.review_sha) {
+        (Some(sha), _) => format!(" at {} (pinned)", short(sha)),
+        (None, Some(sha)) => format!(" at {}", short(sha)),
+        (None, None) => String::new(),
+    };
+    let mut out: Vec<String> = j.review_of().map(|b| format!("reviews {b}{at}{left}")).into_iter().collect();
+    // Only a base the job was queued with: where any other clone started is in `--json`.
+    out.extend(j.pinned_base.as_deref().map(|b| format!("base {}", short(b))));
     out.extend(j.bars.last().map(|b| format!("check {}", b.summary())));
     // Only the latest reviewed commit's verdicts: an earlier commit's reject is history, not the state.
     let latest = j.verdicts.last().map(|l| &l.commit);
@@ -824,6 +833,29 @@ mod tests {
         ] {
             assert_eq!(short_model(id), short, "{id}");
         }
+    }
+
+    /// A row names what its job is pinned to: the base a build job was queued with, and the commit a
+    /// review judges (the one it was queued for, else the one its latest run's clone was at).
+    #[test]
+    fn a_row_names_the_base_a_job_was_queued_with_and_the_commit_a_review_judges() {
+        use crate::world::{Job, Unchained};
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        let build = Job { pinned_base: Some(sha.into()), base: Some(sha.into()), ..Job::default() };
+        assert_eq!(super::declared(&build), ["base 0123456789ab"]);
+        let unpinned = Job { base: Some(sha.into()), ..Job::default() };
+        assert!(super::declared(&unpinned).is_empty(), "only a base it was queued with");
+        let review = |pinned: Option<&str>, ran: Option<&str>| Job {
+            acceptance: crate::bus::Acceptance::ReviewOf("b".into()),
+            pinned_sha: pinned.map(Into::into),
+            review_sha: ran.map(Into::into),
+            ..Job::default()
+        };
+        assert_eq!(super::declared(&review(None, None)), ["reviews b"], "before its first run");
+        assert_eq!(super::declared(&review(None, Some(sha))), ["reviews b at 0123456789ab"]);
+        assert_eq!(super::declared(&review(Some(sha), None)), ["reviews b at 0123456789ab (pinned)"]);
+        let left = Job { unchained: Some(Unchained { by: None }), ..review(None, Some(sha)) };
+        assert_eq!(super::declared(&left), ["reviews b at 0123456789ab (detached)"]);
     }
 
     #[test]

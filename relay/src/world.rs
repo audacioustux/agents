@@ -180,6 +180,16 @@ pub struct Job {
     /// The commit its branch started from.
     #[serde(default)]
     pub base: Option<String>,
+    /// The commit a build job was queued to start from (`--base`), in full: its clone starts exactly
+    /// there or its session does not start, and a tip that does not hold it is not collected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned_base: Option<String>,
+    /// The commit a review was queued to judge (`--sha`), in full: every run of it judges that one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned_sha: Option<String>,
+    /// For a review: the commit its latest run's clone was detached at, the one it judged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_sha: Option<String>,
     /// Every acceptance check run, oldest first; only the latest keeps its output tail.
     #[serde(default)]
     pub bars: Vec<Bar>,
@@ -328,6 +338,13 @@ pub struct InLine {
 }
 
 impl Job {
+    /// A job with nothing but the commit it was queued for (`QueueEvent::Queued::pin`), read by its
+    /// kind: a review's is the commit it judges, a build job's the base its clone starts from.
+    fn pinned_to(pin: Option<&String>, review: bool) -> Self {
+        let (pinned_base, pinned_sha) = if review { (None, pin.cloned()) } else { (pin.cloned(), None) };
+        Self { pinned_base, pinned_sha, ..Self::default() }
+    }
+
     pub fn readonly(&self) -> bool {
         self.kind.readonly()
     }
@@ -1211,6 +1228,7 @@ impl World {
                 depth,
                 acceptance,
                 compiles,
+                pin,
             } => {
                 let j = Job {
                     no_compile: !compiles,
@@ -1232,7 +1250,7 @@ impl World {
                     acceptance: acceptance.clone(),
                     created_at: t,
                     queued_at: t,
-                    ..Job::default()
+                    ..Job::pinned_to(pin.as_ref(), acceptance.review_of().is_some())
                 };
                 self.jobs.insert(job.clone(), j);
             }
@@ -1486,9 +1504,13 @@ impl World {
                     j.collected = None;
                 }
             }
-            SessionEvent::Started { job, account, session_id, commit, family } => {
+            SessionEvent::Started { job, account, session_id, commit, family, review_sha } => {
                 if let Some(j) = self.jobs.get_mut(job) {
                     j.ran_at.clone_from(commit);
+                    // A run recorded before reviews had clones says nothing of it: what was known stands.
+                    if review_sha.is_some() {
+                        j.review_sha.clone_from(review_sha);
+                    }
                     j.family.clone_from(family);
                     j.transcript_account = Some(account.clone());
                     j.session_id = Some(session_id.clone());
@@ -1754,6 +1776,63 @@ mod tests {
         assert!(kept.contains_key("fable") && kept.contains_key("five_hour"));
         assert!(!kept.contains_key("undated"), "a full meter with no reset would hold its model for good");
     }
+    /// `queue add --base` and `--review-of ... --sha` record one pin; the job's kind says which it is.
+    #[test]
+    fn a_pin_is_a_build_jobs_base_or_a_reviews_commit_and_stays_across_resumes() {
+        let pinned = |name: &str, of: Option<&str>| {
+            let mut e = queued(name);
+            if let Event::Queue(QueueEvent::Queued { pin, acceptance, readonly, .. }) = &mut e {
+                *pin = Some("abc".into());
+                if let Some(of) = of {
+                    (*acceptance, *readonly) = (bus::Acceptance::ReviewOf(of.into()), true);
+                }
+            }
+            e
+        };
+        let started = |sha: Option<&str>| {
+            Event::Session(SessionEvent::Started {
+                job: "r".into(),
+                account: "x".into(),
+                session_id: "s".into(),
+                commit: sha.map(Into::into),
+                family: None,
+                review_sha: sha.map(Into::into),
+            })
+        };
+        let resumed = |job: &str| {
+            Event::Queue(QueueEvent::Resumed {
+                job: job.into(),
+                message: "again".into(),
+                budget_usd: None,
+                models: BTreeMap::new(),
+            })
+        };
+        let mut events = vec![st(1, pinned("b", None)), st(2, pinned("r", Some("b"))), st(3, queued("free"))];
+        let w = World::fold(&events);
+        let (b, r) = (&w.jobs["b"], &w.jobs["r"]);
+        assert_eq!((b.pinned_base.as_deref(), b.pinned_sha.as_deref()), (Some("abc"), None), "a build job's base");
+        assert_eq!((r.pinned_base.as_deref(), r.pinned_sha.as_deref()), (None, Some("abc")), "a review's commit");
+        assert_eq!(r.review_sha, None, "it has judged nothing yet");
+        let free = serde_json::to_value(&w.jobs["free"]).unwrap();
+        assert!(free.get("pinned_base").is_none() && free.get("pinned_sha").is_none(), "unpinned says nothing: {free}");
+        assert_eq!(serde_json::to_value(b).unwrap()["pinned_base"], "abc");
+
+        events.extend([st(4, started(Some("abc"))), st(5, resumed("r")), st(6, resumed("b"))]);
+        let w = World::fold(&events);
+        let (b, r) = (&w.jobs["b"], &w.jobs["r"]);
+        assert_eq!(
+            (b.pinned_base.as_deref(), r.pinned_sha.as_deref()),
+            (Some("abc"), Some("abc")),
+            "a resume keeps both"
+        );
+        assert_eq!(r.review_sha.as_deref(), Some("abc"), "what its last run judged stays until the next run");
+        // An unpinned review's next run judges the tip there is then; a start that names no commit changes nothing.
+        events.extend([st(7, started(Some("def"))), st(8, started(None))]);
+        assert_eq!(World::fold(&events).jobs["r"].review_sha.as_deref(), Some("def"));
+        let old = r#"{"type":"started","job":"r","account":"x","session_id":"s"}"#;
+        assert!(serde_json::from_str::<SessionEvent>(old).is_ok(), "an event from before reviews had clones");
+    }
+
     #[test]
     fn an_acceptance_sets_the_kind_and_the_gate_is_dropped_from_what_a_job_waits_for() {
         use bus::{ACCEPTANCE_GATE, Acceptance, Kind};
@@ -1790,6 +1869,7 @@ mod tests {
                 depth: 0,
                 acceptance,
                 compiles: true,
+                pin: None,
             })
         };
         let kind = |a: Acceptance, ro| World::fold(&[st(1, with(a, ro))]).jobs["j"].clone();
@@ -1826,6 +1906,7 @@ mod tests {
             depth: 0,
             acceptance: bus::Acceptance::None,
             compiles: true,
+            pin: None,
         })
     }
 
@@ -1873,6 +1954,7 @@ mod tests {
             depth: 0,
             acceptance: bus::Acceptance::None,
             compiles: true,
+            pin: None,
         })
     }
 
@@ -1966,6 +2048,7 @@ mod tests {
                 parent,
                 depth,
                 acceptance,
+                pin,
             }) = queued("d")
             else {
                 unreachable!()
@@ -1987,6 +2070,7 @@ mod tests {
                 parent,
                 depth,
                 acceptance,
+                pin,
             })
         };
         assert!(World::fold(&[st(1, quiet(true))]).jobs["d"].compiles());
@@ -2477,6 +2561,7 @@ mod tests {
                     session_id: "s".into(),
                     commit: None,
                     family: None,
+                    review_sha: None,
                 }),
             ),
             st(4, Event::Session(SessionEvent::Limited { account: "x".into(), until: 100 })),

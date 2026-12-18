@@ -242,8 +242,9 @@ pub struct CheckRun {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Reviewing {
     pub job: String,
-    /// The ref in the repository the branch was fetched to.
+    /// The ref in the repository that names the commit under review, for whoever reads it there.
     pub reference: String,
+    /// The commit the review's clone is detached at: the one it judges.
     pub commit: String,
     /// What the branch started from: the diff base.
     pub base: Option<String>,

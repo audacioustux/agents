@@ -20,6 +20,10 @@
 #   cargo    appended to with every session's CARGO_INCREMENTAL (`unset` when it has none)
 #   env      the session's whole environment, sorted, written by a brief containing [env]
 #   once     only the first session turn there commits (it writes once.done); later ones, resumes too, commit nothing
+#   where    appended to by every worker session, before it commits: its directory, the commit `HEAD` names there,
+#            and whether that checkout holds relay-output.txt (`yes` or `no`)
+# A session on a detached HEAD (a review's clone) commits nothing. A brief containing [rewind] first moves its
+# branch back one commit, so its tip no longer holds the commit it started from.
 # A brief containing [idle] makes no commit; one containing [status-done] reports status: done;
 # [verdict-accept] and [verdict-reject] also give a review's verdict; [wake] writes the report in a wake-up turn; [uncommitted] leaves a changed tracked
 # file and an untracked one behind after its commit; [filter] leaves a clean filter in the clone's own configuration
@@ -121,8 +125,16 @@ case "$prompt" in *"[skills]"*)
   if touch .claude/skills/planted 2>/dev/null; then echo wrote >"$acct/skills-write"; else echo refused >"$acct/skills-write"; fi
   git status --porcelain --untracked-files=all >"$acct/skills-status" ;;
 esac
+if [ -e .git ]; then
+  held=no
+  if [ -f relay-output.txt ]; then held=yes; fi
+  echo "$(pwd) $(git rev-parse HEAD 2>/dev/null || echo none) $held" >>"$acct/where"
+fi
+case "$prompt" in *"[rewind]"*)
+  if [ -w . ] && [ -e .git ]; then git reset -q --hard HEAD~1; fi ;;
+esac
 case "$prompt" in *"[idle]"*) ;; *)
-if [ -w . ] && [ -e .git ] && [ ! -f "$acct/once.done" ]; then
+if [ -w . ] && [ -e .git ] && [ ! -f "$acct/once.done" ] && git symbolic-ref -q HEAD >/dev/null; then
   echo "work $sid $turns" >relay-output.txt
   git add relay-output.txt
   git commit -q -m "stub work"

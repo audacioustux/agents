@@ -3560,8 +3560,8 @@ fn a_review_sees_the_builders_branch_and_a_reject_resumes_the_builder_with_the_f
     assert_eq!(rev_parse(&env.repo, "refs/relay/review/rev"), tip, "the branch is in the repository's refs");
     let told = prompts(&env, "a");
     assert!(
-        told.contains("refs/relay/review/rev") && told.contains(&tip) && told.contains(&base),
-        "the ref and the diff base are in the preamble: {told}"
+        told.contains(&format!("at commit {tip}")) && told.contains(&format!("git diff {base}..HEAD")),
+        "the commit and the diff base are in the preamble: {told}"
     );
 
     // A reject resumes the builder's session with the findings; the verdict is kept on the builder.
@@ -3626,6 +3626,8 @@ fn a_builder_that_answers_a_reject_is_judged_again_on_its_new_tip() {
     let told = prompts(&env, "a");
     assert!(told.contains(&format!("at commit {new_tip}")) && told.contains("Judge its branch again"), "{told}");
     assert_eq!(rev_parse(&env.repo, "refs/relay/review/rev"), new_tip);
+    assert_eq!(job(&env, "rev")["review_sha"], new_tip.as_str(), "the re-review's clone was at the new tip");
+    assert_eq!(stood(&env).pop().unwrap().1, new_tip);
     // The board shows the verdict for the latest reviewed commit, not the stale reject.
     let shown = board(&env);
     assert!(shown.contains("review by rev: accept") && !shown.contains("review by rev: reject"), "{shown}");
@@ -3641,7 +3643,7 @@ fn a_builder_that_answers_a_reject_is_judged_again_on_its_new_tip() {
     assert_eq!(wait_for(&env, "rev2")["status"], "done");
     let shown = board(&env);
     assert!(shown.contains("review by rev2: accept") && !shown.contains("review by rev:"), "{shown}");
-    assert!(shown.contains("reviews build (superseded by rev2)"), "{shown}");
+    assert!(shown.contains(&format!("reviews build at {} (superseded by rev2)", short(&new_tip))), "{shown}");
 
     // A person may still resume a review by hand.
     let seen = prompts(&env, "a").len();
@@ -3766,6 +3768,287 @@ fn a_ceiling_stops_a_reject_from_resuming_a_builder() {
     let r = wait_for(&env, "rev");
     assert!(r["reason"].as_str().unwrap_or_default().contains("ceiling"), "{r}");
     assert_eq!(job(&env, "build")["attempts"], 1);
+}
+
+/// A second commit on the repository's branch, so `HEAD~1` and `HEAD` name different commits: `(first, second)`.
+fn second_commit(env: &Env) -> (String, String) {
+    std::fs::write(env.repo.join("second.txt"), "2\n").unwrap();
+    git(&env.repo, &["add", "second.txt"]);
+    git(&env.repo, &["commit", "-q", "-m", "second"]);
+    (rev_parse(&env.repo, "HEAD~1"), rev_parse(&env.repo, "HEAD"))
+}
+
+/// Where each of the stub's sessions on account `a` stood before it did anything, oldest first: its
+/// directory, the commit `HEAD` named there, and whether that checkout held the stub builder's file.
+fn stood(env: &Env) -> Vec<(PathBuf, String, bool)> {
+    let text = std::fs::read_to_string(env.home.join(".claude.a/where")).unwrap_or_default();
+    text.lines()
+        .map(|l| {
+            let mut parts = l.rsplitn(3, ' ');
+            let (held, head, dir) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+            (PathBuf::from(dir), head.to_owned(), held == "yes")
+        })
+        .collect()
+}
+
+/// From now on every checkout relay makes ends one commit before the one it asked for (a `post-checkout`
+/// hook from a git template directory, which relay's own git is given by `[session.env]`): a clone whose
+/// `HEAD` is not what relay asked of it.
+fn clones_miss_their_commit(env: &Env) {
+    let hooks = env.root.join("template/hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    write_executable(&hooks.join("post-checkout"), "#!/bin/sh\ngit reset -q --hard HEAD~1 2>/dev/null || true\n");
+    configure(env, "", &format!("[session.env]\nGIT_TEMPLATE_DIR = \"{}\"\n", env.root.join("template").display()));
+}
+
+fn short(sha: &str) -> &str {
+    &sha[..12]
+}
+
+/// A project for the tests of what a job is pinned to, its sessions run with the sandbox off: which
+/// commit a clone is at, and where a session stands, is relay's own doing, with a sandbox or without,
+/// so these run where none can be made too. One claude account, `a`.
+fn pinning(tag: &str) -> Env {
+    let env = setup(tag, false);
+    configure(&env, "job_ceiling_usd = 100.0\n", "[sandbox]\nenabled = false\n");
+    claude_account(&env.home, "a", 10, false);
+    env
+}
+
+/// Whether the board says `reviews build …` ending in `how` (`(detached)`, `(superseded by rev2)`) of some
+/// review of `build`: the commit it judged stands between the two.
+fn review_of_build_is(board: &str, how: &str) -> bool {
+    board.match_indices("reviews build").any(|(from, _)| {
+        let line = board[from..].lines().next().unwrap_or_default();
+        line.split("  ").next().unwrap_or(line).trim_end().ends_with(how)
+    })
+}
+
+fn started(env: &Env, name: &str) -> bool {
+    events(env).iter().any(|e| e["type"] == "started" && e["job"] == name)
+}
+
+/// `--base` and `--sha` are resolved when the job is queued: one that names no commit queues nothing.
+#[test]
+fn a_base_or_a_sha_that_does_not_resolve_is_refused() {
+    let env = setup("pin-unresolved", false);
+    configure(&env, "job_ceiling_usd = 100.0\n", "");
+    let out = relay(&env, &["queue", "add", "x", "--text", "Make a change.", "--base", "no-such-ref"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(stderr(&out).contains("--base no-such-ref"), "{}", stderr(&out));
+    assert!(job(&env, "x").is_null(), "nothing was queued");
+    // A read-only job has no clone to start anywhere.
+    let out = relay(&env, &["queue", "add", "x", "--text", "Look.", "--readonly", "--base", "HEAD"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(job(&env, "x").is_null(), "nothing was queued");
+    // A ref is recorded as the commit it names now.
+    ok(&relay(&env, &["queue", "add", "x", "--text", "Make a change.", "--base", "main"]), "queue");
+    assert_eq!(job(&env, "x")["pinned_base"], rev_parse(&env.repo, "HEAD").as_str());
+
+    let out = relay(&env, &["queue", "add", "rev", "--review-of", "x", "--text", "Review.", "--sha", "0123abc"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+    assert!(stderr(&out).contains("--sha 0123abc"), "{}", stderr(&out));
+    assert!(job(&env, "rev").is_null(), "nothing was queued");
+    // `--sha` is a review's.
+    let out = relay(&env, &["queue", "add", "y", "--text", "Make a change.", "--sha", "HEAD"]);
+    assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+}
+
+#[test]
+fn a_build_job_starts_at_its_base_and_keeps_it_across_a_resume() {
+    let env = pinning("pin-base");
+    let (first, second) = second_commit(&env);
+    ok(
+        &relay(&env, &["queue", "add", "pinned", "--text", "[status-done] Make a change.", "--base", "HEAD~1"]),
+        "queue",
+    );
+    assert_eq!(job(&env, "pinned")["pinned_base"], first.as_str(), "resolved when queued");
+    let j = wait_for(&env, "pinned");
+    assert_eq!((j["status"].as_str(), j["base"].as_str()), (Some("done"), Some(first.as_str())), "{j}");
+    let (dir, head, _) = stood(&env).remove(0);
+    assert_eq!((dir, head.as_str()), (workdir(&env, "pinned"), first.as_str()), "the session began at the base");
+    let log = commits(&j["workdir"]);
+    assert!(log.contains("stub work") && !log.contains("second"), "not from the repository's HEAD ({second}): {log}");
+    assert!(board(&env).contains(&format!("base {}", short(&first))), "{}", board(&env));
+
+    ok(&relay(&env, &["queue", "resume", "pinned", "--message", "[status-done] Once more."]), "resume");
+    let j = wait_for(&env, "pinned");
+    assert_eq!(
+        (j["status"].as_str(), j["attempts"].as_u64(), j["pinned_base"].as_str(), j["base"].as_str()),
+        (Some("done"), Some(2), Some(first.as_str()), Some(first.as_str())),
+        "{j}"
+    );
+    // A tip that holds its base is collected.
+    ok(&relay(&env, &["land", "fetch", "pinned"]), "land fetch");
+    assert_eq!(rev_parse(&env.repo, "refs/heads/relay/pinned"), rev_parse(&workdir(&env, "pinned"), "HEAD"));
+
+    // Without `--base`, as before: the repository's HEAD, and nothing pinned.
+    ok(&relay(&env, &["queue", "add", "free", "--text", "[status-done] Make a change."]), "queue");
+    let j = wait_for(&env, "free");
+    assert_eq!((j["base"].as_str(), j["pinned_base"].as_str()), (Some(second.as_str()), None), "{j}");
+}
+
+#[test]
+fn a_clone_whose_head_is_not_the_base_never_starts_its_session() {
+    let env = pinning("pin-head");
+    let (first, second) = second_commit(&env);
+    clones_miss_their_commit(&env);
+    ok(&relay(&env, &["queue", "add", "pinned", "--text", "[status-done] Make a change.", "--base", &second]), "queue");
+    let j = wait_for(&env, "pinned");
+    let why = j["reason"].as_str().unwrap_or_default();
+    assert_eq!(j["status"], "failed", "{j}");
+    assert!(why.contains(short(&first)) && why.contains(short(&second)) && why.contains("--base"), "{why}");
+    assert!(why.contains("not started"), "{why}");
+    assert!(!started(&env, "pinned") && prompts(&env, "a").is_empty(), "no model turn: {}", prompts(&env, "a"));
+    assert!(j["workdir"].is_null() && j["cost_usd"] == 0.0, "no clone is kept for a resume to start in: {j}");
+}
+
+#[test]
+fn a_tip_that_does_not_hold_its_base_is_not_collected_or_reviewed() {
+    let env = pinning("pin-ancestor");
+    let (first, second) = second_commit(&env);
+    // The session moves its branch back before it commits: its tip is on the first commit, not on its base.
+    let brief = "[status-done] [rewind] Make a change.";
+    ok(&relay(&env, &["queue", "add", "pinned", "--text", brief, "--base", &second]), "queue");
+    let j = wait_for(&env, "pinned");
+    let tip = rev_parse(&workdir(&env, "pinned"), "HEAD");
+    assert_eq!(rev_parse(&workdir(&env, "pinned"), "HEAD~1"), first, "the stub rewound");
+    let why = j["reason"].as_str().unwrap_or_default();
+    assert_eq!(j["status"], "failed", "a run that said done: {j}");
+    assert!(why.contains(short(&tip)) && why.contains(short(&second)) && why.contains("ancestor"), "{why}");
+
+    let out = relay(&env, &["land", "fetch", "pinned"]);
+    assert_eq!(out.status.code(), Some(5), "{}{}", out_of(&out), stderr(&out));
+    assert!(stderr(&out).contains("ancestor") && stderr(&out).contains(short(&second)), "{}", stderr(&out));
+    assert_eq!(rev_parse(&env.repo, "refs/heads/relay/pinned"), "", "the branch is not in the repository");
+
+    // Nor is it handed to a reviewer.
+    ok(&relay(&env, &["queue", "add", "rev", "--review-of", "pinned", "--text", "[verdict-accept] Review."]), "queue");
+    ok(&relay(&env, &["queue", "release", "rev"]), "release");
+    let r = wait_for(&env, "rev");
+    let why = r["reason"].as_str().unwrap_or_default();
+    assert_eq!(r["status"], "failed", "{r}");
+    assert!(why.contains("ancestor") && why.contains("not reviewed"), "{why}");
+    assert!(!started(&env, "rev") && !prompts(&env, "a").contains("Review."), "no model turn");
+    assert_eq!(rev_parse(&env.repo, "refs/relay/review/rev"), "", "nor is it in the repository's refs");
+}
+
+#[test]
+fn a_review_runs_in_a_fresh_clone_at_the_builds_tip_never_in_the_live_checkout() {
+    let env = pinning("pin-review");
+    let b = build(&env, "build", &[]);
+    assert_eq!(b["status"], "done", "{b}");
+    let tip = rev_parse(&workdir(&env, "build"), "HEAD");
+    // The live checkout moves on and is dirty: neither is what the review judges.
+    let (_, live) = second_commit(&env);
+    std::fs::write(env.repo.join("live-only.txt"), "not committed\n").unwrap();
+
+    ok(&relay(&env, &["queue", "add", "rev", "--review-of", "build", "--text", "[verdict-accept] Review."]), "queue");
+    let r = wait_for(&env, "rev");
+    assert_eq!(r["status"], "done", "{r}");
+    let (dir, head, held) = stood(&env).pop().unwrap();
+    let clones = env.root.join("data/relay/flow/clones");
+    assert_eq!(dir, clones.join("rev"), "its own clone, not {}", env.repo.display());
+    assert_eq!((head.as_str(), held), (tip.as_str(), true), "detached at the build's tip (the checkout is at {live})");
+    let told = prompts(&env, "a");
+    assert!(told.contains(&format!("at commit {tip}")) && told.contains("a fresh clone"), "{told}");
+    assert_eq!((r["review_sha"].as_str(), r["pinned_sha"].as_str()), (Some(tip.as_str()), None), "{r}");
+    assert!(board(&env).contains(&format!("reviews build at {}", short(&tip))), "{}", board(&env));
+    let b = job(&env, "build");
+    assert_eq!(
+        (b["verdicts"][0]["verdict"].as_str(), b["verdicts"][0]["commit"].as_str()),
+        (Some("accept"), Some(tip.as_str())),
+        "{b}"
+    );
+    // The clone was the run's alone: it goes when the run ends, and the next run makes another.
+    assert!(!clones.join("rev").exists(), "the review's clone is gone");
+    ok(&relay(&env, &["queue", "resume", "rev", "--message", "[verdict-accept] Look again."]), "resume");
+    assert_eq!(wait_for(&env, "rev")["attempts"], 2);
+    let (dir, head, _) = stood(&env).pop().unwrap();
+    assert_eq!((dir, head.as_str()), (clones.join("rev"), tip.as_str()), "a resume stands in a new clone of it");
+}
+
+#[test]
+fn a_review_pinned_to_a_sha_judges_that_commit_on_every_run() {
+    let env = pinning("pin-sha");
+    let b = build(&env, "build", &[]);
+    assert_eq!(b["status"], "done", "{b}");
+    let old = rev_parse(&workdir(&env, "build"), "HEAD");
+    ok(&relay(&env, &["queue", "resume", "build", "--message", "[status-done] One more commit."]), "resume");
+    let b = wait_for(&env, "build");
+    assert_eq!((b["status"].as_str(), b["attempts"].as_u64()), (Some("done"), Some(2)), "{b}");
+    let tip = rev_parse(&workdir(&env, "build"), "HEAD");
+    assert_ne!(tip, old);
+
+    // An abbreviated sha is recorded in full, resolved where the build's commits are.
+    let brief = "[verdict-reject] Review.";
+    ok(&relay(&env, &["queue", "add", "rev", "--review-of", "build", "--text", brief, "--sha", short(&old)]), "queue");
+    assert_eq!(job(&env, "rev")["pinned_sha"], old.as_str());
+    let r = wait_for(&env, "rev");
+    assert_eq!((r["status"].as_str(), r["review_sha"].as_str()), (Some("done"), Some(old.as_str())), "{r}");
+    let (_, head, _) = stood(&env).pop().unwrap();
+    assert_eq!(head, old, "the clone is at the pinned commit, not at the tip {tip}");
+    assert!(prompts(&env, "a").contains(&format!("at commit {old}")), "{}", prompts(&env, "a"));
+    assert!(board(&env).contains(&format!("reviews build at {} (pinned)", short(&old))), "{}", board(&env));
+    // The verdict is for the pinned commit, which the branch has left: it resumes no builder, and a pinned
+    // review is not asked again by relay, since it would judge the same commit.
+    let b = wait_verdicts(&env, "build", 1);
+    let v = &b["verdicts"][0];
+    assert_eq!((v["commit"].as_str(), v["stale_head"].as_str()), (Some(old.as_str()), Some(tip.as_str())), "{b}");
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!((job(&env, "rev")["attempts"].as_u64(), job(&env, "build")["attempts"].as_u64()), (Some(1), Some(2)));
+
+    // A resume keeps the pin.
+    ok(&relay(&env, &["queue", "resume", "rev", "--message", "[verdict-accept] Look again."]), "resume");
+    let r = wait_for(&env, "rev");
+    assert_eq!(
+        (r["attempts"].as_u64(), r["pinned_sha"].as_str(), r["review_sha"].as_str()),
+        (Some(2), Some(old.as_str()), Some(old.as_str())),
+        "{r}"
+    );
+    assert_eq!(stood(&env).pop().unwrap().1, old);
+}
+
+/// The default: each run of a review judges the build's tip as it is then, so the run relay asks for after
+/// a fix round stands in a new clone at the new tip.
+#[test]
+fn a_re_review_after_a_fix_round_judges_the_new_tip() {
+    let env = pinning("pin-rereview");
+    let b = build(&env, "build", &[]);
+    assert_eq!(b["status"], "done", "{b}");
+    let tip = rev_parse(&workdir(&env, "build"), "HEAD");
+    ok(&relay(&env, &["queue", "add", "rev", "--review-of", "build", "--text", "[verdict-reject] Review."]), "queue");
+    // reject, the builder answers, and nobody asks: the reviewer is resumed and accepts.
+    let b = wait_verdicts(&env, "build", 2);
+    let new_tip = rev_parse(&workdir(&env, "build"), "HEAD");
+    assert_ne!(new_tip, tip, "the reject sent the builder back to work");
+    let verdicts: Vec<_> =
+        (0..2).map(|i| (b["verdicts"][i]["verdict"].as_str(), b["verdicts"][i]["commit"].as_str())).collect();
+    assert_eq!(verdicts, [(Some("reject"), Some(tip.as_str())), (Some("accept"), Some(new_tip.as_str()))], "{b}");
+    let r = wait_for(&env, "rev");
+    assert_eq!((r["attempts"].as_u64(), r["review_sha"].as_str()), (Some(2), Some(new_tip.as_str())), "{r}");
+    let in_its_clone = |(dir, head, _): (PathBuf, String, bool)| dir.ends_with("clones/rev").then_some(head);
+    let judged: Vec<String> = stood(&env).into_iter().filter_map(in_its_clone).collect();
+    assert_eq!(judged, [tip, new_tip.clone()], "each run's clone was at the tip there was then");
+    assert!(prompts(&env, "a").contains(&format!("at commit {new_tip}")), "{}", prompts(&env, "a"));
+    assert!(board(&env).contains(&format!("reviews build at {}", short(&new_tip))), "{}", board(&env));
+}
+
+#[test]
+fn a_review_clone_whose_head_is_not_its_sha_never_starts_its_session() {
+    let env = pinning("pin-review-head");
+    let b = build(&env, "build", &[]);
+    assert_eq!(b["status"], "done", "{b}");
+    let tip = rev_parse(&workdir(&env, "build"), "HEAD");
+    clones_miss_their_commit(&env);
+    ok(&relay(&env, &["queue", "add", "rev", "--review-of", "build", "--text", "[verdict-accept] Review."]), "queue");
+    let r = wait_for(&env, "rev");
+    let why = r["reason"].as_str().unwrap_or_default();
+    assert_eq!(r["status"], "failed", "{r}");
+    assert!(why.contains(short(&tip)) && why.contains("not started"), "{why}");
+    assert!(!started(&env, "rev") && !prompts(&env, "a").contains("Review."), "no model turn");
+    assert!(job(&env, "build")["verdicts"].as_array().is_none_or(Vec::is_empty), "and no verdict");
+    assert!(!env.root.join("data/relay/flow/clones/rev").exists(), "the clone is not kept");
 }
 
 #[test]
@@ -4339,7 +4622,7 @@ fn a_new_review_replaces_the_chain_and_only_it_re_reviews() {
     );
     let old = job(&env, "rev");
     assert_eq!(old["unchained"]["by"], "rev2", "the board says who replaced it: {old}");
-    assert!(board(&env).contains("reviews build (superseded by rev2)"), "{}", board(&env));
+    assert!(review_of_build_is(&board(&env), " (superseded by rev2)"), "{}", board(&env));
     assert_eq!(job(&env, "build")["verdicts"], serde_json::json!([]), "the old chain's verdicts left the board");
 
     std::fs::remove_file(&hold).unwrap();
@@ -4420,7 +4703,7 @@ fn unreview_detaches_the_chain_and_nothing_re_reviews() {
     let hold = rejected_while_builder_is_held(&env);
     ok(&relay(&env, &["queue", "unreview", "build"]), "unreview");
     assert_eq!(job(&env, "rev")["unchained"], serde_json::json!({ "by": null }));
-    assert!(board(&env).contains("reviews build (detached)"), "{}", board(&env));
+    assert!(review_of_build_is(&board(&env), " (detached)"), "{}", board(&env));
     let out = relay(&env, &["queue", "unreview", "build"]);
     assert_eq!(out.status.code(), Some(4), "nothing left to detach: {}", stderr(&out));
 

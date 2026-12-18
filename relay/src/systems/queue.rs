@@ -112,6 +112,12 @@ pub struct Add {
     /// fork; a build job also starts from its branch. Never fork a builder for its review.
     #[arg(long)]
     fork: Option<String>,
+    /// Start the build job's clone at exactly this commit (a sha or a ref of the repository, resolved now
+    /// and recorded in full), whatever `HEAD` is when it starts and whatever the jobs it waits for built.
+    /// Its session starts only if the clone's HEAD is that commit, and its tip is collected only while it
+    /// has it as an ancestor. Default: the repository's HEAD, or the branch of a build job it waits for.
+    #[arg(long, value_name = "SHA|REF", conflicts_with_all = ["readonly", "fork"])]
+    base: Option<String>,
     #[command(flatten)]
     declare: declare::Declare,
 }
@@ -279,6 +285,11 @@ impl Add {
         if brief.trim().is_empty() {
             fail!(Usage, "the brief is empty");
         }
+        let pin = match (self.base.as_deref(), declared.review) {
+            (Some(rev), _) => Some(base_commit(ctx, rev, fill.readonly)?),
+            (None, Some(builder)) => self.declare.pinned_sha(ctx, builder)?,
+            (None, None) => None,
+        };
         let mut after = dependencies(&name, self.after, jobs)?;
         if let Some(builder) = declared.review.filter(|b| !after.contains(&b.name)) {
             after.push(builder.name.clone());
@@ -346,8 +357,37 @@ impl Add {
             depth: 0,
             acceptance: declared.acceptance,
             compiles,
+            pin,
         })
     }
+}
+
+/// The commit `--base rev` pins a build job to, in full, resolved now: a later `HEAD`, or a ref that
+/// moves, changes nothing. Refused for a read-only job, which has no clone to start anywhere, and when
+/// `rev` names no commit of the repository.
+fn base_commit(ctx: &Ctx, rev: &str, readonly: bool) -> Result<String> {
+    if readonly {
+        fail!(Usage, "--base says where a build job's clone starts; a read-only job has none (a review takes --sha)");
+    }
+    match commit_in(&ctx.cfg.repo, rev) {
+        Some(full) => Ok(full),
+        None => fail!(Usage, "--base {rev}: no such commit in {}", ctx.cfg.repo.display()),
+    }
+}
+
+/// The commit `rev` (a sha or a ref) names in the repository `repo`, in full. `None` when it names none;
+/// never an option to git, whatever the line says.
+pub(crate) fn commit_in(repo: &std::path::Path, rev: &str) -> Option<String> {
+    if rev.is_empty() || rev.starts_with('-') {
+        return None;
+    }
+    let out = Ctx::git(repo)
+        .args(["rev-parse", "--verify", "--quiet", &format!("{rev}^{{commit}}")])
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_owned()).filter(|s| !s.is_empty())
 }
 
 /// The session `name` has to fork, and its harness, which must be able to fork.
@@ -403,6 +443,7 @@ pub fn follow_up(ctx: &Ctx, world: &World, parent: &Job, f: FollowUp) -> Result<
         again: true,
         after: if f.after { vec![parent.name.clone()] } else { Vec::new() },
         fork: f.fork.then(|| parent.name.clone()),
+        base: None,
         declare: declare::Declare::default(),
     };
     let mut event = add.queued(ctx, world.jobs())?;
@@ -732,6 +773,7 @@ mod tests {
                     depth: 0,
                     acceptance: crate::bus::Acceptance::None,
                     compiles: true,
+                    pin: None,
                 }),
             });
             if let Some(outcome) = outcome {
@@ -744,6 +786,7 @@ mod tests {
                         session_id: "s".into(),
                         commit: Some("c".into()),
                         family: None,
+                        review_sha: None,
                     }),
                 });
                 events.push(Stamped {

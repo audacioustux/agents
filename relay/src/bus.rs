@@ -30,6 +30,10 @@ pub use crate::harness::Meters;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "an event is made, written and dropped one at a time; boxing the queued record would only move it"
+)]
 pub enum QueueEvent {
     Queued {
         job: String,
@@ -70,6 +74,11 @@ pub enum QueueEvent {
         /// alone puts it outside the machine's `max_compiling`. Absent (and before it was recorded): it does.
         #[serde(default = "yes", skip_serializing_if = "is_yes")]
         compiles: bool,
+        /// The commit the owner pinned the job to, in full, resolved when it was queued: where a build
+        /// job's clone starts (`--base`), or the commit a review judges (`--sha`). Absent: the
+        /// repository's `HEAD` or the branch the job waits for, and the reviewed branch's tip.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pin: Option<String>,
     },
     /// A held job sent elsewhere by a decision: where it may run from now on.
     Rerouted {
@@ -211,6 +220,9 @@ pub enum SessionEvent {
         /// For a review, the model family it runs on.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         family: Option<String>,
+        /// For a review, the commit its clone is detached at: the one this run judges.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        review_sha: Option<String>,
     },
     /// The harness named the session itself (omp chooses its own ids).
     Identified {

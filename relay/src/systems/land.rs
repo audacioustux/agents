@@ -79,6 +79,16 @@ pub fn run(ctx: &Ctx, cmd: Cmd) -> Result<()> {
                 }
                 fail!(Conflict, "{name} has no branch (a read-only job?)")
             };
+            // A job queued `--base` is collected only while its tip still has that commit as an ancestor.
+            if let Some(base) = j.pinned_base.as_deref() {
+                let lost = match dir.rev(&format!("refs/heads/{branch}^{{commit}}")) {
+                    Some(tip) => crate::systems::session::lost_base(&mut dir.git(), &name, base, &tip),
+                    None => Some(format!("{name}'s branch {branch} is not in its clone")),
+                };
+                if let Some(why) = lost {
+                    fail!(Refused, "{why}: not fetched");
+                }
+            }
             let st = Ctx::git(&ctx.cfg.repo)
                 .args(["fetch", "--quiet"])
                 .arg(dir.path())
@@ -109,6 +119,11 @@ pub fn run(ctx: &Ctx, cmd: Cmd) -> Result<()> {
                     bail!("{} is outside relay's clones; refusing", dir.display());
                 }
                 crate::hostdir::remove_tree(dir).with_context(|| format!("removing {}", dir.display()))?;
+            }
+            // A review's clone is made for each run and removed after it; one a killed runner left goes here.
+            let own = ctx.clones.join(&name);
+            if j.review_of().is_some() && own.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+                crate::hostdir::remove_tree(&own).with_context(|| format!("removing {}", own.display()))?;
             }
             ctx.wipe_job_files(&name)?;
             // The ref a review read its branch by is the review's own, and goes with it.

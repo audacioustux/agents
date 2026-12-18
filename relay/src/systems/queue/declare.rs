@@ -28,8 +28,13 @@ pub struct Declare {
     /// before the review starts and named in the prompt. The reviewer's verdict is recorded on JOB.
     /// A job has one live review chain: this replaces JOB's current one, whose reviewer then neither
     /// re-reviews nor resumes JOB.
-    #[arg(long, value_name = "JOB", conflicts_with_all = ["fork", "no_readonly", "check"])]
+    #[arg(long, value_name = "JOB", conflicts_with_all = ["fork", "no_readonly", "check", "base"])]
     review_of: Option<String>,
+    /// With `--review-of`: judge exactly this commit of JOB on every run (a sha, or a ref of JOB's clone or
+    /// the repository; resolved now and recorded in full). Default: JOB's tip as it stands when each run of
+    /// the review starts.
+    #[arg(long, value_name = "SHA", requires = "review_of")]
+    sha: Option<String>,
 }
 
 /// What a job declared, checked against the jobs there are.
@@ -43,6 +48,25 @@ impl Declare {
     /// The build job this line makes a review of.
     pub fn review_of(&self) -> Option<&str> {
         self.review_of.as_deref()
+    }
+
+    /// The commit `--sha` pins a review of `builder` to, in full: as `builder`'s clone names it, else as the
+    /// repository does. Refused when neither has such a commit: a review cannot be pinned to one that is
+    /// still to be built.
+    pub fn pinned_sha(&self, ctx: &Ctx, builder: &Job) -> Result<Option<String>> {
+        let Some(sha) = self.sha.as_deref() else { return Ok(None) };
+        let commit = format!("{sha}^{{commit}}");
+        // Never an option to git, whatever the line says.
+        let found = (!sha.starts_with('-')).then(|| {
+            let clone = builder.workdir.as_ref().filter(|d| d.path().exists());
+            clone.and_then(|d| d.rev(&commit)).or_else(|| crate::systems::queue::commit_in(&ctx.cfg.repo, sha))
+        });
+        match found.flatten() {
+            Some(full) => Ok(Some(full)),
+            None => {
+                fail!(Usage, "--sha {sha}: no such commit in {}'s clone or in {}", builder.name, ctx.cfg.repo.display())
+            }
+        }
     }
 
     /// A review is read-only whatever the profile says.
@@ -141,7 +165,7 @@ mod tests {
     }
 
     fn declare(check: Option<&str>, red: bool) -> Declare {
-        Declare { check: check.map(Into::into), check_red_first: red, review_of: None }
+        Declare { check: check.map(Into::into), check_red_first: red, review_of: None, sha: None }
     }
 
     #[test]

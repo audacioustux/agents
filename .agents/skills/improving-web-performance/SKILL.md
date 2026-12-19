@@ -46,6 +46,7 @@ Use these as practical targets unless the product has stricter budgets:
 ### Loading
 
 - Prioritize critical content and remove unnecessary render blockers.
+- In a request waterfall, start independent reads together, such as public data alongside a permission check. Start each dependent read as soon as its inputs and authorization are available, not when the whole batch finishes. Compare traces for overlap and verify that denial sends no protected request.
 - Use appropriately sized images and modern formats when supported.
 - Lazy-load below-the-fold content that is not needed for the initial task.
 - Avoid font loading that hides or shifts critical text.

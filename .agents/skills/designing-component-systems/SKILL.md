@@ -1,6 +1,6 @@
 ---
 name: designing-component-systems
-description: Use when building or reviewing UI components, component APIs, design tokens, theming, slots/composition, controlled and uncontrolled state, reusable styling, documentation, and component library boundaries. Stack-agnostic.
+description: Use when building or reviewing UI components, component APIs, design tokens, theming, slots/composition, controlled and uncontrolled state, reusable styling, documentation or component library boundaries, or when rebuilding editable UI from a screenshot, mockup or screen recording.
 uses:
   - name: building-color-systems
     source: audacioustux/agents
@@ -35,6 +35,14 @@ Use these distinctions when deciding what to extract:
 - **Template** — layout scaffold with slots for page-specific content.
 
 Do not prematurely extract a component just because code repeats once. Extract when reuse improves consistency, accessibility, theme safety, or maintenance.
+
+## Reconstructing editable UI
+
+When a capture is the target, separate **what it shows** from **what you propose** in the handoff. A recording may show a row expanding. A still with a chevron alone proves neither what opens nor how. Neither shows the original component tree. Mark unreadable content as unknown and label inferred interactions, responsive rules and token mappings as such.
+
+Rebuild the UI of each screen or state, not the presentation board around it. Use named regions, editable text, controls, replaceable media and layout relationships. Map repeated rows to instances with independent content. Named layers alone prove little: a screenshot with hit areas, sliced rows or text traced into paths can match perfectly and still be impossible to edit.
+
+Compare at the captured size. Then lengthen one label and narrow the container: its neighbours should adapt without manual repositioning, and other instances should keep their own text.
 
 ## API principles
 

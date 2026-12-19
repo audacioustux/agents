@@ -2,6 +2,8 @@
 name: running-design-salons
 description: Use when a hard, open design problem needs exploring rather than reviewing - no candidate is good enough yet, reviews keep breaking each recommendation, or the owner asks for ideas, creativity, or several agent sessions talking a problem through. Also before queueing more than one exploratory agent session on the same question, and when deciding whether a fresh adversary or a fork should answer a converged design.
 uses:
+  - name: challenging-assumptions
+    source: audacioustux/agents
   - name: relay
     source: audacioustux/agents
   - name: reviewing-a-design-corpus
@@ -29,7 +31,8 @@ adversary must not share their assumptions. Everything else serves those two.
 
 | Situation | Use |
 | --- | --- |
-| A candidate exists and the question is whether it holds | a review (`reviewing-a-design-corpus`, or `requesting-code-review` for code) |
+| One second opinion on a decision or premise, no artifact to review | `challenging-assumptions` if available, otherwise assess the decision directly |
+| A design document or code change needs review | `reviewing-a-design-corpus` for documents, `requesting-code-review` for code |
 | Several reviews in a row broke your recommendation | a salon: the option space is wrong, not the option |
 | The owner asks for creativity, exploration, "think like me", sessions in conversation | a salon |
 | The problem needs mechanisms from outside the field (physics, biology, another formalism) | a salon with those lenses |

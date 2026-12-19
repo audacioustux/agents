@@ -2,12 +2,11 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { Workflow, git } from "./workflow";
 import { runCheck } from "./check";
-import { schedule } from "./scheduler";
 
 const usage = `From a clean repository, run bun /path/to/delivery/cli.ts COMMAND:
   plan JOB [NEEDS...]                   reserve an id at HEAD; e.g. plan Cart
   start [--resume SESSION.jsonl]         launch the managed OMP session
-  run JOBS.json [1..16]                  drain independent jobs in bounded sessions; rerun to recover
+  run JOBS.json [1..16]                  run isolated workers with rolling admission; rerun to recover
   status                                 inspect claims, candidate refs and checks
   abandon JOB ATTEMPT                    retire an inactive attempt; e.g. abandon Cart 1
   build TRAIN [--after PRIOR] JOB...     stage reviewed patches; e.g. build Release Cart
@@ -54,7 +53,7 @@ async function main([command, ...args]: string[]) {
     switch (command) {
       case "run":
         if (!id || args.length > 2) throw Error(usage);
-        await schedule(wf, id, Number(arg ?? 16));
+        await (await import("./scheduler")).schedule(wf, id, Number(arg ?? 16));
         return 0;
       case "status":
         console.log(
@@ -69,6 +68,8 @@ async function main([command, ...args]: string[]) {
                 .all(),
               scheduled: wf.db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scheduled'").get()
                 ? wf.db.query("SELECT name,kind,selector,wave,answer FROM scheduled").all() : [],
+              rateLimits: wf.db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rate_limits'").get()
+                ? wf.db.query("SELECT * FROM rate_limits WHERE retry_at>?").all(Date.now()) : [],
               trains: wf.db.query("SELECT * FROM trains").all(),
             },
             null,

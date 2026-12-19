@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, readdirSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -20,12 +20,11 @@ function key(name: string) {
 }
 
 interface Run {
-  wave?: string;
   file: string;
   id: string;
   generation: string;
 }
-interface Job {
+export interface Job {
   name: string;
   base: string;
   attempt: number;
@@ -57,10 +56,11 @@ function candidate(name: string) {
 export const agents = { write: "task", review: "reviewer", research: "scout" } as const;
 export const context = "Follow your assignment independently. Use read, glob and grep only; writers may also use edit and write. No delegation or commands.";
 
-export function artifact(job: Job) {
+function transcript(job: Job) {
   if (!job.agent || !job.file.endsWith(".jsonl")) throw Error(`Unknown dispatch for ${job.name}`);
   const dir = job.file.slice(0, -6);
   const path = join(dir, key(job.agent));
+  if (!existsSync(path + ".jsonl")) throw Error(`Missing transcript for ${job.name}; inspect ${dir} before abandoning the attempt`);
   const records = readFileSync(path + ".jsonl", "utf8")
     .trim()
     .split("\n")
@@ -69,9 +69,7 @@ export function artifact(job: Job) {
   if (
     !init?.isolated ||
     init.parentToolCallId !== job.call ||
-    (init.task !== job.prompt && init.task !== `Complete assignment thoroughly:\n\n${job.prompt}`) ||
-    records.findLast((r) => r.type === "message" && r.message.role === "assistant")?.message.stopReason !==
-      "stop"
+    (init.task !== job.prompt && init.task !== `Complete assignment thoroughly:\n\n${job.prompt}`)
   ) {
     throw Error(`Unconfirmed isolated result for ${job.name}; inspect ${path}.jsonl`);
   }
@@ -91,14 +89,38 @@ export function artifact(job: Job) {
         `${r.message.provider}/${r.message.model}` !== identity)
     ) throw Error(`Unconfirmed route or workspace for ${job.name}`);
   }
+  return { dir, path, records };
+}
+
+// A rejected first request is retryable. Even one tool call, partial answer,
+// missing evidence or a different route makes replay unsafe.
+export function quotaDelay(job: Job) {
+  const { dir, records } = transcript(job);
+  if (!job.selector || readdirSync(dir).some(n => n.startsWith(job.agent + ".") && n.endsWith(".patch"))) return;
+  const messages = records.filter(r => r.type === "message" && r.message.role !== "user");
+  if (!messages.length) return;
+  let delay = 0;
+  for (const { message } of messages) {
+    if (message.role !== "assistant" || message.stopReason !== "error" || message.content.length ||
+        !(message.errorStatus === 429 || (message.errorStatus === 402 && /quota/i.test(message.errorMessage)))) return;
+    const hint = /retry-after(-ms)?\s*[=:]\s*(\d+(?:\.\d+)?)/i.exec(message.errorMessage);
+    if (!hint && (message.errorStatus === 402 || /retry-after/i.test(message.errorMessage))) return;
+    delay = Math.max(delay, hint ? Math.ceil(Number(hint[2]) * (hint[1] ? 1 : 1000)) : 60_000);
+  }
+  return Number.isSafeInteger(delay) && delay < 8e15 ? Math.max(1000, delay) : undefined;
+}
+
+export function artifact(job: Job) {
+  const { dir, path, records } = transcript(job);
+  const last = records.findLast(r => r.type === "message" && r.message.role === "assistant")?.message;
+  if (last?.stopReason !== "stop") throw Error(`Unconfirmed isolated result for ${job.name}; inspect ${path}.jsonl`);
   const patches = readdirSync(dir).filter((n) => n.startsWith(job.agent + ".") && n.endsWith(".patch"));
   if (patches.length !== 1 || patches[0] !== job.agent + ".patch")
     throw Error("Expected one root patch; inspect nested or missing changes manually");
   const patch = readFileSync(path + ".patch");
   const report = job.kind && job.kind !== "write";
   if (report ? patch.length !== 0 : !patch.length) throw Error(`Unexpected patch size for ${job.name}`);
-  const answer = report ? records.findLast(r => r.type === "message" && r.message.role === "assistant")
-    .message.content.filter((part: { type: string }) => part.type === "text")
+  const answer = report ? last.content.filter((part: { type: string }) => part.type === "text")
     .map((part: { text: string }) => part.text).join("\n").trim() : null;
   if (report && !answer) throw Error(`Missing answer for ${job.name}`);
   return { patch, answer, digest: createHash("sha256").update(answer ?? patch).digest("hex") };
@@ -130,6 +152,8 @@ export class Workflow {
       CREATE TABLE IF NOT EXISTS scheduled(
         name TEXT PRIMARY KEY REFERENCES jobs(name), kind TEXT NOT NULL CHECK(kind IN ('write','review','research')),
         selector TEXT NOT NULL, wave TEXT, answer TEXT);
+      CREATE TABLE IF NOT EXISTS rate_limits(
+        route TEXT PRIMARY KEY, retry_at INTEGER NOT NULL, evidence TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS trains(name TEXT PRIMARY KEY, revision TEXT NOT NULL UNIQUE, base TEXT NOT NULL, receipt TEXT, rejected INTEGER NOT NULL DEFAULT 0);
     `);
   }
@@ -324,9 +348,7 @@ export function admit(wf: Workflow, run: Run, call: string, input: unknown) {
         )
           throw Error("Expected named isolated tasks without custom tools");
         const job = wf.job(item.name);
-        if (job.base !== base || (job.selector
-          ? job.state !== "reserved" || job.wave !== run.wave || job.prompt !== item.task
-          : job.state !== "planned" || run.wave))
+        if (job.base !== base || job.selector || job.state !== "planned")
           throw Error(`Already claimed or stale: ${job.name}`);
         for (const dep of JSON.parse(job.needs)) {
           const prev = wf.job(dep);

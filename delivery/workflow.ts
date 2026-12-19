@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 
 export function git(cwd: string, args: string[], stdin?: Uint8Array, index?: string) {
@@ -20,6 +20,7 @@ function key(name: string) {
 }
 
 interface Run {
+  wave?: string;
   file: string;
   id: string;
   generation: string;
@@ -36,6 +37,9 @@ interface Job {
   prompt: string;
   train: string;
   digest: string | null;
+  wave: string | null;
+  selector: string | null;
+  kind: string | null;
 }
 interface Receipt {
   commit: string;
@@ -50,7 +54,10 @@ function candidate(name: string) {
   return `refs/omp-delivery/candidates/${key(name)}`;
 }
 
-function artifact(job: Job) {
+export const agents = { write: "task", review: "reviewer", research: "scout" } as const;
+export const context = "Follow your assignment independently. Use read, glob and grep only; writers may also use edit and write. No delegation or commands.";
+
+export function artifact(job: Job) {
   if (!job.agent || !job.file.endsWith(".jsonl")) throw Error(`Unknown dispatch for ${job.name}`);
   const dir = job.file.slice(0, -6);
   const path = join(dir, key(job.agent));
@@ -68,11 +75,33 @@ function artifact(job: Job) {
   ) {
     throw Error(`Unconfirmed isolated result for ${job.name}; inspect ${path}.jsonl`);
   }
+  if (job.selector) {
+    const [identity, level] = job.selector.split(":");
+    const header = records.find(r => r.type === "session");
+    const levels = records.filter(r => r.type === "thinking_level_change");
+    if (
+      !job.wave || header?.parentSession !== job.file ||
+      !resolve(header.cwd).startsWith(join(job.wave, "wt") + sep) ||
+      init.agent !== agents[job.kind as keyof typeof agents] || init.context !== context ||
+      init.perCallModel !== true || init.perCallModelIdentity !== identity ||
+      init.perCallThinkingLevel !== level || init.resolvedModel !== job.selector ||
+      !levels.length || levels.some(r => r.thinkingLevel !== level) ||
+      records.some(r => r.type === "model_change" && (r.model !== identity || r.resolvedModelIsFallback)) ||
+      records.some(r => r.type === "message" && r.message.role === "assistant" &&
+        `${r.message.provider}/${r.message.model}` !== identity)
+    ) throw Error(`Unconfirmed route or workspace for ${job.name}`);
+  }
   const patches = readdirSync(dir).filter((n) => n.startsWith(job.agent + ".") && n.endsWith(".patch"));
   if (patches.length !== 1 || patches[0] !== job.agent + ".patch")
     throw Error("Expected one root patch; inspect nested or missing changes manually");
   const patch = readFileSync(path + ".patch");
-  return { patch, digest: createHash("sha256").update(patch).digest("hex") };
+  const report = job.kind && job.kind !== "write";
+  if (report ? patch.length !== 0 : !patch.length) throw Error(`Unexpected patch size for ${job.name}`);
+  const answer = report ? records.findLast(r => r.type === "message" && r.message.role === "assistant")
+    .message.content.filter((part: { type: string }) => part.type === "text")
+    .map((part: { text: string }) => part.text).join("\n").trim() : null;
+  if (report && !answer) throw Error(`Missing answer for ${job.name}`);
+  return { patch, answer, digest: createHash("sha256").update(answer ?? patch).digest("hex") };
 }
 
 export class Workflow {
@@ -98,6 +127,9 @@ export class Workflow {
         attempt INTEGER NOT NULL DEFAULT 1, session TEXT, generation TEXT, file TEXT,
         call TEXT, item INTEGER, prompt TEXT, agent TEXT, digest TEXT, train TEXT,
         UNIQUE(session,call,item), UNIQUE(file,agent));
+      CREATE TABLE IF NOT EXISTS scheduled(
+        name TEXT PRIMARY KEY REFERENCES jobs(name), kind TEXT NOT NULL CHECK(kind IN ('write','review','research')),
+        selector TEXT NOT NULL, wave TEXT, answer TEXT);
       CREATE TABLE IF NOT EXISTS trains(name TEXT PRIMARY KEY, revision TEXT NOT NULL UNIQUE, base TEXT NOT NULL, receipt TEXT, rejected INTEGER NOT NULL DEFAULT 0);
     `);
   }
@@ -111,7 +143,9 @@ export class Workflow {
     return this.head();
   }
   job(name: string) {
-    const row = this.db.query<Job, [string]>("SELECT * FROM jobs WHERE name=?").get(key(name));
+    const row = this.db.query<Job, [string]>(
+      "SELECT jobs.*,kind,selector,wave FROM jobs LEFT JOIN scheduled USING(name) WHERE name=?",
+    ).get(key(name));
     if (!row) throw Error(`Plan ${name} first`);
     return row;
   }
@@ -133,7 +167,7 @@ export class Workflow {
   }
   abandon(name: string, attempt: number) {
     const r = this.db.run(
-      "UPDATE jobs SET state='abandoned' WHERE name=? AND attempt=? AND state IN ('planned','claimed')",
+      "UPDATE jobs SET state='abandoned' WHERE name=? AND attempt=? AND state IN ('planned','reserved','claimed')",
       [key(name), attempt],
     );
     if (!r.changes) throw Error("Not a pending attempt");
@@ -176,6 +210,7 @@ export class Workflow {
       const inputs = jobs.map((id) => {
         const job = this.job(id);
         if (job.state !== "claimed" || job.base !== source) throw Error(`Wrong state or revision for ${id}`);
+        if (job.selector && (!job.digest || job.kind !== "write")) throw Error(`Not a captured writer: ${id}`);
         const { patch, digest } = artifact(job);
         if (job.digest && job.digest !== digest) throw Error(`Captured patch changed for ${id}`);
         git(this.repo, ["apply", "--cached", "-"], patch, index);
@@ -289,7 +324,9 @@ export function admit(wf: Workflow, run: Run, call: string, input: unknown) {
         )
           throw Error("Expected named isolated tasks without custom tools");
         const job = wf.job(item.name);
-        if (job.base !== base || job.state !== "planned")
+        if (job.base !== base || (job.selector
+          ? job.state !== "reserved" || job.wave !== run.wave || job.prompt !== item.task
+          : job.state !== "planned" || run.wave))
           throw Error(`Already claimed or stale: ${job.name}`);
         for (const dep of JSON.parse(job.needs)) {
           const prev = wf.job(dep);

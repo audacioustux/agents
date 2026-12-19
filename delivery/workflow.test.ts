@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Workflow, git, admit } from "./workflow";
 import delivery from "./extension";
+import { enqueue, reserve, reconcile, batchFor, assignments, lockScheduler } from "./scheduler";
+import { closeSync } from "node:fs";
 
 let dir: string, root: string, session: string, base: string, wf: Workflow;
 const job = (name: string) => ({ name, isolated: true, task: `Change ${name}` });
@@ -47,6 +49,83 @@ beforeEach(() => {
 afterEach(() => {
   wf.db.close();
   rmSync(dir, { recursive: true, force: true });
+});
+
+const routes = { task: "test/writer:medium", smol: "test/writer:low", slow: "test/independent:high" };
+const work: Parameters<typeof enqueue>[1] = [
+  { name: "Alpha", kind: "write", task: "Change Alpha" },
+  { name: "Audit", kind: "review", task: "Check the diff" },
+];
+
+test("one live wave owner, even across a scheduler crash with a surviving child", async () => {
+  const fd = lockScheduler(dir);
+  const child = Bun.spawn(["sh", "-c", "read line"], { stdio: ["pipe", "ignore", "ignore", fd] });
+  closeSync(fd);
+  try {
+    expect(() => lockScheduler(dir)).toThrow(/active/);
+  } finally {
+    child.stdin.end();
+    await child.exited;
+  }
+  closeSync(lockScheduler(dir));
+});
+
+test("replay binds the immutable assignment and cannot admit a subset or bypass a reservation", () => {
+  expect(() => enqueue(wf, work, { ...routes, slow: "other/writer:high" })).toThrow(/independent/);
+  expect(() => enqueue(wf, work, { ...routes, task: "test/auto/best:high" })).toThrow(/exact/);
+  enqueue(wf, work, routes);
+  enqueue(wf, work, routes);
+  expect(() => enqueue(wf, [{ ...work[0], task: "Changed" }], routes)).toThrow(/changed/);
+  expect(() => request(batch("Alpha"))).toThrow();
+  reserve(wf, work, dir);
+  expect(() => reserve(wf, work, dir)).toThrow();
+  expect(() => batchFor(wf, dir, batch("Alpha"))).toThrow();
+  const approved = batchFor(wf, dir, batch("Audit", "Alpha"));
+  expect(approved.tasks.map(t => [t.name, t.model, t.agent, t.task])).toEqual([
+    ["Alpha", routes.task, "task", "Change Alpha"], ["Audit", routes.slow, "reviewer", "Check the diff"],
+  ]);
+  admit(wf, { file: session, id: "session", generation: "run", wave: dir }, "call", approved);
+  expect(() => batchFor(wf, dir, batch("Alpha", "Audit"))).toThrow();
+  capture("Alpha", 0);
+  expect(() => wf.build("TooEarly", ["Alpha"])).toThrow();
+  expect(() => reconcile(wf, dir)).toThrow();
+  expect(assignments(wf, work)).toEqual([]);
+});
+
+test("reconcile after teardown preserves complete siblings, denies switched models and changed patches", () => {
+  enqueue(wf, work, routes);
+  reserve(wf, work, dir);
+  const approved = batchFor(wf, dir, batch("Alpha", "Audit"));
+  admit(wf, { file: session, id: "session", generation: "run", wave: dir }, "call", approved);
+  mkdirSync(join(dir, "wt"));
+  for (const [i, t] of approved.tasks.entries()) {
+    capture(t.name, i);
+    const path = join(dir, "session", t.name + "-2");
+    const [model, level] = t.model.split(":");
+    const turn = (model: string, stopReason: string) => ({ type: "message", message: {
+      role: "assistant", provider: "test", model, stopReason, content: [{ type: "text", text: "OK" }],
+    }});
+    writeFileSync(path + ".jsonl", [
+      { type: "title", title: "" },
+      { type: "session", cwd: join(dir, "wt", t.name), parentSession: session },
+      { type: "session_init", task: t.task, context: approved.context, isolated: true, agent: t.agent,
+        parentToolCallId: "call", perCallModel: true, perCallModelIdentity: model,
+        perCallThinkingLevel: level, resolvedModel: t.model },
+      { type: "thinking_level_change", thinkingLevel: level },
+      ...(i ? [turn("writer", "toolUse")] : []), turn(model.slice(5), "stop"),
+    ].map(x => JSON.stringify(x)).join("\n"));
+    if (i) writeFileSync(path + ".patch", "");
+  }
+  writeFileSync(join(dir, "wt", "partial"), "preserve me");
+  expect(() => reconcile(wf, dir)).toThrow(/workspace/);
+  expect(readFileSync(join(dir, "wt", "partial"), "utf8")).toBe("preserve me");
+  rmSync(join(dir, "wt", "partial"));
+  expect(() => reconcile(wf, dir)).toThrow(/Audit/);
+  expect(wf.job("Alpha").digest).toBeTruthy();
+  expect(() => wf.build("Report", ["Audit"])).toThrow();
+  const patch = join(dir, "session", "Alpha-2.patch");
+  writeFileSync(patch, readFileSync(patch, "utf8").replace("+Alpha", "+replaced"));
+  expect(() => wf.build("Changed", ["Alpha"])).toThrow(/changed/);
 });
 
 test("all or none, including shared checkouts, duplicate ids and unfinished dependencies", () => {
@@ -166,6 +245,18 @@ test("unmanaged execution, nested dispatch and replay without a fresh claim are 
   };
   for (const toolName of ["bash", "eval", "write", "edit"])
     expect(hooks.tool_call({ toolName }, context).block).toBe(true);
+  const original = process.env.OMP_DELIVERY_WAVE;
+  try {
+    process.env.OMP_DELIVERY_WAVE = dir;
+    expect(hooks.tool_call({ toolName: "read" }, context).block).toBe(true);
+    expect(hooks.tool_call({ toolName: "wait" }, context)).toBeUndefined();
+    const reviewer = { ...context, agent: { kind: "sub", name: "reviewer" } };
+    expect(hooks.tool_call({ toolName: "write" }, reviewer).block).toBe(true);
+    expect(hooks.tool_call({ toolName: "read" }, reviewer)).toBeUndefined();
+  } finally {
+    if (original === undefined) delete process.env.OMP_DELIVERY_WAVE;
+    else process.env.OMP_DELIVERY_WAVE = original;
+  }
   const child = { ...context, agent: { kind: "sub" } };
   expect(hooks.tool_call({ toolName: "task" }, child).block).toBe(true);
   expect(

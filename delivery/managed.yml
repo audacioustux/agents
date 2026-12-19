@@ -4,6 +4,7 @@ task:
     merge: patch
     apply: false
   maxConcurrency: 8
+  speculativeLaunch: false
   maxRecursionDepth: 1
   completionProbe: false
   enableLsp: false

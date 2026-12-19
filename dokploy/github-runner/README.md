@@ -39,7 +39,14 @@ repositories — and, for the Optics pool, the workflows — that should use it:
 | Pool | Group | Repositories | Allowed workflows |
 |---|---|---|---|
 | `runner-tickify-nonprod`, `runner-tickify` | `tickify-ci` (stage-crew) | `stage-crew/tickify` | any workflow in that repo |
-| `runner-optics`, `runner-optics-main`, `runner-thegrid` | `grid-ci` (nobinalo) | `nobinalo/Optics`, `nobinalo/TheGrid` | Optics' `check.yml`, `dev-shell.yml`; TheGrid's `ci.yml` (Optics' `pr.yml`, not on that list, took grid-ci's runners on 12 Dec 2026: run 48980322455) |
+| `runner-optics`, `runner-optics-main`, `runner-thegrid` | `grid-ci` (nobinalo, id 4) | `nobinalo/Optics`, `nobinalo/TheGrid`, `nobinalo/Cortex` | not restricted as of 13 Dec 2026, though once listed as Optics' `check.yml`, `dev-shell.yml` and TheGrid's `ci.yml` (Optics' `pr.yml` took grid-ci's runners on 12 Dec 2026: run 48980322455) |
+
+Cortex joined `grid-ci` on 13 Dec 2026, with the owner's yes, when GitHub billing stopped its hosted
+runners: its `check.yml` reads `runs-on` from the repository variable `CHECK_RUNNER`, set to
+`dokploy-optics`. Its jobs bring Cortex's App key and `CORTEX_FP_KEY` onto this pool, which already
+holds the same App key for Optics. Undo: delete the variable
+(`gh api -X DELETE repos/nobinalo/Cortex/actions/variables/CHECK_RUNNER`) and take the repository out
+of the group (`gh api -X DELETE orgs/nobinalo/actions/runner-groups/4/repositories/1421855679`).
 
 `RUNNER_GROUP` in the compose file is what puts a pool's runners in that
 group on every registration; without it they land in the organisation's

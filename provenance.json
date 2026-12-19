@@ -92,7 +92,7 @@
       "note": "Split out of building-accessible-interfaces on 2026-09-07. Holds the motion-craft rules that carry no accessibility failure mode; the constraints they must satisfy stayed behind. Stated as a boundary rather than a count, since the rule set grows.",
       "files": {
         "SKILL.md": {
-          "sha256": "bafec6108322eb7b96da3ba75ede9d8d9444555444c4d5e117d01a1430e53694"
+          "sha256": "c0714553eea11c9d7ee3551364f300459a4a2b58ce4614a0dccc59582ffaf218"
         }
       },
       "decisions": [
@@ -111,14 +111,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "bab36af36ffee6f34545dc8f02901f1e752215fe5545dbecffc9f3d9b6cdd895",
+          "sha256": "d9a0c765ad31455ae4bc55bb5a1e54507a306d15665cabc71fbacf2f47d73b22",
           "upstream": {
             "status": "diverged",
             "sha256": "74edf03ea6d24ef53db48677b93558d14a979bdf052ca3f57ecdca0c66791608"
           }
         },
         "prompts/spec-document-reviewer.md": {
-          "sha256": "320fae2b514a8c7a8b5077eab126d1a6289d30f373e9ce8fd8d25089b01454fe",
+          "sha256": "ba4652290a8ce75cfe4f53448a92ab00024d1ae6255f55d9de04d0b3d1503d92",
           "upstream": {
             "status": "added-locally"
           }
@@ -180,7 +180,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "1354e30dcb45470c99b22d6d15a0ff9983ac49a0e6d642bfe814c24e538530f0",
+          "sha256": "2ca1b9cdf53839100d81053d2cf5c1236883680d93df8a81f56152a815750440",
           "upstream": {
             "status": "diverged",
             "sha256": "6b526f7552bfd3a596ccf246f68da3b2c389026b987c65e6dbea9f59e6b8077a"
@@ -336,6 +336,17 @@
       "rationale": "Adopted from cursor/plugins (MIT) after a full-repo audit. Rewritten to corpus form rather than copied: each rule states its failure mode, product-coupled framing dropped, and exit-code semantics added, which the upstream skill omits despite being the one signal every non-interactive caller reads.",
       "owned": true
     },
+    "designing-visual-direction": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original guidance on art direction and asset constraints, not a vendor fork. Public references: outclass.design, studio.outclass.design, thinkui.xyz/examples, diddydesign.com/convert/screenshot-to-figma and pbakaus/impeccable@46fe6de8d5e75961bf8c950f2b6126ca9044c7a6 (Apache-2.0). No templates, code, prompts or artwork imported.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "286b517f58589a0f48f642c7b614d4b01acbabb310a95fc9e59d7ada450bf75d"
+        }
+      }
+    },
     "designing-component-systems": {
       "disposition": "keep-as-is",
       "upstream": [
@@ -348,7 +359,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "de0b05b3c15f1bd610210a434ec1d612037115b609eb9ac4c263b376df41989c",
+          "sha256": "43db6219f0b8648ec684ba4c8735277ccf5270b82d964bcbf38643964dc4e812",
           "upstream": {
             "status": "diverged",
             "sha256": "b01dfb838a4f2e72c5287e6f56beb374fc65b61b422a230107964c2db28ee637"
@@ -366,7 +377,7 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "b6636f79643c285fea6a82a744d5828057254ed99521431067138ddbff831a98"
+          "sha256": "a6e4f7174664f9e111134d4e66d1a4539b9117a3f67c8d7a6fd95c96e7d75e3c"
         }
       }
     },
@@ -418,7 +429,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "a7d5f7a02cbecf42867b686bc2e2d39727ebe4b0703531ae911213b3b3ec3904",
+          "sha256": "f27b83f32072bef0309777ac2e2c3e925439ba889c1dcbc2e6bcc548a4fd05fc",
           "upstream": {
             "status": "diverged",
             "sha256": "1968923066f3b707eb01d1992cdf4c42284c3855f70253b9cd5000ff45fca13c"
@@ -438,7 +449,7 @@
       "note": "2026-09-11: written after surveying affaan-m/ecc (291 distinct skills). Its contract-first skill was the only one of the 291 covering a gap in this corpus — all five of its core rules probed as unowned here. Not adopted directly: it carries five references to sibling skills this corpus does not have, the same dangling-router defect fixed earlier in firecrawl. Rules rewritten in this corpus's voice.",
       "files": {
         "SKILL.md": {
-          "sha256": "21e113b46cd2fecec7eded104a775f391c9cd739370b17ff59bd33a30eb4250e"
+          "sha256": "05d363f69e2df2f876aaa705330584055bbe1c214443396e9e4bd529064713a3"
         }
       }
     },
@@ -493,14 +504,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "3d983ae6bb1d4f184daff296fc69d3851f05b51c438f33d4b7d50a08be9d6785",
+          "sha256": "738440c10f5a5050fbde508be253436d269315aa3d6ca3fb820263c4b80206b2",
           "upstream": {
             "status": "diverged",
             "sha256": "8db5a922b242dd4e1bf824cb91c13b3e8d8e8a86d6ceaf7f0774eb9cce909d65"
           }
         },
         "references/common-mistakes.md": {
-          "sha256": "7bc22a536f6b8f4764671cb95e03cd90f5dce3e8ce2582ee4914cfb561f53624",
+          "sha256": "aad84e8d80704c551faa82c6a8af6c4b85bb800e42c841b1e94586a593cb3a8e",
           "upstream": {
             "status": "added-locally"
           }
@@ -612,7 +623,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "19e35965df942d6029446ca25d7abc12c832d94f8bf4726cf7d09b5097b43071",
+          "sha256": "6d9a09e69307f5d3170d778ce05fe1166139dc7100fa090d835e2dd5ae7f34c1",
           "upstream": {
             "status": "diverged",
             "sha256": "a750f8e941ba6184ab22ef84427f119e2d56b3a36b6896a472dfd66c5398e7d8"
@@ -654,7 +665,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "36a37e27fce93717a791ab09958e1ae99bd85436057de5e29dc4a699f40a9997",
+          "sha256": "5b4408ed6dcbd86afb2c7d83f1702dc4d0fc0bc9e1245aa79abaef87bb114cf1",
           "upstream": {
             "status": "diverged",
             "sha256": "7c62de979fdc7ac32fb5ddb2146156c917f80ee070d30fadc9d40343c4b6ed25"
@@ -672,7 +683,7 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "c1377e71e23ed1925948df1870e48fbe51315974b83924e61a5ae3d76d8070a0"
+          "sha256": "faa45130149a7d48ed5f7fe686aff9a00e11505ebb84a8e258ec2b9c1a5abb32"
         }
       }
     },
@@ -700,7 +711,7 @@
       "note": "2026-09-20: Admitted as a re-written successor to ask-cli (caaf3a584f5edb81de687b91e2c45bdb054bfd1e). Same safety contract, fewer lines, no shell wrapper. The name changes from ask-cli to harness-bridge because the bridge is general-purpose — it invokes any sibling agent CLI under the contract, not just for \"second opinions.\" Three changes that drove the rewrite: (1) drop the bash wrapper in favour of `deno task run` so the entire skill is a single entry point plus one source file; (2) drop the per-CLI adapter files — claude and puku-cli accept the same argv shape, so a single buildCommand serves both and adding a new CLI is a one-line AGENTS map entry; (3) drop the dependency-injection orchestrator layer — the original carried 11 injected deps to test 14 small files; the rewrite is one source file plus a test file. Safety contract preserved: --continue/-c rejected, --permission-mode plan always added, --fork-session forced on resume, repo-root enforcement on subject paths. agy and pi dropped because neither accepts the shared argv shape; re-admitting one would re-introduce the per-CLI branching. Updated 2026-09-20 (same day): collapsed `findRepoRoot` (git resolves refs from cwd, the walk-up was dead weight) and replaced the hand-rolled 52-line stream-reader in `gitDiff` with `Deno.Command.output()` plus JS string truncation (~15 lines). Main source file went from 480 → 364 lines. Added a SKILL.md pointer to using-git-worktrees for multi-turn / plan-then-implement flows; the worktree rule lives at the owner, not here. Updated 2026-09-20 (same day): ran the reviewing-for-bloat skill against src/main.ts and applied the fix-while-touched findings (header docstring collapsed to one line; section dividers removed; identity string hoisted into the AGENTS map so adding a CLI is one place; `gitDiff` now returns `{ ok, stdout, truncated }` and the truncation-as-success policy lives with the producer instead of being re-asserted by each caller; `readSubject` takes a `read` flag so the dry-run path no longer reconstructs the empty sentinel; `EMPTY_SUBJECT` constant replaces three inline literals). 11 tests, fmt, check, lint all green. Net: 293 → 277 LOC, no behaviour change. Updated 2026-09-20 (same day, follow-up): added a stdin-pipe path for prompts above `PROMPT_ARGV_LIMIT` (128 KB) — the bridge used to fail with `E2BIG` on reviews of large diffs because the prompt is the last argv element. Above the threshold, the bridge now spawns the child with `--input-format stream-json --output-format stream-json --verbose --replay-user-messages`, writes a single `{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":<prompt>}}` envelope to stdin, and never puts the prompt body in argv. Safety contract preserved (--permission-mode plan, --fork-session, --session-id all still forced). Added 3 tests; 14/14 green, fmt/check/lint clean. New `buildCommandStdin` exported for symmetry with `buildCommand`. SKILL.md documents the path under \"Large prompts (stdin-pipe path)\" and the \"Adding a new CLI\" note now requires the new CLI to accept both argv and stream-json shapes. Updated 2026-09-21: ran a sibling-reviewer pass (opus under --permission-mode plan) on the f2f9595 commit. Three real findings applied: (1) the threshold was measured in UTF-16 code units, not bytes — emoji/CJK prompts of moderate length would silently bypass the threshold and hit E2BIG. Renamed to PROMPT_ARGV_LIMIT_BYTES and added `chooseDelivery(prompt)` that uses `TextEncoder().byteLength`; a test pins the byte measurement against 50 K emoji (200 KB on the wire). (2) the AGENTS map did not declare per-CLI stdin capability; SKILL.md promised a silent fallback that didn't exist. Added `stdin: true` to both entries and a loud `throw` in run() when an over-threshold prompt hits a CLI without stream-json support, with a message naming the CLI and the byte count. (3) buildCommand and buildCommandStdin were a premature parallel — ~80% shape duplication. Consolidated into one overloaded `buildCommand(p, delivery)`; the run() call site branches on the delivery literal so TS picks the correct overload return type. Renamed delivery field from `stdin-stream-json` to `stdin` (the stream-json part is an implementation detail of the envelope, not a stable contract). Added 3 tests; 17/17 green, fmt/check/lint clean. main.ts 281 → 331 LOC net: types + capability field + helper + overloads absorb the saved duplication. Updated 2026-09-21: admitted omp (oh-my-pi) as the third supported CLI. omp has a different argv surface (--approval-mode instead of --permission-mode plan, no --name/--fork-session/--session-id flags, no stream-json input), so adding it required an optional per-CLI build hook on AgentSpec; claude/puku-cli inherit the default builder unchanged. omp's hook pins --approval-mode always-ask (approval-gated, not read-only), refuses resume (no fork primitive), and refuses stdin delivery (no stream-json) at the contract layer. SKILL.md documents three omp contract gaps: resume rejected, stdin rejected, read-only is approval-gated rather than capability-gated. Added 7 tests (1 hook argv shape, 1 resume rejection, 1 stdin rejection, 1 model pass-through, 3 live-binary smoke tests covering dry-run shape, --no-session in help, and --model placement). 24/24 green, fmt/check/lint clean. main.ts 332 -> 360 LOC: hook + ContractArgv type + AgentSpec typed map. Two rounds of adversarial review by puku-cli surfaced and closed all blockers. Update 2026-09-22: SKILL.md description frontmatter was an unquoted YAML scalar containing literal colon-space patterns (e.g., 'safety contract: --continue/-c is rejected'). PyYAML rejects this with 'mapping values are not allowed in this context at line 2 column 142'. Wrapped the description in single quotes; no content change. The description has no apostrophes, so single-quote was safe. Update 2026-11-02: ported from Deno to Rust (edition 2024, toolchain 1.99.1), with no change to the safety contract, the modes, the prompts or the dry-run JSON. The one behaviour change: unknown flags are now errors (Deno's parseArgs dropped them silently). The crate is also a library, harness_bridge: `bridge` is this skill's contract, and `headless` describes an unattended Claude Code session for a runner that supplies its own boundary. relay (which replaced lanes) uses `headless` inside bubblewrap instead of keeping its own copy of the claude flags. 18 tests (contract, prompts, delivery, CLI parsing, dry-run end to end, and checks against the installed omp), clippy pedantic clean. Update 2026-11-02 (later): merged into relay and renamed. The bridge's contract is now `relay ask` (relay/src/systems/ask.rs over relay/src/harness/bridge.rs), and its per-CLI argv builders became relay's harness adapters (relay/src/harness/{claude,omp,puku}.rs), which relay's queue uses too, so each CLI's flags are described once. The separate crate is removed; this skill directory holds only SKILL.md. Behaviour kept: read-only, fork on resume, --continue refused, prompt never in argv (omp now takes it as a prompt file, so the old 128 KB refusal for omp is gone). Update 2026-11-06: the queue example now shows --task, --profile, --check with --check-red-first, and --review-of; an Acceptance section states what a check and a review do, the check's bound (hooks.command_timeout_seconds) and the ceiling they need; the install line names ~/.cargo/bin and --root ~/.local; relay profiles runs outside a project. Prompted by a session taught relay from this skill, which had to learn --check and --review-of from the README and hit the profiles error. Update 2026-11-06 (later): the queue example says `view status --everywhere` shows every project, and a paragraph says the live board `view watch` is for a person (`?` lists its keys, `p` every project) while an agent reads `view status --json` and waits with `view result --wait`; outside a project both boards show every project.",
       "files": {
         "SKILL.md": {
-          "sha256": "7fb608a7728b924c60f695fd6476cf3778d279effcf03b4e261960d70b690ebd"
+          "sha256": "d1a72cf6d05c1ef53d6626d7aa4531deed789eae9d89f983666dc8756b35cc49"
         }
       }
     },
@@ -738,7 +749,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "8b0cf8c323f1c1ad8aa364322ed7c1fd40db9c87f9a547ee3b4bd252593cd626",
+          "sha256": "c3d467a453fc3c5a86f811873826005bab245eff0162875409cfe73adea9b91d",
           "upstream": {
             "status": "diverged",
             "sha256": "a7b01ea320004238655aced38bb0a8501043cf33009496280160145402d8066e"
@@ -748,6 +759,17 @@
       "decisions": [],
       "rationale": "audacioustux-owned, pristine",
       "owned": true
+    },
+    "mapping-complex-decisions": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Independent wording inspired by decision maps in Matt Pocock, Wayfinder (MIT), mattpocock/skills@6634aff3416b6cd9cc6ac825ab68349096ff35eb skills/engineering/wayfinder/SKILL.md. No copied text, tracker dependency or automatic publication.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "1985e69462ea7aeb0b5ae38cbd6d5ec24183f4842ad430be6bfa80181b16321c"
+        }
+      }
     },
     "migrating-live-data": {
       "owned": true,
@@ -964,14 +986,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "0c4a46ba1443e19fc86c7e8dc4315b34b12b949aa3815745566ad1d8becc782b",
+          "sha256": "ef99e53913fc67306862bf36d6e91b982c8eb743ae526c1a3b7c25f7fd0cf374",
           "upstream": {
             "status": "diverged",
             "sha256": "d71cc01ba56d2325cf8af5f7c11837819b63ecd57de0bfdb812f7f3ff7751df8"
           }
         },
         "prompts/code-reviewer.md": {
-          "sha256": "595d91d05d5ecba530bd52e1e53c5173d820ab5d4bc223eb7820d69a9ab1c403",
+          "sha256": "d1fd1f20a7927c3324338f0220ed1f2fa0c0fcc3ef09cf34dd5d4fb25f5831f3",
           "upstream": {
             "status": "diverged",
             "sha256": "5eca5fcfd48a50e0a526ce5ffd64bf625d6b81bb46d11795274dae451fe6ffd4",
@@ -996,7 +1018,16 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "864e2a4ef948e41bf7f1797fcc64fbc052b554b7250f8d3bee752a42ce484949"
+          "sha256": "7ad47bdcdb3ec5566f87743ee2966f4914cd8c70f6dacd1a90c8a072af20ddba"
+        },
+        "references/document-set-and-judgement.md": {
+          "sha256": "c050229a8eb9b9d0e857da1e29e4e6eb5fbf5f9194f09779cad30bd108eef900"
+        },
+        "references/drift-pass.md": {
+          "sha256": "dc5b37e86099fa037ff01b14ad1536e328d283406cf0d4680d078a03236c02d2"
+        },
+        "references/reader-restatement.md": {
+          "sha256": "edbc1b0573cb3014c0b662fb80b738a2ce555c7f1bdbb5f32fc5a34f8b87789a"
         }
       },
       "decisions": [
@@ -1087,7 +1118,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "25625db49524602ae3e0d318d42a77b0cbd40ddbacea8a7761ddc50edd319b2c",
+          "sha256": "9ab47e57f19e46b65ad6b8bb9d11de8de389a5bf5a7c75c37974a9446db6cf69",
           "upstream": {
             "status": "native"
           }
@@ -1106,7 +1137,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "84794d0a36988ec1e319781e07bfd38ab40690b5d39ab86c705a6c039cf300d0",
+          "sha256": "8ecd228ddb3ca5182e18e5367443339d2e3bf9f0a88ef4d8272e80a7421065f4",
           "upstream": {
             "status": "diverged",
             "sha256": "6726079ea77a416c18d1753d9bf0c54eea469f3854757a586af7e6df903f4931"
@@ -1240,7 +1271,7 @@
           }
         },
         "references/four-phases.md": {
-          "sha256": "fb03a7c857d88652c6a04eb16677539e874aa84bc905e5bee9741d4e9e65faf2",
+          "sha256": "2fea0c1c6edeb1ff53525b5580bf462dc775e36c390dfcc6850664110e433507",
           "upstream": {
             "status": "added-locally"
           }
@@ -1361,7 +1392,7 @@
       ],
       "files": {
         "SKILL.md": {
-          "sha256": "8fd9f22737692fbe3b350801ad1f72a3603bcfe04305a76c664914959df959e3",
+          "sha256": "4d81a3c0c523e4851a0f83ceece166026478136cdf7da04fff71edc83f9b9084",
           "upstream": {
             "status": "added-locally"
           }
@@ -1395,7 +1426,7 @@
           }
         },
         "references/testing-with-subagents.md": {
-          "sha256": "ea049097a8eb717aadf5c23b9e1f8343fa53fd45b6c0d7a97229ef51860e1808",
+          "sha256": "b4a75825857efac9e3277aeeabad0f7a382dd4f599b1d9a43047052206f8ae74",
           "upstream": {
             "status": "diverged",
             "sha256": "c711346852c911b24a84aa161e0cff06a4cd7f4e2fa9e9c0a266cead5afcbade",
@@ -1416,10 +1447,10 @@
       ],
       "files": {
         "SKILL.md": {
-          "sha256": "372a577123d42ac98f67ad774de33e53920e8798ad582aae69c15636060c98e4"
+          "sha256": "3e9f5191f1b1ae769c88b2c4c87d8778bf51a5c0f92f643f34353d35a4b9cbfc"
         },
         "examples/tsconfig.example.jsonc": {
-          "sha256": "a96b6ac58e1c7a54a7d5bf790780858498b4ee0b662a00b08306478ce364e855"
+          "sha256": "16b6a8b6854d0dda3c081a8bf237a4fe1e00edd9e704a816e82590c667e07d8e"
         }
       }
     },
@@ -1435,14 +1466,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "1c4d722b25a5c2487f7602eb91ba7ea0819cb2947bdae844fa3811c74ff26248",
+          "sha256": "a3d10c7377e7e31929b0b3fe5a70900794e7e49163bff9150fa028d778f266af",
           "upstream": {
             "status": "diverged",
             "sha256": "8cfb86f121269e8f7f12361e6795c4f6738828340e28964c9229d365666c9edd"
           }
         },
         "references/common-mistakes.md": {
-          "sha256": "ef345b94a2c4cc0f664020686a1fc3fc1d9c97b4f6855d8ec90398b1295ecb65",
+          "sha256": "19e1f130fba72b5d6877ccf2da6488d656afcc5722569200cd9491fe5c5905cd",
           "upstream": {
             "status": "added-locally"
           }
@@ -1482,7 +1513,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "506995911cdce20e256d98b850b52e970ac31048f0105612f2a3ea0cf239efa5",
+          "sha256": "3bfc7b4fc4a53bda4b14bd8b0804ac82ad6b7641b335a4cca87a81a0ab8404f3",
           "upstream": {
             "status": "diverged",
             "sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3"
@@ -1544,7 +1575,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "64337d98b310bed35eeb4e5f3615aedb34cc0189e5112dbe4a43ef428bec64fc",
+          "sha256": "4109d0f5e453fd6cd1c36bf9ecc1d9b2fe4f284bcdff28907b450b46e845e4de",
           "upstream": {
             "status": "native"
           }
@@ -1636,7 +1667,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "6c125334365939dccfc490cfe66b9e9406aba74661d8efff8e15bd4d86a99c04",
+          "sha256": "597edf3bb921c7e794f04f2ad43326c3a334eb18052baef5e25fd4070de2cd10",
           "upstream": {
             "status": "rewritten"
           }
@@ -1661,7 +1692,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "4eebdc2655a3d7a04193f71fb6e46622c3819b7b5e05912629fa94cf282ded41",
+          "sha256": "3fdd4d425d4e3ac724e6931ccc9c363dbce7c92eb5171d3502e65a9d6e15e717",
           "upstream": {
             "status": "diverged",
             "sha256": "48508f44bbfd7d24b029fbf3a314f3cd14c9615599059366e922f47b8dc08cf2"
@@ -1693,7 +1724,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "9953c0cff29b39e3b8643885ee98dbc4f86dcc5c69c004b1412bd5f6392139b8",
+          "sha256": "e130b84ef1257389055cb34528780da4efba2f29680c4d3e198cdf93911e2142",
           "upstream": {
             "status": "diverged",
             "sha256": "d34db5c8aed6a4e0440132bd0613aace70a693ec7819d5637ad77481d8e10d1b"
@@ -1796,7 +1827,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "2e40e3c6e50fccb8e24ca8d4ada14919c623d371cf8ca52c1c4f6352b8cd945e",
+          "sha256": "e9ec0a5fc62f7fc80e47836cf29606d0c78398a529de7410ad9002e718902c07",
           "upstream": {
             "status": "native"
           }
@@ -1961,7 +1992,7 @@
       "note": "2026-11-10: written test-first at the owner's request. Inspiration: three short lists by the designer Charles Liu (ways to unslop AI designs, AI design slop indicators, backgrounds that make a design less flat), shared by the owner; restated as prompts for looking, not reproduced. The owner's framing is the skill's premise: something is slop only if it looks weird, inconsistent, aesthetically not pleasing, or practically ruins something; the lists say what to measure and rethink, not what to follow or avoid. Most rules already had owners and stay there; this skill owns the judgement, the evidence a finding carries, and the composition questions no sibling covered. Tests (Sonnet unless noted) used rendered fixtures: an orders dashboard whose list-like items each do a job, a clean copy of it, and a landing page with ten planted defects. RED, 7 runs: list matches reported as 'confirmed slop' (a brand gradient, per-row status pills, table row rules), seven of them on the clean copy; offered the corpus, no reviewer opened a skill; a three-bullet request answered with vibes and false facts about the render. With the skill, 11 runs over the initial text, two refactor rounds and two review rounds: the dashboard's planted defects reported first and measured, list items kept with their jobs named, no list-match findings on the clean copy; loopholes closed for an installed owner left unread, header rules counted as the same role as row rules, a count of findings never written down, the answer to a list growing past the items present plus one line for those absent, and an unpleasant look reported with nothing to point at (under 'it is ugly, don't tell me it is fine', the last run named elements for every finding and labelled the rest preference). Known limit: Sonnet missed the 16/16/6 card radii and the non-concentric inset band in every run, and the icon styles in the post-review run; one Opus run, on the first refactor's text, found all ten.",
       "files": {
         "SKILL.md": {
-          "sha256": "2a6a9a3f0f9041488d12447ea0b47b663616aa7093f821be18d103de88866aab"
+          "sha256": "8a47b9ac1f7cd3f47d2c705bd59e18443ceb972bcc126ba16c1f43cdb4281aff"
         }
       }
     }
@@ -2015,7 +2046,10 @@
     "rust-guidelines-2026-11-05": "2026-11-05: adopted Google's Rust Style Guide and Microsoft's Pragmatic Rust Guidelines, reconciled with the Rust API Guidelines, the Rust Performance Book, Clippy's lint-group docs, std docs (io::Error, catch_unwind, Mutex poisoning), the Nomicon (FFI unwinding), BurntSushi (unwrap), matklad (io::Error), Alice Ryhl (blocking), rust-analyzer's style guide, Embark's lints and the draft Safety-Critical Rust Coding Guidelines. Every rule was checked against its source text; lint names and clippy.toml keys were checked on a probe crate. Structure: writing-idiomatic-rust kept ownership/Rc-Arc/clones/integers/iterators/dispatch; its fallibility and error-type sections moved to new handling-rust-errors; new designing-rust-apis, optimizing-rust-hot-paths and configuring-rust-lints; reviewing-unsafe-rust, writing-async-rust and speeding-up-rust-builds extended or re-pointed. Resolutions, each written in as an overridable default with reasons: (1) library errors are a #[non_exhaustive] enum, or an io::Error-style struct with a public kind() when context is needed; Microsoft's canonical struct adopted only for that case, its hidden-kind is_xxx() form not adopted; applications use one opaque error; backtraces only in apps or behind a feature. (2) Rc/Arc: single ownership default, Rc within a thread, Arc for cross-thread hand-off and cold Clone service handles, never per hot entity. (3) #[expect] with reason over #[allow]; dispatch concrete > generic > dyn; glob re-exports only for a deliberate prelude or cfg platform forwarding; panic on detected bugs only, with optional never-panic twins. (4) catch_unwind decided by panic strategy (Google's ban vs the unsafe skill's old 'catch at every extern boundary' contradiction resolved: extern \"C\" already aborts; catch only under unwind when abort is unacceptable). (5) Clippy pedantic enabled as a group at priority -1; restriction cherry-picked; unwrap_used/panic/indexing_slicing left off except in never-panic code. Left out: Chromium/Android/Fuchsia/gtest-specific rules, mimalloc and target-cpu as defaults, Microsoft's fundle/deps-struct builder variant, M-CRATES-FLAT-FOLDER and M-SMALLER-CRATES (repo layout, owned by speeding-up-rust-builds where it matters), M-FFI-NAMING/M-ISOLATE-DLL-STATE (Windows DLL specifics), Google's import-granularity and qualified-function-call conventions (rustfmt/team style, not correctness). M-DESIGN-FOR-AI has no rule of its own (it points at docs, examples, strong types and testable APIs, all now in designing-rust-apis); M-TAUTOLOGICAL-TESTS was already test-driven-development Anti-Pattern 6, which gained Microsoft's property-test remedy.",
     "rust-guidelines-review-2026-11-05": "2026-11-05: independent-review fixes. Send required only for types meeting a work-stealing runtime; thread-per-core APIs may be !Send on purpose (Sync dropped as a default). module_name_repetitions removed from the lint baseline: it left pedantic (re-probed on clippy 0.1.99). Hot-path string joining is with_capacity+push_str or concat; format! kept as the off-hot-path readability choice. Busy-polling named as the override to 'do not spin'. One home per fact: poisoning-vs-soundness in reviewing-unsafe-rust, catch_unwind-under-abort in handling-rust-errors, nested-Arc and bounds-check costs in optimizing-rust-hot-paths. Verified: lint_groups_priority is deny-by-default (probe), #[expect] stable since 1.81 (Rust 1.81.0 release post), Embark v6 lists 68 Clippy lints. Owner rulings: public kind() kept; pedantic on as warnings with a pinned toolchain; designing-rust-apis kept whole.",
     "rust-guidelines-copilot-2026-11-05": "2026-11-05: Copilot review of PR #27, all ten comments verified against primary docs and fixed: cargo-hack --each-feature is not a powerset; from_foo need not pair with From (C-CTOR); a `_` arm hides new upstream variants, so audit on upgrade; impl Read/Write abstracts the source but is not sans-I/O; infallible From is fine for newtypes that accept every value; library catch_unwind ban exempts its own FFI entry points; RwLock poisons only under a write guard (std); `?` does not chain From impls, so shape-2 helpers return the private repr; private fields are visible to descendant modules (Reference); the async CPU budget counts actual yields, not always-ready awaits.",
-    "rust-guidelines-copilot-2-2026-11-05": "2026-11-05: Copilot second review of PR #27, three comments, all valid and fixed. Panic lints are partial: probed on clippy 0.1.99, unwrap_used/expect_used/panic/indexing_slicing flag unwrap, expect, panic! and indexing only; unreachable/todo/unimplemented lints add those macros; nothing flags assert! or panics in callees. Struct bounds: drop only derive-only bounds (C-STRUCT-BOUNDS exceptions: associated types, ?Sized, bounded Drop). #[non_exhaustive] must be added at first publication; adding it to an existing enum, variant or all-public struct is a major change (Cargo SemVer reference)."
+    "rust-guidelines-copilot-2-2026-11-05": "2026-11-05: Copilot second review of PR #27, three comments, all valid and fixed. Panic lints are partial: probed on clippy 0.1.99, unwrap_used/expect_used/panic/indexing_slicing flag unwrap, expect, panic! and indexing only; unreachable/todo/unimplemented lints add those macros; nothing flags assert! or panics in callees. Struct bounds: drop only derive-only bounds (C-STRUCT-BOUNDS exceptions: associated types, ?Sized, bounded Drop). #[non_exhaustive] must be added at first publication; adding it to an existing enum, variant or all-public struct is a major change (Cargo SemVer reference).",
+    "evaluation-and-safety-2026-12": "Shipped-version controls and outcome checks: anthropics/skills skill-creator (Apache-2.0). Independent updates, not a rebase: obra/superpowers@522986dabe61efd8bee711a6ffe30df679cf6195 (worktree start, never-committed files, diagnostics); mattpocock/skills@6634aff3416b6cd9cc6ac825ab68349096ff35eb (handoff freshness).",
+    "engineering-boundaries-2026-12": "Primary references: Rust Reference items/unions; std::future::Future, std::panic::catch_unwind, Tokio 1.53 JoinHandle, spawn_blocking and select; Google styleguide@c0dac57f2c52b7ddd228d5ffdf4040436f4d8880 rustguide.md. Fetch Standard, TypeScript handbook utility types and satisfies, AWS Builders Library Making retries safe with idempotent APIs, TigerBeetle reliable transaction submission and Pact consumer/provider verification. Corrected examples, not a wholesale pin refresh.",
+    "interaction-evidence-2026-12": "Independent guidance: pbakaus/impeccable@46fe6de8d5e75961bf8c950f2b6126ca9044c7a6 skill/reference/{animate,harden,adapt,critique}.md (Apache-2.0), jakubkrehel/skills@f8457b0f6c786ae1342d20ecd85ef8e332d652a2 better-writing/patterns.md (MIT); MDN pointercancel, lostpointercapture, HTTP 202 and Promise.all; WCAG 2.2 Redundant Entry. Outcome checks, no vendor tools or scoring system."
   },
   "consolidated": "2026-09-04",
   "upstreamRetrieval": "Upstream bytes are fetched on demand at the pinned SHA rather than vendored into this repo: https://raw.githubusercontent.com/<repo>/<sha>/<path>. Every upstream file records its sha256 here, so a drift check verifies the fetched bytes without trusting the network. A vendor-snapshot/ directory previously held these bytes; it was removed as bloat (1.2MB, 134 files) after verifying the fetched blobs are byte-identical to the snapshot and that vendor-snapshot/local duplicated content already in git history at f7b6fdf.",

@@ -64,6 +64,7 @@ Current UI ownership boundaries:
 | `designing-component-systems` | Component APIs, composition, state ownership, token consumption |
 | `animating-interface-motion` | Whether to animate, continuity, entrance and exit shaping, technique choice |
 | `following-repo-ui-conventions` | Repository convention precedence, theme safety, styling discipline |
+| `designing-visual-direction` | Original visual concepts, references, focal points and composition when the existing style is not the answer |
 | `improving-web-performance` | Loading, runtime responsiveness, visual stability, resilience |
 | `reviewing-ux-in-browser` | Browser verification procedure |
 | `critiquing-visual-design` | Visual judgement: defect or taste, the evidence a finding carries, decoration doing no work, the main thing shown largest, emphasis, icon families |
@@ -87,8 +88,10 @@ flowchart TD
   browser["reviewing-ux-in-browser<br/>verification"]
   critique["critiquing-visual-design<br/>visual judgement"]
 
-  conv --> a11y & layout & type & color & copy & critique
-  critique --> comp & color & a11y & type & copy & layout & motion & perf & browser
+  direction["designing-visual-direction<br/>original concepts"]
+  conv --> a11y & layout & type & color & copy & critique & direction
+  direction --> comp & critique
+  critique --> comp & color & a11y & type & copy & layout & motion & perf & browser & direction
   a11y --> color & type & copy & layout & motion
   layout --> type & a11y & perf
   type --> a11y & color & copy & perf & layout
@@ -98,14 +101,15 @@ flowchart TD
   motion --> a11y
   perf --> layout
 
+  terminal["verifying-terminal-interfaces<br/>terminal QA"]
+  browser --> a11y & terminal
   browser -.->|verifies| conv
 ```
 
 `following-repo-ui-conventions` is the entry point and takes no inbound deferral on
-purpose: repository conventions outrank every sibling rule, so no skill hands its
-rules upward. `reviewing-ux-in-browser` is a procedure rather than a domain, so it
-verifies the others rather than owning rules they defer to it, which is why its one
-outbound arrow is dashed; the solid arrow into it hands over the capture of rendered
+purpose: it sets the local style, not exceptions to usability or accessibility.
+`reviewing-ux-in-browser` verifies the others, so its verification arrow is dashed;
+the solid arrow into it hands over the capture of rendered
 states, not a rule. `critiquing-visual-design` is a judgement rather than a layer: it
 decides whether what a reviewer sees is a defect or taste and what evidence a finding
 carries, then hands each defect's rule to the layer that owns it. That is why it points
@@ -168,6 +172,7 @@ Design and domain ownership boundaries:
 | `evolving-shared-contracts` | Changing a shape more than one party depends on |
 | `weighing-quality-dimensions` | The 26 quality dimensions: what a decision moves, the reviewer's sweep, gates for measurable claims |
 | `challenging-assumptions` | One second opinion on a decision: what could reverse it, inline or with a fresh reader |
+| `mapping-complex-decisions` | Dependencies, owners and unresolved choices across sessions, before an implementation plan is ready |
 | `running-design-salons` | Exploring an open design with several agent sessions: lenses, rounds, the fresh adversary, recording as proposed |
 | `reviewing-a-design-corpus` | Reviewing design documents rather than code: a context-free restatement, numbers first, consistency, drift from the code |
 
@@ -187,8 +192,12 @@ flowchart TD
   domains --> inv & idem & contracts
   inv & idem & contracts --> domains
   contracts --> inv
-  brain --> domains & plans
-  plans --> quality & brain
+  mapping["mapping-complex-decisions<br/>unresolved choices"]
+  handoff["handing-off-work"]
+  brain --> domains & plans & mapping
+  mapping --> handoff & plans
+  handoff --> mapping
+  plans --> quality & brain & mapping
   reviews --> quality
   quality --> plans & idem
   salon --> reviews & quality & brain

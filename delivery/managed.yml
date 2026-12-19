@@ -1,0 +1,9 @@
+task:
+  isolation:
+    enabled: true
+    merge: patch
+    apply: false
+  maxConcurrency: 8
+  maxRecursionDepth: 1
+  completionProbe: false
+  enableLsp: false

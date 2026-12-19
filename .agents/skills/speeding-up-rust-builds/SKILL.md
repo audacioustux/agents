@@ -83,52 +83,48 @@ Same 33-binary relink:
 | `"line-tables-only"` | 10.1s | 41 |
 | `0` | 6.6s | 0 |
 
-Backtrace quality between the first two is identical, so the 2.9x is bought by
-dropping variable inspection in a debugger, not backtraces.
+In that run, the first two settings resolved the same number of frames. The
+tradeoff is losing variable inspection in a debugger, not a fixed speedup.
 
 That makes the tradeoff a per-session one rather than a project-wide loss:
 `CARGO_PROFILE_DEV_DEBUG=true cargo build` restores full info for a `gdb` or `lldb`
-session. Leave `[profile.bench]` on full debug regardless — profilers need it, and
-bench builds are not on the edit-compile loop.
+session. `[profile.bench]` inherits `release` by default. Set its debug info for
+the profiler you use: [line tables](https://doc.rust-lang.org/cargo/reference/profiles.html#debug)
+suffice for file and line attribution; full variable information is a separate need.
 
 `debug = 1` (`"limited"`) is a middle option — it adds module-level info but drops
 type and variable info — so it is not the cheapest, and claiming otherwise misreads
 the ladder. The string forms need Rust 1.71 or newer; the numeric and boolean forms
 work on older toolchains.
 
-Link-time optimisation is already effectively off in both built-in profiles: dev and
-release both default to `lto = false`. Note that `false` is not `"off"` — it still
-performs thin-local LTO across the crate's own codegen units, and only `"off"`
-disables LTO entirely. The rule that matters is not to turn it on in dev.
+[Cargo’s `lto = false`](https://doc.rust-lang.org/cargo/reference/profiles.html#lto)
+allows thin-local LTO within one crate only when optimisation is on and there is
+more than one codegen unit. That includes the default release profile, not default
+dev (`opt-level = 0`). Changing dev to `lto = "off"` saves no LTO work there.
 
 ## Linking
 
-Linking is often a bigger share of an incremental rebuild than compilation, because
-it happens after every change and does not benefit from caching. Check what you
-actually link with before configuring anything: `rustc --print link-args` shows the
-driver and its flags. Since Rust 1.90 `rust-lld` is the default on
-`x86_64-unknown-linux-gnu` only, and only in the toolchains rustup distributes — a
-distro-built rustc can ship with it off. On `aarch64-unknown-linux-gnu` the same
-toolchain still invokes plain `cc`, so "lld is already on" is a fact about a target
-and a build of the compiler, not about a version number.
+Inspect the actual slow target, not a standalone `rustc` probe. For example,
+`cargo rustc -p server --bin server -- --print link-args` selects one binary.
+For an integration test, use `--test upload --profile test` instead of `--bin server`.
+Match the build’s features, profile and target triple. This [builds and links](https://doc.rust-lang.org/rustc/command-line-arguments/print-options.html#link-args);
+it is not a metadata query. If Cargo considers the unit fresh, silence isn't
+linker evidence. Inspect a saved link invocation or, if a rebuild is warranted,
+use a fresh target directory; don't clean a shared cache. `cc` names a driver,
+not the linker it launches.
+Look for `-fuse-ld` and driver search paths. On ELF, `Linker: LLD` in the
+[output’s `.comment` section](https://lld.llvm.org/#using-lld) can confirm lld.
 
-Enabling it elsewhere is a nightly affair. `-Clinker-features=+lld` is unstable on
-every target, including x86_64, and errors without `-Zunstable-options`; only the
-`-lld` opt-out is stable, and only on x86_64. Pair it with
-`-Clink-self-contained=+linker` to use the `rust-lld` that ships with the toolchain,
-which is why this needs no system linker installed — and pin a dated toolchain, since
-unstable flags can be renamed.
+Rust 1.90 made lld the default on `x86_64-unknown-linux-gnu`. Check the actual
+compiler distribution and driver: [rustc can fall back](https://doc.rust-lang.org/rustc/codegen-options/index.html#linker-features)
+if the driver rejects the flag. The stable opt-out there is `-Clinker-features=-lld`.
+The explicit `+lld` opt-in is unstable. That does **not** mean an installed lld
+requires nightly: on targets with a compatible [GCC driver](https://gcc.gnu.org/onlinedocs/gcc/Link-Options.html),
+try `-Clink-arg=-fuse-ld=lld` on the selected link.
 
-Going the other way, the supported opt-out is `-Clinker-features=-lld`. A
-`-Clink-arg=-fuse-ld=...` override does work — rustc passes user link args last, so
-yours wins — but it is the unsanctioned path, and rustc's own fallback for old GCC
-strips only the exact string `-fuse-ld=lld`, so a differently-spelled override can
-survive a retry that was meant to drop it.
-
-If you enable lld, cap its threads in the same change. This is the part usually
-omitted and it inverts the result. lld defaults to one thread per core *per link*,
-and cargo already links binaries concurrently, so a workspace linking dozens of test
-binaries oversubscribes the machine by the product of the two.
+When Cargo links many binaries concurrently, each ELF lld invocation can use
+all available hardware threads. Compare the same relink with and without a cap;
+a single large link may benefit from parallelism.
 
 Relinking 33 test binaries on a 12-core box after a one-line change:
 
@@ -138,9 +134,8 @@ Relinking 33 test binaries on a 12-core box after a one-line change:
 | lld, `--threads=1` | 13.1s |
 | lld, default threads | 120-150s |
 
-The fast linker was four times slower than the one it replaced until its internal
-parallelism was capped. `-Clink-arg=-Wl,--threads=1` leaves the parallelism where
-cargo can schedule it.
+Here, passing `-Clink-arg=-Wl,--threads=1` through the C driver left parallelism
+to Cargo. Keep it only if measured, and only on links using a linker that accepts it.
 
 ## Optimising dependencies
 
@@ -175,12 +170,11 @@ schedule rather than once.
 | Split plan blocked by a mutual reference | Untangle the direction first; Cargo rejects package cycles outright |
 | Proc-macro sharing a crate with ordinary code | Give it its own crate; it cannot be pipelined |
 | A frequently-edited module in a foundational crate | Move it to a leaf; invalidation flows downstream |
-| `debug = true` in a dev profile | `line-tables-only` keeps backtraces and cuts ~3x off relinking |
-| `[profile.bench]` stripped of debug info | Restore it; profilers need it, and bench is off the edit loop |
+| Dev relinks are slow and only file and line are needed | Compare `line-tables-only` with full debug info |
+| Profiler cannot attribute samples to source lines | Check the debug info in the profile actually measured |
 | `lto` enabled in dev | Turn it off; it optimises runtime nobody is measuring mid-loop |
-| lld enabled, links got slower | Cap its threads: it spawns one per core *per link* |
-| `-fuse-ld=lld` added to opt out of lld | Use `-Clinker-features=-lld`, the supported opt-out |
-| `.cargo/config.toml` sets a linker nobody confirmed is in use | `rustc --print link-args`; the default is per target and per distribution |
+| Many concurrent lld links got slower | Measure with a thread cap on those links |
+| `.cargo/config.toml` sets a linker nobody confirmed is in use | Inspect the affected Cargo target’s link arguments, not just the driver name |
 | `opt-level = 3` on dependencies in dev | Use `1`; 2+ stops sharing monomorphised generics across crates |
 | Cranelift configured on a stable toolchain | It is nightly-only |
 
@@ -192,8 +186,8 @@ schedule rather than once.
 - Do proc-macros live in their own crate, given they cannot be pipelined?
 - Is dev debug info reduced, and LTO left off?
 - Has `--print link-args` confirmed which linker actually runs, per target rather than per toolchain?
-- If lld is enabled, are its threads capped so concurrent links do not oversubscribe?
-- Does `[profile.bench]` still carry full debug info for profilers?
+- If concurrent links oversubscribe the machine, has a thread cap been measured?
+- Does the measured profile include the debug info the profiler needs?
 - If dependencies are optimised in dev, is `opt-level = 1` used rather than 2 or 3?
 
 ## Anti-patterns
@@ -201,7 +195,6 @@ schedule rather than once.
 - Optimising a crate that was never on the critical path.
 - Planning a split across a mutually-referencing module pair, which Cargo will reject.
 - Full debug info where line tables would do.
-- Using a `-fuse-ld` override to turn lld off: the supported opt-out is `-Clinker-features=-lld`.
-- Enabling lld without capping its threads, making links slower than the linker replaced.
-- Assuming a linker default is toolchain-wide when it landed for one target and one distribution.
+- Sending lld-specific flags to every linker in a mixed fleet.
+- Assuming the linker default is toolchain-wide.
 - Assuming Cranelift is available on stable.

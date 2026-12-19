@@ -151,8 +151,9 @@ needs it.** An `#[allow]` outlives the code it excused. An `#[expect]` warns
 (`unfulfilled_lint_expectations`) once the lint stops firing, so stale exceptions
 surface on their own. Microsoft requires this, and `allow_attributes_without_reason`
 enforces the `reason`. Add `allow_attributes` only if you want `#[allow]` banned
-outright. `#[expect]` is stable since Rust 1.81; a crate whose `rust-version` is older
-must use `#[allow]` with a reason.
+outright. Both `#[expect]` and the `reason = "..."` argument require
+[Rust 1.81](https://blog.rust-lang.org/2024/09/05/Rust-1.81.0/#lint-reasons).
+For an older MSRV use `#[allow(lint)]` with the reason in an adjacent comment.
 
 "I can't run the linter, so I'll use `allow` in case the lint doesn't fire" gets this
 backwards. An unfulfilled expectation is a warning that names the dead exception, and
@@ -172,16 +173,39 @@ Never silence a `correctness` lint without a comment showing why the code is rig
 
 ## CI
 
-Keep levels at `warn` in the manifest, so local iteration is not blocked, and make CI
-refuse warnings:
+Keep ordinary warnings nonfatal locally. For a workspace whose features can
+all be enabled together, use this Clippy gate on **Cargo 1.97 or later**:
 
-- `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`
+```sh
+CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features --locked
+```
+
+[Cargo’s warning policy](https://doc.rust-lang.org/cargo/reference/config.html#buildwarnings)
+fails the job on lint warnings from local packages, not on every warning printed by
+Cargo. It avoids changing compiler flags and [invalidating cached builds](https://doc.rust-lang.org/stable/clippy/usage.html#elevating-warning-to-errors).
+On older Cargo, omit the environment setting and append `-- -D warnings` instead.
+
+Check what that command actually compiles:
+
+- [`--all-targets`](https://doc.rust-lang.org/cargo/commands/cargo-check.html#target-selection)
+  includes tests, examples and benches. It does not select other platforms. Add
+  `--target` jobs for platform-specific code.
+- [`--all-features`](https://doc.rust-lang.org/cargo/reference/features.html#command-line-feature-options)
+  enables the features together, not in every combination. For additive features,
+  lint subsets too: `CARGO_BUILD_WARNINGS=deny cargo hack clippy --workspace --feature-powerset --all-targets --locked`
+  on Cargo 1.97+ with cargo-hack installed. A plain `cargo hack check` isn't that lint gate.
+  If you bound it with `--depth`, explicitly check the interactions it misses.
+- If only certain combinations are supported, lint each one explicitly. For
+  example, check the default backend, then the alternative with
+  `--no-default-features --features portable`, **instead of** `--all-features`.
+  Neither an unrestricted powerset nor [`--each-feature`](https://github.com/taiki-e/cargo-hack#--each-feature)
+  guarantees separation: the latter also tries defaults, no defaults and normally
+  all features together. Feature design belongs to `designing-rust-apis`.
+
+Other gates:
+
 - `cargo fmt --all --check`
-- `cargo hack check --feature-powerset`, so every feature combination builds —
-  `designing-rust-apis` requires features to be additive. With many features, bound
-  it with `--depth N`, or fall back to `--each-feature`, which builds each feature
-  alone and catches far less; then also check the combinations you know interact
-- `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, so broken intra-doc links fail
+- `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`, so broken intra-doc links fail
 - Miri over unsafe code, per `reviewing-unsafe-rust`; dependency policy, per
   `hardening-rust-supply-chain`
 
@@ -195,12 +219,12 @@ refuse warnings:
 | `restriction = "warn"` or `nursery = "warn"` | Remove the group; name the lints you want |
 | `unwrap_used`/`panic`/`indexing_slicing` denied crate-wide | Remove, unless the crate's contract is never-panic |
 | `#[allow(clippy::unwrap_used)]` on test modules | `allow-unwrap-in-tests = true` in `clippy.toml` |
-| `#[allow(lint)]` with no `reason` | `#[expect(lint, reason = "...")]` |
+| Unexplained `#[allow(lint)]` | `#[expect(lint, reason = "...")]` where supported; on pre-1.81 Rust explain the `allow` in a comment |
 | `#[allow]` chosen because the linter was not run | `#[expect]`, then run the linter |
 | `#![allow(...)]` at crate root for one call site | Move it to the item |
 | `unsafe` block outside any module declared to need it | `unsafe_code = "deny"`, plus an `expect` on the one module |
-| CI runs Clippy without `-D warnings`, or without `--all-targets` | Add both; tests and examples are code too |
-| Features never built in combination | `cargo hack --feature-powerset` |
+| CI reports local lint warnings but passes | Use `CARGO_BUILD_WARNINGS=deny` on Cargo 1.97+, `-- -D warnings` on older runners |
+| Only the all-features build is checked | Check supported subsets; one feature can hide a missing dependency in another |
 | Toolchain floats, so new lints break unrelated PRs | Pin it; take new lints on a deliberate bump |
 
 ## Review checklist
@@ -210,7 +234,7 @@ refuse warnings:
 - Does every `#[allow]` or `#[expect]` have a reason and the smallest scope?
 - Is `unsafe` denied by default and allowed only in named modules?
 - Do the enabled restriction lints match the crate's panic policy?
-- Does CI deny warnings over all targets and all features, and check formatting and docs?
+- Does CI reject lint warnings in the supported target and feature matrix, and check formatting and docs?
 
 ## Anti-patterns
 

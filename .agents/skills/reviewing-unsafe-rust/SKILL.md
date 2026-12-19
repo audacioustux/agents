@@ -24,8 +24,6 @@ of operations the compiler cannot verify, and leaves every other rule in force.
 Reviewing unsafe code is therefore not a search for danger in general. It is checking,
 per operation, what that operation requires and whether something guarantees it.
 
-Verified against stable Rust as of 1.90, editions 2021 and 2024.
-
 ## When to use
 
 Use for:
@@ -42,13 +40,22 @@ Where `unsafe` is allowed in a crate, and which lints check it, is
 
 ## What unsafe actually grants
 
-Five operations, plus two cases that arrived later. The classic five: dereferencing a
-raw pointer, calling an unsafe function, accessing or modifying a mutable static,
-implementing an unsafe trait, and reading a union field. Each is genuinely gated —
-omitting `unsafe` is `E0133` for the operations, `E0200` for the trait impl. Inline
-assembly is a sixth, gated the same way. In edition 2024, attributes such as
-`#[no_mangle]` also require an `unsafe(...)` wrapper, so a list of "five" is now the
-historical framing rather than the current count.
+Check [who owes the proof](https://doc.rust-lang.org/reference/unsafe-keyword.html),
+not just where `unsafe {` appears:
+
+- An `unsafe fn` states what its caller must guarantee. An `unsafe trait` does
+  the same for each `unsafe impl`. Document the requirements under `# Safety`;
+  justify them at each call or implementation.
+- Review raw dereferences, unsafe calls, mutable or unsafe external static access,
+  union reads and inline assembly. Even a safe [`#[target_feature]` function](https://doc.rust-lang.org/reference/attributes/codegen.html#r-attributes.codegen.target_feature.safety-restrictions)
+  can require an unsafe call: an ordinary x86 dispatcher calling an AVX2 routine
+  must establish CPU support first.
+- Rust 2024 requires [`unsafe extern` blocks](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html)
+  for imports. Verify the declarations against the foreign ABI. Imported functions
+  default to unsafe; mark one `safe` only if callers owe no extra conditions.
+  [Unsafe attributes](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-attributes.html)
+  also require the wrapper: for `#[unsafe(no_mangle)]`, check that the exported
+  symbol cannot collide. `cargo fix` cannot prove either claim.
 
 Everything else follows safe rules inside the block. Borrowing, lifetimes, and
 allocation behave as they always do — a use-after-borrow inside an `unsafe` block is
@@ -72,7 +79,7 @@ to stretch a lifetime, or to `unsafe impl Send` past a bound has none of them.
 
 ## Write the argument down
 
-Every `unsafe` block carries a `// SAFETY:` comment directly above it, stating why
+Every `unsafe` block or `unsafe impl` carries a `// SAFETY:` comment above it, stating why
 each precondition holds *here* — not what the operation does. Clippy's
 `undocumented_unsafe_blocks` enforces the comment's presence, and
 `multiple_unsafe_ops_per_block` keeps each block to one operation, so each comment
@@ -88,14 +95,23 @@ everywhere else, and the build shows where the obligations live.
 
 ## Preconditions, per operation
 
-A raw pointer dereference requires all of: the pointer is non-null, it is aligned for
-its type, the memory is initialised for that type, the aliasing rules hold, and the
-memory stays valid for the lifetime of any reference produced from it. All five, every
-time. A null check alone is not a soundness argument.
+A pointer is valid **for a particular access**. For a nonzero byte range, prove
+that the pointer comes from a live allocation covering it, that the access is
+permitted and that no conflicting access occurs. A null or alignment check alone
+establishes none of this.
 
-Aliasing is the one most often skipped, because nothing crashes when it is violated.
-Producing two `&mut` to the same location is undefined behaviour whether or not both
-are used, and the optimiser is entitled to assume it never happened.
+- [`ptr::read`](https://doc.rust-lang.org/std/ptr/fn.read.html#safety) needs an
+  initialised, valid `T`. For a non-`Copy` value, account for who will drop it.
+  `read_unaligned` relaxes alignment, not validity; do not form an unaligned
+  reference to get the pointer.
+- [`ptr::write`](https://doc.rust-lang.org/std/ptr/fn.write.html#safety) can initialise
+  fresh storage. It neither reads nor drops the old value. Assignment through
+  `*p` can drop the old value and is not a substitute for initialising a `String`.
+- `ptr::read` and `ptr::write` both require alignment. For zero-sized `T`,
+  [Rust 1.100.1 permits null for these two operations](https://doc.rust-lang.org/1.100.1/std/ptr/index.html#safety).
+  Never extend that exception to a [reference](https://doc.rust-lang.org/std/ptr/index.html#pointer-to-reference-conversion):
+  it must be non-null, aligned and valid even if unused. Respect aliasing for
+  its whole lifetime; a second independent live `&mut` to the same data violates it.
 
 A manual `Send` or `Sync` implementation is a claim about every field, transitively.
 The compiler derives these automatically wherever it can, so writing one by hand means
@@ -159,9 +175,17 @@ documents that unsafe code cannot rely on it for soundness.
 Foreign code has none of Rust's guarantees, so the boundary is where they have to be
 re-established.
 
-Anything crossing in is untrusted. A pointer from foreign code needs the same five
-checks as any other raw pointer, plus a length that is validated rather than assumed —
-including an upper bound, since a plausible-looking length can still be absurd.
+For [`slice::from_raw_parts`](https://doc.rust-lang.org/std/slice/fn.from_raw_parts.html#safety),
+`len` counts elements. The pointer must be aligned and non-null even for an empty
+slice or zero-sized elements. If the ABI permits `(NULL, 0)`, return `&[]` for
+that case before constructing a slice. The byte count must fit in `isize::MAX`
+without overflowing the multiplication or wrapping the end address.
+
+Prove that `len` consecutive, initialised `T` values are readable. A nonempty
+byte range must lie in one allocation; adjacent addresses are not enough.
+Keep the borrow within the owner’s lifetime;
+the data must stay readable and unmodified except inside `UnsafeCell`. Where only
+the foreign caller can guarantee this, put it in the unsafe contract.
 
 Ownership has to be settled explicitly and in one direction. Which side allocates,
 which side frees, and with which allocator. Freeing foreign memory with Rust's
@@ -222,8 +246,8 @@ reach. None of these substitute for the per-operation argument; they check it.
 | Macro expanding to an `unsafe` block the caller never wrote | Make the caller write `unsafe`, or expose an `unsafe fn` |
 | Safe method trusting a field code outside its module tree can set | Make the field private; the module and its descendants are the soundness boundary |
 | Unsafe abstraction calling user `Clone`/`Ord`/`Drop` or a closure mid-update | Stay sound if they lie or panic: restore in a drop guard, or have the guard set a self-managed poisoned flag |
-| Raw deref justified by a null check alone | State all five: non-null, aligned, initialised, aliasing, still-valid |
-| Two `&mut` derived from one raw pointer | UB whether or not both are used; restructure so only one exists |
+| Raw access justified by a null check alone | Prove the operation’s requirements for the entire range |
+| Independent `&mut` borrows overlap in time and memory | Keep one exclusive borrow; reborrow from it or split disjoint regions |
 | `unsafe impl Send`/`Sync` with no comment | State the per-field argument beside it |
 | Safe `fn` that documents a precondition it does not check | Validate at the boundary, or make the function `unsafe fn` |
 | `unsafe fn` with no `# Safety` section | Add one; it is the only channel the caller sees |
@@ -236,10 +260,10 @@ reach. None of these substitute for the per-operation argument; they check it.
 
 ## Review checklist
 
-- Which operation needs the `unsafe` — raw deref, unsafe call, mutable static, unsafe impl, union read, inline asm, or a 2024 unsafe attribute — and does the block wrap only that?
+- Which declaration or operation needs `unsafe`, and who must uphold its contract?
 - Is the reason one of the three valid ones, and does a `// SAFETY:` comment argue each precondition?
 - Does the abstraction stay sound if user trait impls or closures misbehave or panic?
-- For each dereference: non-null, aligned, initialised, aliasing-respecting, still valid?
+- Does each pointer argument cover the actual access: read, initialising write, or borrow?
 - Does any safe function let a caller reach undefined behaviour with valid-looking input?
 - Does every `unsafe fn` carry a `# Safety` section stating the caller's obligation?
 - Is every manual `Send`/`Sync` justified against every field?
@@ -253,7 +277,7 @@ reach. None of these substitute for the per-operation argument; they check it.
 - A null check presented as a soundness argument.
 - A safe function documenting a precondition it does not enforce.
 - Trusting a clean Clippy run as evidence about unsafe code.
-- Treating a "five capabilities" list as current: inline asm and, in edition 2024, unsafe attributes also qualify.
+- Reviewing only `unsafe {}` blocks and missing declarations and attributes.
 - Assuming an escaping panic is UB rather than an abort.
 - `// SAFETY: this is safe` — a comment that satisfies the lint and argues nothing.
 

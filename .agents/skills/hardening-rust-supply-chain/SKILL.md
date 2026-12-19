@@ -44,28 +44,26 @@ here.
 
 Turn the warnings that matter into failures — but know which ones you can. Not every
 finding is a configurable lint level, and assuming otherwise produces a config that
-looks strict and is not. Verified against cargo-deny 0.20.2:
+looks strict and is not. These are cargo-deny 0.22.3 defaults before exceptions:
 
-| Finding | Default | Configurable? |
-| --- | --- | --- |
-| Security vulnerability | error | No — always fails |
-| Unlicensed crate | error | No — always fails |
-| Non-allowed licence | error | No — always fails |
-| `unmaintained` | `all` | Scope, not a level: `all`/`workspace`/`transitive`/`none` |
-| `yanked` | `warn` | Yes |
-| `multiple-versions` | `warn` | Yes |
-| `wildcards` | `allow` | Yes |
-| `unknown-registry`, `unknown-git` | `warn` | Yes |
+| Section | Finding | Default | Configurable? |
+| --- | --- | --- | --- |
+| [advisories](https://docs.rs/cargo-deny/0.22.3/src/cargo_deny/advisories/cfg.rs.html#283-302) | Security vulnerability | error | No lint level |
+| advisories | `unmaintained`, `unsound` | `workspace` | Scope, not a level: `all`/`workspace`/`transitive`/`none` |
+| advisories | `yanked` | `warn` | Yes |
+| [bans](https://docs.rs/cargo-deny/0.22.3/src/cargo_deny/bans/cfg.rs.html#558-580) | `multiple-versions` | `warn` | Yes |
+| bans | `wildcards` | `allow` | Yes |
+| licenses | Unlicensed crate or non-allowed licence | error | No lint level |
+| sources | `unknown-registry`, `unknown-git` | `warn` | Yes |
 
-That schema moves. `unmaintained` used to be a lint level and is now a scope, and
-`vulnerability`, `severity-threshold`, and `unlicensed` were removed outright once
-those findings became unconditional errors. Because the config rejects unknown keys,
-a stale key is a hard config error rather than a silent no-op — so check the version
-before assuming a mismatch here is drift rather than a change on their side.
+Check the version CI runs. [Since 0.22.0](https://github.com/EmbarkStudios/cargo-deny/blob/0.22.3/CHANGELOG.md),
+omitting `unmaintained` checks only direct dependencies of workspace members,
+not the whole graph as before. To keep transitive coverage, set
+`unmaintained = "all"` in `[advisories]`. Choose `unsound` independently.
+The old `vulnerability`, `severity-threshold` and `unlicensed` keys are invalid.
 
-The two that actually need changing are `multiple-versions` and `wildcards`. A
-warning in a green build is a decision deferred indefinitely, and `wildcards`
-defaults to `allow`, so it reports nothing at all until set.
+Set `multiple-versions` and `wildcards` to `deny` in `[bans]` if they should block
+CI. A warning still leaves the build green.
 
 Duplicate versions are worth a specific mention. Two versions of one crate in a tree
 means two copies compiled in, and where the crate carries global state or a type that
@@ -120,17 +118,20 @@ both as equally urgent trains people to treat neither as urgent.
 Prefer a patch release that keeps the API. Where none exists, a maintained fork or a
 replacement crate is a larger change than it looks and should be reviewed as one.
 
-Where the fix cannot land immediately, the ignore entry is the only lever, and it is
-blunter than people expect. Neither tool supported an expiry as of cargo-deny 0.20.2
-and cargo-audit 0.22.2: `cargo-deny`'s ignore
-accepts an advisory id and a free-text `reason` and rejects unknown keys outright, so
-an `expires` field is a config parse error rather than a silently-ignored convention.
-`cargo-audit`'s ignore list is bare ids with nowhere to put metadata at all.
+If an exception is approved, record why it applies, who will remove it and when.
+Enforce the deadline in **each** gate:
 
-So the expiry has to live somewhere a human will see it. Put the date and the
-condition in the `reason` string, and make something outside the tool — a calendar
-entry, a tracking issue — responsible for coming back. An ignore with no stated
-end condition is how an advisory becomes permanently invisible.
+- Since cargo-deny 0.21.0, an advisory ID entry in `[advisories].ignore` can
+  include `reason` and [`expiry`](https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html#expiry).
+  Use a quoted date such as `expiry = "2027-03-31"` to cover that day. A duration
+  like `"P30D"` runs from **publication of the advisory**, not approval of the
+  exception. An entry’s expiry overrides `ignore-expiry`, the section default.
+  [After the deadline](https://docs.rs/cargo-deny/0.22.3/src/cargo_deny/advisories/diags.rs.html#194-217),
+  the next check reports the advisory again if it still applies.
+- [cargo-deny 0.20.2](https://docs.rs/cargo-deny/0.20.2/src/cargo_deny/advisories/cfg.rs.html#12-43)
+  takes `id` and `reason` but no expiry. [cargo-audit 0.23.0](https://docs.rs/cargo-audit/0.23.0/src/cargo_audit/config.rs.html#92-108)
+  takes only IDs in its ignore list. Enforce those deadlines separately in CI;
+  a date in prose or a tracking issue does not reactivate a check.
 
 ## Detection patterns
 
@@ -140,9 +141,9 @@ end condition is how an advisory becomes permanently invisible.
 | `wildcards` never reported anything | It defaults to `allow`; set it to `deny` |
 | `multiple-versions` left at its default | Set to `deny`; duplicates compile in twice and their types do not interchange |
 | Config sets a lint level for `vulnerability` or `unlicensed` | Remove it; those are unconditional errors with no key |
-| `unmaintained` set to `warn` or `deny` | It takes a scope: `all`/`workspace`/`transitive`/`none` |
-| `expires` key in an ignore entry | Parse error, not a deferral; put the date in `reason` |
-| Ignore entry with no stated end condition | Add one, and own the follow-up outside the tool |
+| Upgrade stops reporting indirectly pulled-in unmaintained crates | Check `[advisories]` scope; set `unmaintained = "all"` for the full graph |
+| `expires` key in an advisory ignore | Use `expiry` on cargo-deny 0.21+; enforce externally where unsupported |
+| A new exception expires immediately | Check the publication date, or use an absolute deadline |
 | `Cargo.lock` in `.gitignore` | Commit it; the bin/lib split was retired in 2023 |
 | Committed lockfile and nothing resolves fresh | Add a scheduled job that resolves without it |
 | CI has the lockfile present but not enforced | Resolve with `--locked` so manifest drift fails the build |
@@ -155,7 +156,7 @@ end condition is how an advisory becomes permanently invisible.
 - Is the licence allow-list actually populated, given unlicensed crates already fail?
 - Is the lockfile committed, and paired with a scheduled fresh-resolve job?
 - Does CI resolve with `--locked`, failing on drift?
-- Does every ignore entry state an end condition in its `reason`?
+- Does each advisory exception have a reason, an owner and an enforced end date in every gate?
 
 ## Anti-patterns
 

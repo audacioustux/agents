@@ -1,5 +1,8 @@
 ---
 name: relay
+uses:
+  - name: using-git-worktrees
+    source: audacioustux/agents
 description: 'Use when an agent needs another agent harness (claude, omp, puku) to do work: `relay ask` for a one-shot read-only answer now, under a safety contract (read-only, resume forks, no --continue, prompt never in argv); `relay queue add` for unattended work that runs sandboxed on whichever account of any harness has quota to spare. Not for calling a CLI without the contract (call it directly), and not for reading or ranking session stores.'
 ---
 
@@ -14,7 +17,9 @@ described once.
 | For | a second opinion, a plan review, a diff review | a task to run unattended |
 | Runs | now, in your environment and account | when an account has room, in bubblewrap |
 | Writes | nothing (read-only contract) | its own clone and branch `relay/<name>` |
-| Needs | the harness CLI | a `relay.toml` ([relay/README.md](../../../relay/README.md)) |
+| Needs | the harness CLI | a `relay.toml` (see the matching Relay manual below) |
+
+The manual is `relay/README.md` in [audacioustux/agents](https://github.com/audacioustux/agents) at the CLI build revision, not relative to the installed skill. Before installing, use a clean checkout (`git status --porcelain` must succeed with no output) and retain `git rev-parse --verify 'HEAD^{commit}'` with the installation record. Without a checkout, read that file at the recorded commit on GitHub. `relay --version` identifies the package version, not the commit. If the build source is unknown, report that gap rather than assuming the default branch matches.
 
 Install once, from a checkout of this repository: `cargo install --path relay --locked`
 (into `~/.cargo/bin`; add `--root ~/.local` for `~/.local/bin`). Reinstall the same
@@ -52,8 +57,8 @@ never approximated:
 - Subject files are read up to 20 KB and diffs up to 1 MB, truncation marked.
 
 Treat the answer as a hint and verify it. For multi-turn or
-plan-then-implement work, use a [worktree](../using-git-worktrees/SKILL.md)
-or `relay queue`.
+plan-then-implement work, use an isolated worktree (see `using-git-worktrees`
+if available) or `relay queue`.
 
 ## Driving it
 
@@ -184,7 +189,7 @@ stopped, `disk: clone 52G over 40G`, and `queue resume` goes on after cleanup.
 `relay land gc --dry-run` says what it would do; `land gc` exits 4 when another pass is running. Details: README, Disk.
 
 The brief is the session's only context. See
-[relay/README.md](../../../relay/README.md) for accounts, quota, the sandbox
+`relay/README.md` at the CLI revision for accounts, quota, the sandbox
 and moving sessions between accounts.
 
 ## Adding a harness

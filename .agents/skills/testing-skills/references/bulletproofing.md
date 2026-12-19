@@ -4,7 +4,7 @@ Closing the loopholes an agent finds when a discipline skill is inconvenient.
 
 Skills that enforce discipline (like TDD) need to resist rationalization. Agents are smart and will find loopholes when under pressure.
 
-**Psychology note:** Understanding WHY persuasion techniques work helps you apply them systematically. See `references/persuasion-principles.md` for research foundation (Cialdini, 2021; Meincke et al., 2025) on authority, commitment, scarcity, social proof, and unity principles.
+See [persuasion principles](persuasion-principles.md) for the rationale behind different kinds of pressure.
 
 ### Close Every Loophole Explicitly
 
@@ -44,7 +44,7 @@ This cuts off entire class of "I'm following the spirit" rationalizations.
 
 ### Build Rationalization Table
 
-Capture rationalizations from baseline testing (see Testing section below). Every excuse agents make goes in the table, paired with the rebuttal:
+Pair each excuse observed during [baseline testing](../SKILL.md#red-write-failing-test-baseline) with its rebuttal:
 
 ```markdown
 | Excuse | Reality |
@@ -77,10 +77,4 @@ A quoted excuse belongs in exactly one place. If it is in the table, the red-fla
 list points at the table rather than restating it — a reader who has to check two
 lists for the same rule will drift one of them.
 
-### Update CSO for Violation Symptoms
-
-Add to description: symptoms of when you're ABOUT to violate the rule:
-
-```yaml
-description: use when implementing any feature or bugfix, before writing implementation code
-```
+For discovery misses, see [Update description](testing-with-subagents.md#4-update-description).

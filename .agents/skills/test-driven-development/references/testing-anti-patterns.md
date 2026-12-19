@@ -8,8 +8,6 @@ Tests must verify real behavior, not mock behavior. Mocks are a means to isolate
 
 **Core principle:** Test what the code does, not what the mocks do.
 
-**Following strict TDD prevents these anti-patterns.**
-
 ## The Iron Laws
 
 ```
@@ -120,14 +118,14 @@ BEFORE adding any method to production class:
 **The violation:**
 ```typescript
 // ❌ BAD: Mock breaks test logic
-test('detects duplicate server', () => {
+test('detects duplicate server', async () => {
   // Mock prevents config write that test depends on!
   vi.mock('ToolCatalog', () => ({
     discoverAndCacheTools: vi.fn().mockResolvedValue(undefined)
   }));
 
   await addServer(config);
-  await addServer(config);  // Should throw - but won't!
+  await expect(addServer(config)).rejects.toThrow(DuplicateServer);
 });
 ```
 
@@ -139,12 +137,14 @@ test('detects duplicate server', () => {
 **The fix:**
 ```typescript
 // ✅ GOOD: Mock at correct level
-test('detects duplicate server', () => {
-  // Mock the slow part, preserve behavior test needs
-  vi.mock('MCPServerManager'); // Just mock slow server startup
+vi.mock('MCPServerManager'); // Isolate remote startup, not local storage
 
-  await addServer(config);  // Config written
-  await addServer(config);  // Duplicate detected ✓
+test('rejects a duplicate without replacing the original', async () => {
+  const config = await tempConfig();
+  const first = await addServer(config);
+
+  await expect(addServer(config)).rejects.toThrow(DuplicateServer);
+  expect(await getServer(config.name)).toEqual(first);
 });
 ```
 
@@ -164,9 +164,8 @@ BEFORE mocking any method:
     NOT the high-level method the test depends on
 
   IF unsure what test depends on:
-    Run test with real implementation FIRST
-    Observe what actually needs to happen
-    THEN add minimal mocking at the right level
+    Trace the dependency or exercise it in an isolated test environment
+    Never send live requests just to discover what to mock
 
   Red flags:
     - "I'll mock this to be safe"
@@ -174,56 +173,18 @@ BEFORE mocking any method:
     - Mocking without understanding the dependency chain
 ```
 
-## Anti-Pattern 4: Incomplete Mocks
+## Anti-Pattern 4: Mock drift
 
-**The violation:**
-```typescript
-// ❌ BAD: Partial mock - only fields you think you need
-const mockResponse = {
-  status: 'success',
-  data: { userId: '123', name: 'Alice' }
-  // Missing: metadata that downstream code uses
-};
+A fixture copied from what your implementation expects can agree with the code and disagree with the dependency. Ground the status, data, errors and relevant side effects in an independent contract, provider documentation or a sanitized capture. If that evidence is missing, call it an assumption, not proof of compatibility.
 
-// Later: breaks when code accesses response.metadata.requestId
-```
+Model a **valid instance of the scenario**, not the union of all documented fields. For example, a provider accepts a job with `202 {id, preview?}` or refuses it with `409 {code: "duplicate"}`. An always-successful mock with a preview hides two defects:
 
-**Why this is wrong:**
-- **Partial mocks hide structural assumptions** - You only mocked fields you know about
-- **Downstream code may depend on fields you didn't include** - Silent failures
-- **Tests pass but integration fails** - Mock incomplete, real API complete
-- **False confidence** - Test proves nothing about real behavior
+| Response from the test peer | Check through the real client |
+| --- | --- |
+| `202 {"id":"j7"}` | Returns the job ID even when the optional preview is absent |
+| `409 {"code":"duplicate"}` | Reports the specified conflict, not success or a generic decoding error |
 
-**The Iron Rule:** Mock the COMPLETE data structure as it exists in reality, not just fields your immediate test uses.
-
-**The fix:**
-```typescript
-// ✅ GOOD: Mirror real API completeness
-const mockResponse = {
-  status: 'success',
-  data: { userId: '123', name: 'Alice' },
-  metadata: { requestId: 'req-789', timestamp: 1234567890 }
-  // All fields real API returns
-};
-```
-
-### Gate Function
-
-```
-BEFORE creating mock responses:
-  Check: "What fields does the real API response contain?"
-
-  Actions:
-    1. Examine actual API response from docs/examples
-    2. Include ALL fields system might consume downstream
-    3. Verify mock matches real response schema completely
-
-  Critical:
-    If you're creating a mock, you must understand the ENTIRE structure
-    Partial mocks fail silently when code depends on omitted fields
-
-  If uncertain: Include all documented fields
-```
+Omit required data only in a deliberate malformed-response case. Check what your code sends as well as what it does with the reply.
 
 ## Anti-Pattern 5: Integration Tests as Afterthought
 
@@ -254,24 +215,18 @@ TDD cycle:
 ```
 expect(formatPrice(1000)).toBe(formatPrice(1000))   // self-referential
 expect(SETTINGS.timeout).toBe(30)                   // restates a constant
-expect(render(fixture)).toEqual(fixture.expected)   // fixture asserts itself
 ```
 
 **Why this is wrong:**
-- Each passes against any implementation, including a broken one
-- The first two pass if the function is deleted and the constant inlined
-- The third moves the assertion into the fixture, where nobody reviews it
-- All three go red on a rename and stay green on a behavior change — exactly
-  inverted from what a test is for
+- Reusing the production calculation, even through a shared helper, can reproduce the same bug on both sides.
+- Pinning an incidental constant catches intentional tuning but not a caller ignoring that setting. Test the behavior it controls.
 
 **The fix:**
 ```
 expect(formatPrice(1000)).toBe("$10.00")   // an independently known answer
 ```
 
-Write the expected value by hand, from the requirement. If you cannot state it
-without running the code, you do not yet know what the code should do, and the
-test would only record what it currently does.
+A reviewed fixture derived from the public specification is just as useful as a literal. What matters is how the expected value was obtained, not whether it lives next to the assertion.
 
 For a table of constants, assert a property the table must satisfy — sorted, evenly
 spaced, covering a range without gaps — rather than repeating its values.
@@ -286,17 +241,7 @@ spaced, covering a range without gaps — rather than repeating its values.
 
 **Your human partner's question:** "Do we need to be using a mock here?"
 
-**Consider:** Integration tests with real components often simpler than complex mocks
-
-## TDD Prevents These Anti-Patterns
-
-**Why TDD helps:**
-1. **Write test first** → Forces you to think about what you're actually testing
-2. **Watch it fail** → Confirms test tests real behavior, not mocks
-3. **Minimal implementation** → No test-only methods creep in
-4. **Real dependencies** → You see what the test actually needs before mocking
-
-**If you're testing mock behavior, you violated TDD** - you added mocks without watching test fail against real code first.
+**Consider:** Integration tests with real components are often simpler than complex mocks.
 
 ## Quick Reference
 
@@ -305,7 +250,7 @@ spaced, covering a range without gaps — rather than repeating its values.
 | Assert on mock elements | Test real component or unmock it |
 | Test-only methods in production | Move to test utilities |
 | Mock without understanding | Understand dependencies first, mock minimally |
-| Incomplete mocks | Mirror real API completely |
+| Mock returns the same success for every request | Exercise distinct documented outcomes and verify the request |
 | Tests as afterthought | TDD - tests first |
 | Over-complex mocks | Consider integration tests |
 
@@ -313,8 +258,7 @@ spaced, covering a range without gaps — rather than repeating its values.
 
 - Assertion checks for `*-mock` test IDs
 - Methods only called in test files
-- Mock setup is >50% of test
-- Test fails when you remove mock
+- Mock replaces the very effect the test claims to verify
 - Can't explain why mock is needed
 - Mocking "just to be safe"
 

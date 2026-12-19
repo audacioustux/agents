@@ -2,6 +2,8 @@
 name: reviewing-ux-in-browser
 description: Use when a runnable app, preview URL, local server, or built page is available and the UI needs browser-based verification. Covers screenshots, responsive checks, theme checks, keyboard walkthroughs, console/network review, dynamic content, and final QA notes. Tool-agnostic; use whatever browser automation or DevTools tools are available.
 uses:
+  - name: building-accessible-interfaces
+    source: audacioustux/agents
   - name: verifying-terminal-interfaces
     source: audacioustux/agents
 ---
@@ -34,6 +36,11 @@ Use for:
 Identify the main user goal, required screens, primary action, and expected completion state.
 
 Do not explore randomly first. Start with the intended task and note deviations.
+
+For a fresh review with a comparison, record current findings before reading
+old reports or detector output. Then revisit this target's earlier issues under
+matching conditions: fixed, partly fixed, still present or untested. A desktop
+fix doesn't clear an unvisited mobile dark state.
 
 ### 2. Capture baseline states
 
@@ -74,12 +81,22 @@ Use mouse and keyboard:
 - test Escape/back/cancel behavior,
 - confirm focus restoration.
 
-Address elements by role, accessible name, or a stable test id — never by
-position, nth-child, or generated class names. A positional selector keeps
-working while pointing at a different element after any reorder, so the
-walkthrough reports a pass for a control it never touched. If nothing stable
-can address an element, that is itself a finding: it usually means the control
-has no accessible name.
+For touch gestures, try the intended movement, a page scroll starting on the
+control and an interruption followed by another attempt without reloading.
+Use `building-accessible-interfaces` if installed for interruption cases;
+otherwise cancel mid-drag and check for a stray action or stuck control.
+Report the engine and input: a narrow viewport or mouse drag doesn't test
+touch, and a synthesized swipe doesn't verify a physical device.
+
+Address controls by role and accessible name or stable test id, never by
+position or generated class. After a reorder or redraw, find the item again
+by a distinguishing detail such as its order number, then locate the action
+inside it. Every row can legitimately say “Archive”. Stop on ambiguity.
+
+For a change meant to persist, verify a final response confirming the change
+for that item or read it back from the authoritative source. A toast, vanished
+row, optimistic cache or `202 Accepted` isn't proof. If you can't confirm the
+outcome, report it as unverified rather than repeating the action.
 
 ### 5. Check diagnostics
 
@@ -132,7 +149,8 @@ When browser tools are unavailable, provide this to the user:
 5. Submit invalid form data and check the first error focus/message.
 6. Type/filter quickly in dynamic panels and watch whether the shell jumps.
 7. Open DevTools and check console errors plus failed network requests.
-8. Confirm loading, empty, error, and success states.
+8. For custom touch gestures, try scrolling, interrupt a drag and try again without reloading.
+9. Confirm loading, empty, error and success states, including whether saved changes persist on the intended item.
 
 ## Anti-patterns
 

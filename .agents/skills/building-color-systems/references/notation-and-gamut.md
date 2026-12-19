@@ -1,4 +1,4 @@
-> Adapted from [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT), point-in-time snapshot. Upstream is authoritative for changes.
+> Adapted from [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT). Maintained independently in audacioustux/agents.
 
 # Color notation, conversion, and gamut
 
@@ -35,11 +35,12 @@ Bulk conversion is a migration, not cleanup - it shifts every rendered color by 
 
 ## Gamut
 
-Every sRGB color exists in the wider gamut most modern displays now support (commonly called P3), but not the reverse - the wider gamut covers roughly 50% more colors, which matters only for the most saturated values. A color at 60% of maximum vividness looks the same in both.
+Display P3 includes sRGB, not the reverse. On an sRGB display, distinguish two cases:
 
-A color more vivid than the display can render gets clipped, and clipping is not graceful - it flattens neighbouring ramp steps into one rendered color, so the top of a ramp can lose its distinctions on a narrower-gamut screen. Maximum vividness varies by hue and lightness; cyans top out far lower than reds and purples, so a clipping ramp clips at some steps and not others.
+- A supported P3 declaration that wins the cascade is gamut-mapped for display. Distinct steps can end up looking alike.
+- A P3 declaration **only inside** a nonmatching `@media (color-gamut: p3)` never enters the cascade. Without a base declaration, another style, inheritance or the initial value determines the result. There is no P3 value to map.
 
-The fix is to reduce vividness while holding hue and lightness constant. Generate ramps against sRGB unless the product is display-restricted, and add the wider gamut as a layered enhancement:
+To control the result, reduce chroma at each step's hue and lightness until it fits sRGB. Check the rendered distinctions, then layer in P3:
 
 ```css
 .accent {
@@ -53,9 +54,7 @@ The fix is to reduce vividness while holding hue and lightness constant. Generat
 }
 ```
 
-Order matters: the sRGB value comes first so every display gets something, and the wider-gamut rule overrides only where it will actually render. A wide-gamut color with no sRGB fallback does not degrade - it simply fails on displays that cannot show it.
-
-For a browser matrix predating support for a newer notation, the same layering works with a feature query instead of a media query:
+`color-gamut` tests the approximate gamut of the browser and output device. `@supports` tests support for the declaration instead. If older browsers don't recognize the notation, supply a value they understand:
 
 ```css
 .accent {
@@ -64,7 +63,7 @@ For a browser matrix predating support for a newer notation, the same layering w
 
 @supports (color: oklch(0 0 0)) {
   .accent {
-    background: oklch(0.62 0.19 259);
+    background: oklch(0.623083 0.188015 259.8145);
   }
 }
 ```

@@ -167,15 +167,37 @@ returning that type would need it.
 **`const fn` is a commitment.** Removing `const` breaks callers. Mark a public function
 `const` only if it will stay `const`.
 
-**Features are additive.** Cargo unifies features across the whole dependency graph, so
-any combination must compile and behave. Enabling a feature must not remove or change
-a public item. Use a `std` feature rather than a `no_std` one. A feature that adds enum
-variants needs that enum to be `#[non_exhaustive]`. Removing a feature, or moving
-existing code behind one, is a breaking change.
+**Features are additive.** Normal dependencies on the same package version can
+[enable features for one another](https://doc.rust-lang.org/cargo/reference/features.html#feature-unification).
+`default-features = false` does not veto another dependency’s request. Resolver 2
+and later separate build dependencies from normal ones and ignore inactive
+platform and dev dependencies for feature unification.
 
-**Edition and MSRV.** New crates use the latest stable edition; it costs downstream
-nothing. Declare `rust-version` when the crate is created, and keep it a few releases
-behind stable. Raising it is a minor-version change, not a major one.
+Design features to work together without breaking existing callers. Use a `std`
+feature rather than a `no_std` one. A feature that adds enum variants needs that
+enum to be `#[non_exhaustive]`. Removing a feature, or moving existing code behind
+one, is a breaking change.
+
+**Edition and MSRV.** Crates can use different editions, but the consumer’s
+compiler must support yours. [Edition 2024 requires Rust 1.85](https://doc.rust-lang.org/edition-guide/rust-2024/index.html).
+Declare `rust-version` and test that minimum. Cargo calls raising it
+[possibly breaking](https://doc.rust-lang.org/cargo/reference/semver.html#env-new-rust):
+a minor release is customary unless it would violate your support policy.
+[Resolver 3](https://doc.rust-lang.org/cargo/reference/resolver.html#resolver-versions)
+(set explicitly under `[workspace]` for a virtual workspace) prefers compatible
+dependencies by default; it can still select an incompatible one.
+
+**Check public `impl Trait` returns on an edition change.** A free function
+returning an owned iterator can start capturing an input lifetime in 2024 even
+if its body is unchanged. A caller that drops the input before using the iterator
+can then stop compiling. [Capturing more is breaking](https://doc.rust-lang.org/cargo/reference/semver.html#generic-rpit-capture).
+Preserve the old contract with a [precise capture bound](https://doc.rust-lang.org/reference/types/impl-trait.html#precise-capturing):
+`+ use<>` for no generics captured, `+ use<T>` to keep just `T`. Include all
+in-scope type and const parameters and lifetimes used in other return bounds,
+lifetimes first. An argument written as `impl Trait` introduces an anonymous
+parameter that can't be listed. Naming it as a generic permits precise capture
+but can break callers that supply explicit type arguments. Check downstream
+calls before changing the signature.
 
 ## Construction
 
@@ -207,8 +229,11 @@ clock.
   takes that capability as input, or holds a private enum of `Real` and (behind a
   feature) `Mock`. `Library::new_mocked() -> (Library, MockCtrl)` returns the
   controller, so two instances never share one by accident.
-- **Test utilities behind one feature**, conventionally `test-util`. That covers
-  mocks, fake data, and any bypass of a safety check.
+- **Test utilities are public API if exposed through a feature.** `test-util` can
+  add fixtures or a fake reader, but a production build can enable it too. Never
+  expose a way around an invariant. For a parser, offer malformed bytes for tests
+  to reject, not a constructor that labels them valid. Keep unit-test-only
+  helpers private under `#[cfg(test)]`.
 - **No statics for state whose consistency matters.** Two semver-incompatible versions
   of your crate in one graph means two copies of every static, silently. A static used
   only as a cache is fine.

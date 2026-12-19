@@ -24,11 +24,11 @@ You write test cases (pressure scenarios with subagents), watch them fail (basel
 
 This skill covers writing. The testing half — running the baseline, pressure-testing, closing loopholes — is the `testing-skills` skill.
 
-**Core principle:** a skill you did not watch an agent fail without is a guess. `testing-skills` owns that argument and the procedure for acting on it; this skill assumes you accept it.
+**Core principle:** identify a failure before writing a rule. Use `testing-skills` for the baseline and acceptance procedure. If unavailable, compare edits with the shipped skill, new skills with their absence, and test discovery separately from the work produced.
 
 **Assumed background:** the `test-driven-development` skill, if installed. That skill defines the fundamental RED-GREEN-REFACTOR cycle. This skill adapts TDD to documentation.
 
-**Official guidance:** For Anthropic's official skill authoring best practices, see references/anthropic-best-practices.md. This document provides additional patterns and guidelines that complement the TDD-focused approach in this skill.
+For authoring examples, see the [bundled Anthropic guide](references/anthropic-best-practices.md). It's a snapshot, not the format specification. Check [Anthropic's current guidance](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) for Claude-specific restrictions.
 
 ## What is a Skill?
 
@@ -44,7 +44,7 @@ A **skill** is a reference guide for proven techniques, patterns, or tools. Skil
 |-------------|----------------|
 | **Test case** | Pressure scenario with subagent |
 | **Production code** | Skill document (SKILL.md) |
-| **Test fails (RED)** | Agent violates rule without skill (baseline) |
+| **Test fails (RED)** | Baseline reproduces the failure |
 | **Test passes (GREEN)** | Agent complies with skill present |
 | **Refactor** | Close loopholes while maintaining compliance |
 | **Write test first** | Run baseline scenario BEFORE writing skill |
@@ -133,20 +133,16 @@ vendored skill runs with the same permissions as one you wrote.
 
 ## SKILL.md Structure
 
-**Frontmatter (YAML):**
-- Two required fields: `name` and `description` (see [agentskills.io/specification](https://agentskills.io/specification) for all supported fields)
-- `name` max 64 characters; `description` max 1024. The limits are per field, not a budget for the whole block.
-- `name`: Use letters, numbers, and hyphens only (no parentheses, special chars)
-- `description`: Third-person, describes ONLY when to use (NOT what it does)
-  - Open with the trigger: "Use when..." normally, or "Use before..." when the skill runs ahead of its trigger rather than in response to it
-  - Include specific symptoms, situations, and contexts
-  - **NEVER summarize the skill's process or workflow** (see CSO section for why)
-  - Keep under 500 characters if possible
+**Required YAML fields** ([Agent Skills specification](https://agentskills.io/specification)):
+- `name`: match the enclosing directory exactly. Use 1–64 characters: lowercase letters and digits, with single hyphens allowed between groups. No leading, trailing or doubled hyphen.
+- `description`: a nonblank string of 1–1024 characters. The specification recommends describing both the capability and when it applies.
+
+**House style:** Name the task in the trigger, not the steps to perform it. Use third person and open with “Use when…” or, for a prerequisite, “Use before…”. See [discovery and triggers](references/discovery-and-triggers.md) for examples.
 
 ```markdown
 ---
-name: Skill-Name-With-Hyphens
-description: Use when [specific triggering conditions and symptoms]
+name: checking-release-notes
+description: Use before publishing release notes to find changes missing from the draft.
 ---
 
 # Skill Name
@@ -217,18 +213,14 @@ has already run the command has passed the point the warning was for.
 
 Each rule lives in exactly one skill. Siblings point at the owner by name rather than restating it, because a rule stated twice drifts in one place and goes stale in the other. When a concern crosses domains, keep the rule with its owner and let the other skill state only the handoff.
 
-## Claude Search Optimization (CSO)
-
-How to make a skill findable: naming, description keywords, and trigger phrasing. See `references/discovery-and-triggers.md`.
-
 ## Maintaining a skill after it ships
 
 Skills drift in ways authoring rules do not cover: an extraction breaks the
 pointer it was meant to follow, a limit gets corrected in the prose and not the
 checklist, a citation resolves but carries nothing the reader can use. Six such
 patterns, each with the instance that produced it and the check that catches it,
-are in `references/corpus-defect-patterns.md`. Read it before splitting a skill
-or moving content into `references/`.
+are in [corpus defect patterns](references/corpus-defect-patterns.md). Read it
+before splitting a skill or moving content into `references/`.
 
 ## Flowchart Usage
 
@@ -291,7 +283,7 @@ uses:
     source: audacioustux/agents
 ```
 
-`uses:` records where a referenced skill comes from so it can be resolved or fetched. The installer ignores unknown frontmatter keys — it reads only `name` and `description` — so this block is for the agent and for humans wiring skills together, not for tooling that will act on it automatically.
+`uses:` is this repository's extension. Record each sibling's name and actual source here; it does not install anything. Don't assume other tools ignore extra fields: the [Agent Skills reference validator](https://github.com/agentskills/agentskills/blob/main/skills-ref/src/skills_ref/validator.py) rejects unknown top-level keys, including `uses:`.
 
 The body carries the actual behaviour:
 
@@ -327,6 +319,8 @@ pptx/
 ```
 When: Reference material too large for inline
 
+Link each companion directly from `SKILL.md` and say when to use it. Resolve bundled paths from the directory containing `SKILL.md`, not the caller's project. For [bundled scripts](https://agentskills.io/skill-creation/using-scripts), name the interpreter, e.g. `bash scripts/check.sh` from the skill root. A packaged copy may have lost its executable bit.
+
 ## Anti-patterns
 
 ### ❌ Narrative Example
@@ -352,15 +346,10 @@ helper1, helper2, step3, pattern4
 
 **Track every checklist item below in a durable record, not in memory.** A todo tool where one exists, a file where none does — the requirement is that an interrupted session can see what is left.
 
-**RED Phase - Write Failing Test:** run the RED checklist in `testing-skills`
-(`testing-skills/references/testing-with-subagents.md`). It owns the procedure;
-do not work from a copy.
+**RED Phase - Write Failing Test:** use the baseline in `testing-skills` if installed, otherwise the comparison in [Overview](#overview). For discipline skills, the pressure checklist lives in `testing-skills/references/testing-with-subagents.md`.
 
 **GREEN Phase - Write Minimal Skill:**
-- [ ] Name uses only letters, numbers, hyphens (no parentheses/special chars)
-- [ ] YAML frontmatter with required `name` (max 64 chars) and `description` (max 1024 chars) fields; see [spec](https://agentskills.io/specification)
-- [ ] Description opens with the trigger, normally "Use when..." and "Use before..." where the skill runs ahead of the trigger rather than in response to it
-- [ ] Description written in third person
+- [ ] Check both required fields against [SKILL.md Structure](#skillmd-structure), including directory match, name syntax, field lengths and trigger wording
 - [ ] Keywords throughout for search (errors, symptoms, tools)
 - [ ] Clear overview with core principle
 - [ ] Address specific baseline failures identified in RED
@@ -368,9 +357,7 @@ do not work from a copy.
 - [ ] One excellent example (not multi-language)
 - [ ] Run scenarios WITH skill - verify agents now comply
 
-**REFACTOR Phase - Close Loopholes:** run the REFACTOR checklist in
-`testing-skills`. It carries requirements this page does not repeat, including
-updating the description with violation symptoms and meta-testing for clarity.
+**REFACTOR Phase - Close Loopholes:** follow `testing-skills` if available; otherwise address the observed failure and repeat the comparison with a fresh case.
 
 **Quality Checks:**
 - [ ] Small flowchart only if decision non-obvious
@@ -378,7 +365,7 @@ updating the description with violation symptoms and meta-testing for clarity.
 - [ ] Common mistakes as a two-column table, left column an observable symptom
 - [ ] Calibration stated: which values are exact, what counts as a finding
 - [ ] No narrative storytelling
-- [ ] Supporting files only for tools or heavy reference
+- [ ] Every companion has a working link or invocation from `SKILL.md` and a reason to load it
 
 **Deployment:**
 - [ ] Commit the skill to this repo

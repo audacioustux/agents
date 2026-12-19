@@ -1,8 +1,12 @@
 ---
 name: requesting-code-review
-description: Use when a task or feature is complete and before merging — dispatches a code-reviewer subagent with purpose-built context, rather than reviewing the work yourself.
+description: Use when a completed task, feature or branch needs independent code review, including before merge. Not for responding to feedback already received.
 uses:
   - name: weighing-quality-dimensions
+    source: audacioustux/agents
+  - name: verifying-before-completion
+    source: audacioustux/agents
+  - name: receiving-code-review
     source: audacioustux/agents
 ---
 
@@ -15,7 +19,7 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 ## When to Request Review
 
 **Mandatory:**
-- After each task in subagent-driven development
+- After each task in a delegated plan (the executor's independent task review counts; don't dispatch a duplicate)
 - After completing major feature
 - Before merge to main
 
@@ -26,19 +30,18 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 
 ## How to Request
 
-**1. Get git SHAs:**
-
-Before dispatching the implementer:
+**1. Pin the review range.** Record the full base **in the implementation checkout**, before dispatch. Have the implementer return the full commit ID at delivery (`delivered_tip`), then resolve that ID, not whatever `HEAD` names later.
 
 ```bash
-BASE_SHA=$(git rev-parse HEAD)
+# Before dispatch
+BASE_SHA=$(git -C "${worktree:?}" rev-parse --verify 'HEAD^{commit}')
+# After delivery
+HEAD_SHA=$(git -C "${worktree:?}" rev-parse --verify --end-of-options "${delivered_tip:?}^{commit}")
 ```
 
-After the work has landed, and not before:
+Save each result across calls. Stop on resolution errors or unexpected scope. Check ancestry and the actual changes between the IDs. For an existing PR, use its agreed review boundaries. A verdict covers only the submitted snapshot, not later commits.
 
-```bash
-HEAD_SHA=$(git rev-parse HEAD)
-```
+Uncommitted work isn't in that range. For a snapshot review, supply a frozen patch against the recorded base including intended new files, clearly labeled in place of the Git range. Never approve an empty diff or stage or commit just to request review.
 
 Record the base before dispatching, not after. `HEAD~1` is wrong for anything
 that landed as more than one commit: it reviews the last commit and silently
@@ -50,12 +53,13 @@ the reviewer a narrower diff with no indication anything is missing.
 
 Dispatch a general-purpose subagent, filling the template at `prompts/code-reviewer.md`. Where subagents are unavailable, the template is still the brief — hand it to a person, or to a second session.
 
+Send a read-only review brief with the full IDs and existing check evidence. Use `verifying-before-completion` if available; otherwise match the original output to the exact candidate, command and inputs. Mark gaps rather than asking the reviewer to repeat tests. Give each reviewer the full assigned scope; reviewers don't recruit more reviewers.
+
 **Order the change for reading, not for the file tree.** Alphabetical order puts
 a generated file above the one behavior actually changed in. Lead with core
 logic — new behavior, algorithm and state changes, API surface — then the wiring
-that connects it, then mechanical churn (renames, imports, formatting,
-generated output) as a list of filenames rather than diffs. Attention is
-freshest at the top; spend it on the part that can be wrong.
+that connects it. List mechanical churn last in the overview, but keep the full
+diff accessible. Generated expectations can change what counts as a pass.
 
 Where a core change is dense — nested conditions, a state machine, retry and
 backoff — put a few lines of pseudocode beside it, stripped of syntax and error
@@ -66,46 +70,29 @@ a second description of itself.
 **Have the reviewer sweep the quality dimensions.** For a change that makes a technical decision, point the reviewer at the `weighing-quality-dimensions` skill if available, which owns the sweep; otherwise ask it to report each quality the change makes worse without saying so.
 
 **Placeholders:**
-- `{DESCRIPTION}` - Brief summary of what you built
-- `{PLAN_OR_REQUIREMENTS}` - What it should do
+- `{DESCRIPTION}` - Neutral task summary from the requirements; label any implementation claims as unverified
+- `{PLAN_OR_REQUIREMENTS}` - Requirements text or a revision-pinned reference
 - `{BASE_SHA}` - Starting commit
-- `{HEAD_SHA}` - Ending commit
+- `{HEAD_SHA}` or `{PATCH}` - Delivered commit or frozen patch with its identifier
+- `{VERIFICATION}` - Check evidence (or what is missing)
 
-**3. Act on feedback:**
-- Fix Critical issues immediately
-- Fix Important issues before proceeding
-- Note Minor issues for later
-- Push back if reviewer is wrong (with reasoning)
+**3. Adjudicate before assigning fixes.** Use `receiving-code-review` if available;
+otherwise check each claim against the requirements, base and candidate. Keep
+its source and what confirms it, disproves it or would settle it. Only then
+group findings with the same cause, preserving distinct triggers. Two reports
+on one line can be about different callers, only one of which reaches the bug.
+
+Check the assessment as well as the issues. Missing evidence for a required
+check on this candidate blocks approval even if the reviewer says yes. Resolve
+the evidence gap before counting the review complete; don't invent a code defect.
+
+Set priority by verified impact, not labels or votes. Keep unrelated existing
+issues separate; a new path to an old bug *is* a regression. Fix Critical issues
+immediately and Important ones before proceeding. Record Minor ones for later.
 
 ## Example
 
-```
-[Before starting Task 2]
-
-BASE_SHA=$(git rev-parse HEAD)        # a7981ec — recorded up front
-
-[Task 2 lands as three commits: Add verification function]
-
-You: Let me request code review before proceeding.
-
-HEAD_SHA=$(git rev-parse HEAD)        # 3df7661
-
-[Dispatch code reviewer subagent]
-  DESCRIPTION: Added verifyIndex() and repairIndex() with 4 issue types
-  PLAN_OR_REQUIREMENTS: Task 2 from docs/plans/deployment-plan.md
-  BASE_SHA: a7981ec
-  HEAD_SHA: 3df7661
-
-[Subagent returns]:
-  Strengths: Clean architecture, real tests
-  Issues:
-    Important: Missing progress indicators
-    Minor: Magic number (100) for reporting interval
-  Assessment: Ready to proceed
-
-You: [Fix progress indicators]
-[Continue to Task 3]
-```
+Task 2 adds `verifyIndex()` and `repairIndex()` in three commits. Send the saved pre-task base and the third commit, even if Task 3 has already moved the branch. Include the version of the deployment plan that governed Task 2 and the index-check log for that revision. A passing run on the later branch answers a different question.
 
 ## Integration with Workflows
 
@@ -146,19 +133,17 @@ loop like any other finding.
 **When earlier findings already exist:**
 
 A reviewer that reads prior comments first anchors on them and returns a verdict on
-someone else's list. Have it complete its own pass, then read what came before, then
-fold in what it missed and attribute it.
+someone else's list. Withhold earlier verdicts and findings from the first
+brief. Only after the independent assessment returns, send them in a follow-up
+for reconciliation. If follow-up isn't possible, reconcile them yourself and
+attribute each claim.
 
 A fix-round re-review inside a task loop is the one deliberate exception, and it
 is narrow: its job is to verdict each open finding addressed or not, plus catch
-new breakage inside the fix diff itself. Give it the list, and bound it to that
+new breakage caused by the fix, including in callers. Give it the list, and bound it to that
 diff. Anywhere else — a re-review of the whole change after fixes, a second
 opinion, a final pass before merge — point it at the current state rather than
 the earlier verdict, or it grades the diff against a list instead of the code.
-
-That independence is also what makes agreement informative: a finding two reviewers
-reach separately is worth more than one raised twice, and worth far more than one
-echoed after reading the other's report. Order the fixes by that weight.
 
 ## Red Flags
 

@@ -1,7 +1,9 @@
 ---
 name: following-repo-ui-conventions
-description: Use when building, modifying, or reviewing repository-owned frontend UI. Enforces predictable, calm, accessible, responsive, theme-safe interfaces without depending on a specific framework, language, component library, or visual style.
+description: Use when building, changing or reviewing frontend UI against a repository's established patterns, including when a house convention conflicts with accessibility or what users need to accomplish.
 uses:
+  - name: designing-visual-direction
+    source: audacioustux/agents
   - name: refining-typography
     source: audacioustux/agents
   - name: building-color-systems
@@ -20,25 +22,20 @@ uses:
 
 ## Role
 
-Act as the first-pass and final-pass guardian for repository-owned user interfaces.
+**Explicit repository guidance outranks sibling defaults, not accessibility requirements.** When a convention blocks access, name who is affected and fix the barrier within the authorized scope. If a written rule blocks another user task, recommend the smallest exception and identify the rule; change it only with authorization. Verify the affected path. A keyboard-accessible form that discards work users need to retain still fails. A different aesthetic preference isn't a reason for an exception.
 
-Prioritize:
+Among solutions that work, follow explicit repository guidance first, then the nearest comparable screens, shared components, tokens and themes. Use established usability and web standards to fill gaps. Don't introduce a second design system, framework pattern or styling stack to solve a local problem.
 
-1. the repository's explicit UI conventions,
-2. existing components, tokens, themes, and styling patterns,
-3. universal accessibility, usability, and web-quality standards,
-4. broad UX principles only when they clarify a concrete product decision.
+For a new or deliberately replaced visual identity, use `designing-visual-direction` if available; otherwise choose a direction from the brief and the product's constraints. Judging how a render looks belongs to `critiquing-visual-design`; without it, distinguish visible harm from taste.
 
-Do not invent a new design system, visual style, framework pattern, or styling stack unless the user explicitly asks for one.
-
-Repository conventions outrank every rule in a sibling skill. Within them, `refining-typography` owns text rendering, `building-color-systems` owns palette construction and contrast measurement, `writing-interface-copy` owns user-facing wording, `building-responsive-layouts` owns adaptation and direction, `building-accessible-interfaces` owns semantics, keyboard, and focus, and `critiquing-visual-design` owns the judgement of whether a visual choice is a defect or taste. Where those skills are not installed, apply the rule here and note the gap.
+For implementation details, `refining-typography` owns text rendering, `writing-interface-copy` owns wording and `building-responsive-layouts` owns layout adaptation and direction. Where an owner is unavailable, compare with the nearest working example and check the task directly.
 
 ## When to use
 
 Use for:
 
 - new screens, components, forms, dialogs, drawers, navigation, headers, filters, search, checkout, account, onboarding, dashboard, admin, or settings UI
-- visual/UX reviews of code or screenshots
+- checking code or screenshots against a specific repository convention
 - dark/light theme checks
 - PR review comments involving UI behavior, styling drift, accessibility, or layout resilience
 - converting loose product requirements into implementation-ready UI rules
@@ -62,13 +59,10 @@ Use for:
 ### Accessibility by default
 
 Semantics, keyboard reach, focus behaviour, accessible names, and whether a state may
-be carried by colour belong to `building-accessible-interfaces`. Contrast measurement
-and its thresholds belong to `building-color-systems`. Apply them from there, and
-where neither is installed, hold the line at WCAG AA and note the gap.
-
-What this skill adds is precedence: an accessibility rule outranks a repository
-convention that contradicts it. A house pattern is not a reason to ship an
-unreachable control.
+be carried by colour belong to `building-accessible-interfaces`. Palette construction,
+contrast measurement and its thresholds belong to `building-color-systems`. Use each
+where installed; for a missing owner, check the relevant WCAG AA criteria directly
+and note any gap.
 
 ### Theme safety
 

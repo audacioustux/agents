@@ -1,4 +1,4 @@
-> Adapted from [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT), point-in-time snapshot. Upstream is authoritative for changes.
+> Adapted from [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT). Maintained independently in audacioustux/agents.
 
 # Ramp step to role mapping
 

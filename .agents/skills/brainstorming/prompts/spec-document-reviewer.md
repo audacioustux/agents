@@ -4,7 +4,7 @@ Use this template when dispatching a spec document reviewer subagent.
 
 **Purpose:** Verify the spec is complete, consistent, and ready for implementation planning.
 
-**Dispatch after:** Spec document is written to docs/designs/
+**Dispatch after:** The spec is written. Pass its actual path as `SPEC_FILE_PATH`.
 
 ```
 Task tool (general-purpose):

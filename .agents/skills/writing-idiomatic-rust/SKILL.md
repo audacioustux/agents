@@ -1,6 +1,6 @@
 ---
 name: writing-idiomatic-rust
-description: Use when writing or reviewing Rust — choosing between borrowing and owning at an API boundary, reaching for `Rc` or `Arc`, deciding whether a clone is paying for itself, converting between integer types, choosing an iterator chain or a loop, or picking static or dynamic dispatch.
+description: Use when writing or reviewing Rust — choosing between borrowing and owning at an API boundary, reaching for `Rc` or `Arc`, deciding whether a clone is paying for itself, checking integer casts or arithmetic overflow in debug and release builds, choosing an iterator chain or a loop, or picking static or dynamic dispatch.
 uses:
   - name: handling-rust-errors
     source: audacioustux/agents
@@ -125,12 +125,16 @@ and usually indicates the loop is holding a borrow it could have taken once outs
 
 ## Integers: overflow and casts
 
-Integer overflow panics in a debug build and silently wraps in release, with default
-profiles. Code that overflows therefore behaves differently in the two builds, and
-tests run in debug never see the release behaviour. Where overflow is possible, say
-which behaviour you mean: `checked_*` for an `Option`, `wrapping_*` or `Wrapping` for
-modular arithmetic, `saturating_*` or `Saturating` to clamp, or a range check before
-the operation.
+With [Cargo’s default profiles](https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles),
+runtime integer overflow in `+`, `-` and `*` panics in dev and wraps in release.
+**Division and remainder can panic in both.** Even with overflow checks off,
+`/` and `%` panic on zero divisors and on [signed `MIN` with `-1`](https://doc.rust-lang.org/reference/expressions/operator-expr.html#overflow).
+That includes division inside a hand-written overflow check.
+
+Choose the behaviour explicitly: `checked_*` for an `Option` (`checked_div` and
+`checked_rem` reject both cases), `wrapping_*` or `Wrapping` for modular
+arithmetic, `saturating_*` or `Saturating` to clamp. Wrapping does not make
+division by zero valid.
 
 `as` between numeric types never fails. It truncates, flips sign, or rounds
 silently. Use `From`/`Into` for conversions that cannot lose information, and

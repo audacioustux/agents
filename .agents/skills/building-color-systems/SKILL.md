@@ -53,7 +53,7 @@ Measure a foreground against the background it actually renders on - including o
 
 ## Dark mode is not a mechanical inversion
 
-Reversing the light palette is a starting point, not the output. Vividness usually needs to come down (confident on white reads as neon on near-black), the dark end needs more separation, and every pair needs rechecking - contrast is asymmetric, so a light pass can fail reversed.
+Reversing the light palette is a starting point, not the output. Vividness usually needs to come down (confident on white reads as neon on near-black) and the dark end needs more separation. Swapping the same two opaque colours preserves their WCAG ratio, but changing the surfaces or opacity can change the pair. Recheck each theme.
 
 Declare the document's color scheme so the browser themes what you do not paint: scrollbars, form controls, and the native select popup. Without it a dark page keeps light scrollbars and unreadable native menus, and no token audit catches it because no token is involved.
 
@@ -61,7 +61,7 @@ Elevation changes hands in dark mode. A shadow reads as depth by darkening what 
 
 ## Gamut and interpolation
 
-Generate ramps against sRGB unless display-restricted, and layer P3 as an enhancement: sRGB first, override inside a P3 media query, so every display gets something. A P3 color with no sRGB fallback fails outright.
+Prefer an sRGB base for broad support. A P3 declaration alone isn't evidence of a rendering failure. Check for a missing style, merged ramp steps or a failing pair on the narrower display. See `references/notation-and-gamut.md`.
 
 Interpolation space is a look, not a correctness setting. An even, perceptually uniform space is the default for gradients, holding brightness steady. A polar space suits a two-hue gradient that goes grey in the middle. Plain sRGB darkens and mutes the midpoint, which is what most interfaces already have.
 
@@ -81,7 +81,7 @@ Perceived lightness must move in one direction across a gradient's stops. A stop
 | `--color-primary` means the brand, `--color-text-primary` means body text | Reserve one word for the brand; `primary` means "most prominent in its group" |
 | `prefers-color-scheme` sets some tokens, a class sets others | Pick one switching mechanism throughout |
 | Contrast fixed by changing hue | Change lightness - the channel contrast responds to |
-| P3 color declared with no sRGB fallback | Declare sRGB first, override only where P3 renders |
+| P3 steps merge on an sRGB display | Choose distinct sRGB steps and override them on wider-gamut displays |
 | Same saturation number copied across hues | Match the proportion of each hue's own peak vividness |
 | Dark mode built by flipping light values mechanically | Reverse as a start, reduce vividness, widen the dark end, remeasure |
 | A ramp step generated that no role consumes | Drop it; add it back only when a role needs it |

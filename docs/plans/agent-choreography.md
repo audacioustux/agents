@@ -1,9 +1,23 @@
 # Plan: agents that choreograph delivery over anydrop
 
-Status: proposal, for the owner's review, and on trial. The skill it proposes,
+Status: proposal, for the owner's review; the trial is stopped. The skill it proposes,
 [`choreographing-agent-delivery`](../../.agents/skills/choreographing-agent-delivery/SKILL.md), is pressure-tested
 (below). The owner chose a phase 0 trial on F4a (17 Dec, 20:58Z); its brief is anydrop's `docs/plan/f4a-listen.md`
 and the steward's log is the project's `choreography-trial/f4a/log.md`. No code is built for it.
+
+Stopped 19 Dec 18:00Z, in the owner's words: "stop everything at a stable state, so that we can move the whole
+development workflow to another place". At the stop:
+
+- **F4a.1** is on anydrop's main, accepted by both model families at its rebased sha (2b25d254).
+- **F4a.2, F4a.3 and the release** sit on `relay/f4a-*` branches, none on main. The F4a builder seat drove them after
+  18 Dec 02:00Z, without the steward.
+- **What the trial taught:** four lessons, three of them now in the skill (3f588c6, 533579e):
+  - a brief is read before it is ruled on;
+  - a test that did not compile is not red-first evidence;
+  - a verdict names the sha its checkout read;
+  - the other family found a gap the same family accepted.
+- **Relay** anchors every job's base and review sha, in its briefs at least (`relay-base-pin` was building on
+  18 Dec).
 
 The owner, 17 Dec 2026:
 

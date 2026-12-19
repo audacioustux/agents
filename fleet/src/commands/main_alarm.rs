@@ -22,8 +22,7 @@ pub fn gated(ctx: &Ctx, project: &str, commit: &str) -> Result<ExitCode> {
 pub fn watch_main(ctx: &Ctx) -> Result<ExitCode> {
     let mut raised = false;
     for p in ctx.config.active() {
-        let Some(local) = &p.project.local else { continue };
-        let out = system::ls_remote_main(&expand(local, &ctx.home))?;
+        let out = system::ls_remote_main(&expand(p.local, &ctx.home))?;
         let listing = String::from_utf8_lossy(&out.stdout);
         let Some(tip) = mainwatch::tip_from_ls_remote(&listing) else {
             eprintln!(

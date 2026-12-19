@@ -14,7 +14,9 @@ described once.
 | For | a second opinion, a plan review, a diff review | a task to run unattended |
 | Runs | now, in your environment and account | when an account has room, in bubblewrap |
 | Writes | nothing (read-only contract) | its own clone and branch `relay/<name>` |
-| Needs | the harness CLI | a `relay.toml` ([relay/README.md](../../../relay/README.md)) |
+| Needs | the harness CLI | a `relay.toml` (see the matching Relay manual below) |
+
+The manual is `relay/README.md` in [audacioustux/agents](https://github.com/audacioustux/agents) at the revision used to build the CLI, **not** a path relative to an installed skill. Without a checkout, open that file at the build commit on GitHub. If the revision is unknown, identify it before relying on version-specific configuration; don't assume the default branch matches.
 
 Install once, from a checkout of this repository: `cargo install --path relay --locked`
 (into `~/.cargo/bin`; add `--root ~/.local` for `~/.local/bin`). Reinstall the same
@@ -184,7 +186,7 @@ stopped, `disk: clone 52G over 40G`, and `queue resume` goes on after cleanup.
 `relay land gc --dry-run` says what it would do; `land gc` exits 4 when another pass is running. Details: README, Disk.
 
 The brief is the session's only context. See
-[relay/README.md](../../../relay/README.md) for accounts, quota, the sandbox
+`relay/README.md` at the CLI revision for accounts, quota, the sandbox
 and moving sessions between accounts.
 
 ## Adding a harness

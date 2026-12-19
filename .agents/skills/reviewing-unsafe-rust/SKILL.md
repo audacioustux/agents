@@ -102,8 +102,14 @@ The compiler derives these automatically wherever it can, so writing one by hand
 overriding a decision it declined to make, and the reason belongs in a comment beside
 it.
 
-Reading a union field asserts that the field last written is the field being read.
-Nothing tracks that; the code has to.
+[Rust unions](https://doc.rust-lang.org/reference/items/unions.html#reading-and-writing-union-fields)
+have no active field. For each `unsafe` read, prove that the storage at the field’s
+offset holds a valid value of the type **read**. Check the layout and which bytes
+that type requires initialised. A short write can leave bytes untouched, and a
+struct’s [padding](https://doc.rust-lang.org/std/mem/union.MaybeUninit.html#initializing-a-struct-field-by-field)
+can become uninitialised on copy. Neither supplies evidence for a `[u8; N]` read.
+In a `#[repr(C)]` union both fields start at offset zero: writing `1u8` then reading
+`bool` is valid; writing `2u8` then reading `bool` is undefined behaviour.
 
 ## Safe abstractions
 

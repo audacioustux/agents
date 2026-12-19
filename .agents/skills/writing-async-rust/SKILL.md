@@ -1,6 +1,6 @@
 ---
 name: writing-async-rust
-description: Use when writing or reviewing async Rust — deciding what happens when a future is dropped mid-await, holding state or locks across await points, choosing between concurrency and parallelism, or diagnosing a task that stalls the runtime. Separates language-level guarantees from runtime-specific behaviour that differs between tokio, async-std, and smol.
+description: Use when writing or reviewing async Rust — cancellation in `select!` or `timeout`, task handles, Tokio `spawn_blocking`, locks across await points, concurrency versus parallelism, or a stalled runtime.
 uses:
   - name: writing-idiomatic-rust
     source: audacioustux/agents
@@ -12,17 +12,13 @@ uses:
 
 ## Overview
 
-An async function is a state machine that can be abandoned between any two await
-points. Most async defects come from code written as though it cannot be.
+An `async fn` returns a future. Its body runs only when polled, and it can be
+dropped before the first poll or while suspended. An `.await` suspends only if
+the awaited future returns `Pending`.
 
-The compiler enforces almost none of this. It will not tell you that dropping a future
-loses data, that a lock is held across an await, or that a blocking call has stalled
-every other task on the thread.
-
-Two layers are in play throughout, and confusing them is its own bug source. Futures
-are lazy and cancel-by-drop at the language level, true under any executor. Task
-handles, `select!`, and the offload APIs belong to a runtime, and the runtimes
-disagree — sometimes in opposite directions. Claims below are marked where it matters.
+Distinguish the [future](https://doc.rust-lang.org/std/future/trait.Future.html#runtime-characteristics)
+you poll from the work it represents. It might just wait for a task running
+elsewhere. What happens to that task depends on the runtime and the handle.
 Runtime specifics are as of tokio 1.53, async-std 1.13, smol 2.0.
 
 ## When to use
@@ -39,38 +35,27 @@ to `handling-rust-errors`.
 
 ## Cancellation is the default, not the exception
 
-A future does nothing until polled — std states futures "are inert; they must be
-actively `poll`ed" — and stops existing when dropped. Cancellation in Rust is that
-drop: a timeout, a race, a losing select arm, and an aborted task all cancel by
-dropping the future mid-execution. This part is language-level and holds under any
-executor. The one caveat is that a leaked future is never dropped, so `mem::forget`
-and reference cycles defeat drop-based cleanup.
+Ask what gets dropped, what has already happened, and what cleanup still runs.
+Dropping a pending future stops further polls of it. It does not roll back effects
+or guarantee that a remote operation stops. Put synchronous cleanup in a guard’s
+`Drop`, not after an await that may never return. Leaks bypass `Drop`.
 
-So the question for any await point is: if the future is dropped here, what has
-already happened and what never will? Everything before the await has run. Everything
-after it may never run. Cleanup written after an await is cleanup that is not
-guaranteed.
+In a [`tokio::select!`](https://docs.rs/tokio/1.53.0/tokio/macro.select.html#cancellation-safety)
+loop, can you drop and recreate a pending operation without losing progress?
+Check the specific API. A losing branch drops what it owns; if it only borrows a
+future, the future survives.
 
-"Cancellation safety" is tokio's term, defined on its `select!` documentation; std and
-futures-rs do not use it. The idea generalises: an operation is cancel-safe when
-dropping it mid-flight leaves no observable trace — either it completed or it did not
-happen. The concrete per-API verdicts are tokio's own, about tokio's APIs, and they do
-not transfer to another runtime's I/O traits by assumption.
+- Tokio’s `AsyncReadExt::read` is cancel-safe: dropping it while pending consumes
+  no bytes. `read_exact` may already have filled part of the caller’s buffer.
+  Restarting loses the offset and can overwrite those bytes.
+- [`read_to_end`](https://docs.rs/tokio/1.53.0/src/tokio/io/util/read_to_end.rs.html)
+  can leave bytes appended to the caller’s `Vec`. A new call counts
+  only what it appends, not the earlier progress. Neither it nor `read_exact` is
+  cancel-safe.
 
-The shape to internalise is where the partial result lives. Under tokio,
-`AsyncReadExt::read` is documented cancel safe because a cancelled read guarantees no
-data was read; `read_exact` and `read_to_end` are not, because bytes already consumed
-from the socket live in the future and die with it. That is data loss with no error
-and no panic.
-
-This matters most in a `select!`, whose losing branches are dropped when the macro
-returns — both `tokio::select!` and `futures::select!` do this, though they differ in
-detail. A select in a loop over a non-cancel-safe operation silently discards work on
-every pass. Where an operation is not cancel-safe, hold it outside the loop so it is
-polled to completion rather than recreated and dropped.
-
-Where cleanup must happen regardless, it belongs in a guard whose `Drop` runs on the
-abandoned path, not in code after the await.
+If progress matters, create the future outside the loop, pin it if needed and
+select on `&mut` until it completes. Then exit the loop or replace the completed
+future. Alternatively, keep the offset yourself and use `read`.
 
 ## State held across an await
 
@@ -154,54 +139,59 @@ depend on it; only fairness does.
 
 ## Concurrency is not parallelism
 
-Awaiting futures one after another runs them sequentially, whatever their type. Two
-awaits in a row are two waits in a row.
+Ask **who polls the work**. With two fresh `async fn` futures, `a.await; b.await;`
+leaves `b` unpolled until `a` finishes. To overlap them, `tokio::join!` polls both
+on the same task — concurrent, not parallel. Use `select!` for a race or a bounded
+stream for many operations.
 
-To overlap them, hand them to something that polls them together — a join for "all
-must finish", a select for "first one wins", a bounded stream when there are many. A
-loop that awaits each item in turn is sequential no matter how async it looks, and
-this is the most common reason async code is no faster than the blocking version it
-replaced.
+With two [`tokio::spawn`](https://docs.rs/tokio/1.53.0/tokio/task/fn.spawn.html)
+calls before either await, both tasks are already scheduled. Awaiting their
+`JoinHandle`s in sequence orders **result collection**, not execution. The tasks
+can overlap, even on one thread; parallel execution needs multiple workers and
+is not guaranteed. Spawning and immediately awaiting each task inside a loop
+still serialises the work.
 
 Unbounded concurrency is the opposite failure. Spawning one task per item in an
 unbounded input is a resource exhaustion path; bound it explicitly.
 
 ## Task lifetime
 
-Dropping a task handle does opposite things depending on the runtime, so this is the
-one place a habit carried between codebases silently breaks. Under tokio and
-async-std, dropping the handle detaches: the task keeps running and its result is
-discarded. Under smol and anything else built on `async-task`, dropping the handle
-**cancels** the task — it is marked `#[must_use]` for exactly this reason, and
-`detach()` is the explicit opt-in to keep it running.
+Keep a handle and observe the outcome. Dropping a Tokio or async-std `JoinHandle`
+detaches the task: it can keep running, but you can no longer join it. Dropping a
+smol `Task` cancels it; `detach()` consumes the handle to let it run. Neither
+behaviour proves the task never ran.
 
-Measured on tokio 1.53 and smol 2.0: the same shape — spawn, drop the handle, wait —
-runs the task under tokio and never runs it under smol.
+In Tokio, `timeout(d, handle).await` drops the owned
+[`JoinHandle`](https://docs.rs/tokio/1.53.0/tokio/task/struct.JoinHandle.html) on expiry, not the task. Use `timeout(d, &mut handle).await` to keep the handle. A timeout cannot
+preempt a poll that never yields.
 
-So "a task with no owner" means a leak on one runtime and a silent no-op on another.
-Either way the handle is the thing to keep: it is also how a panic reaches you, since
-a detached task's failure surfaces nowhere. Give every spawned task an owner that
-observes its outcome, and where a task truly should outlive its spawner, detach it
-explicitly rather than by dropping the handle and hoping.
+- For an [async task](https://docs.rs/tokio/1.53.0/tokio/task/index.html#cancellation),
+  `abort()` requests cancellation. It can take effect while suspended or at the
+  next yield; normal completion can win. Await the handle to know the task stopped.
+- For [`spawn_blocking`](https://docs.rs/tokio/1.53.0/tokio/task/fn.spawn_blocking.html),
+  `abort()` may prevent a queued job from starting. Once the closure starts,
+  neither abort nor timeout stops it. Arrange cooperative cancellation if possible
+  and keep capacity charged until the work ends, for example by moving an owned
+  permit into the closure.
 
 ## Detection patterns
 
 | Symptom | Fix |
 | --- | --- |
 | Cleanup written after an `.await` on a cancellable path | Move it into a `Drop` guard |
-| `select!` loop recreating a read each pass | Hold the future outside the loop so it is polled to completion |
-| `read_exact`/`read_to_end` inside a `select!` branch | Use a cancel-safe read, or move it out of the select |
+| `select!` loop restarting `read_exact` or `read_to_end` when progress matters | Poll the same pinned future by reference, or track progress with cancel-safe reads |
 | `std::sync::MutexGuard` alive across an `.await` | Release before awaiting, or use an async lock if it must span |
 | `tokio::sync::Mutex` for a critical section with no await | Plain `std::sync::Mutex`; tokio's own docs prefer it |
 | Spawn fails with "future cannot be sent between threads" | Find the non-`Send` value held across the await |
 | Same code compiles under `spawn_local` but hangs | A blocking guard spans an await; the timeout cannot fire either |
 | Blocking or CPU-bound call on the async path | Offload it; `spawn_blocking` under tokio, and note `block_in_place` is multi-thread only |
-| `for` loop awaiting each item in turn, called concurrent | Join them, or use a bounded stream |
+| Loop creating and awaiting each operation before starting the next, but overlap is intended | Poll concurrently or spawn with a bound; distinguish collecting already-spawned tasks |
 | One spawned task per item of unbounded input | Bound the concurrency explicitly |
 | CPU loop running more than about 100 µs without the task actually yielding — no await, or awaits that are always ready | Offload it, or yield every N items |
 | Hot `async fn` taking a large argument by value | Process it in a plain `fn` returning `impl Future`, or pass a reference |
 | Future size never measured on a hot path | `size_of_val` assertion in a test; Clippy `large_futures` |
-| `let _ = spawn(...)` or a handle dropped immediately | tokio detaches, smol cancels — call `detach()` explicitly, and keep the handle to see panics |
+| `let _ = spawn(...)` or a handle dropped immediately | Keep the handle to observe the outcome; check the runtime’s drop semantics |
+| Timeout treated as proof a worker stopped | Retain and await the handle; do not release capacity on timeout alone |
 
 ## Review checklist
 
@@ -210,7 +200,7 @@ explicitly rather than by dropping the handle and hoping.
 - Does any guard that spans an await come from a std lock rather than an async one?
 - Conversely, is an async mutex used where a short critical section never reaches an await?
 - Is anything non-`Send` held across an await in a future that must be spawned across threads?
-- Are sequential awaits intended, or meant to overlap?
+- Do sequential awaits delay starting work or just collect results in order?
 - Is per-item concurrency bounded?
 - Does any task run more than about 100 µs of CPU between actual yields, counting always-ready awaits as no yield?
 - Is any hot future large, and is its size guarded by a test?
@@ -221,7 +211,7 @@ explicitly rather than by dropping the handle and hoping.
 
 - A std lock guard held across an await: a compile error where `Send` is required, a hang where it is not.
 - Blocking I/O on the runtime, diagnosed as a slow database.
-- A sequential await loop presented as concurrency.
+- Starting the next operation only after the previous one finishes, while expecting overlap.
 - A detached task whose panic nobody observes.
 - Assuming a dropped task handle detaches, which inverts between tokio and smol.
 - Reaching for an async mutex by default, where the guard never reaches an await.

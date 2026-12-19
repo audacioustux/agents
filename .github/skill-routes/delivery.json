@@ -1,0 +1,5 @@
+[
+  ["r018", "The first combined batch failed; how do we reuse the work from the other accepted changes and resume safely?", ["orchestrating-parallel-delivery"]],
+  ["r039", "The headless coding session crashed mid-batch. How should I resume without duplicating jobs and retesting accepted changes?", ["orchestrating-parallel-delivery"]],
+  ["d001", "Run this five-task implementation plan with subagents, integrating the approved fixes.", ["subagent-driven-development"]]
+]

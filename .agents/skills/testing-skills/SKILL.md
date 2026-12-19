@@ -36,14 +36,12 @@ Choose a [test for the skill type](references/testing-skill-types.md). A referen
 |--------|---------|
 | "Skill is obviously clear" | Clear to you ≠ clear to other agents. Test it. |
 | "It's just a reference" | References can have gaps, unclear sections. Test retrieval. |
-| "Testing is overkill" | Untested skills have issues. Always. 15 min testing saves hours. |
-| "I'll test if problems emerge" | Problems = agents can't use skill. Test BEFORE deploying. |
-| "Too tedious to test" | Testing is less tedious than debugging bad skill in production. |
-| "I'm confident it's good" | Overconfidence guarantees issues. Test anyway. |
+| "Testing is overkill" | A short counterexample can show whether the rule changes a decision. |
+| "I'll test if problems emerge" | A missed trigger or wrong application can go unnoticed. Try both a realistic paraphrase and an application case. |
+| "Too tedious to test" | Start with the cheapest case that can expose the failure. |
+| "I'm confident it's good" | Confidence isn't evidence. Test anyway. |
 | "Academic review is enough" | Reading ≠ using. Test application scenarios. |
-| "No time to test" | Deploying untested skill wastes more time fixing it later. |
-
-**All of these mean: Test before deploying. No exceptions.**
+| "No time to test" | Keep the revision marked unverified until the missing trials run. |
 
 ## Bulletproofing Skills Against Rationalization
 
@@ -77,7 +75,9 @@ Keep the model, task, tools, inputs and budget fixed. Start each run in a fresh 
 - **Discovery:** present the actual catalog and realistic requests without naming the answer. Include a paraphrase that should trigger, a near miss a sibling owns and a request needing neither. Record both missed and stolen work.
 - **Execution:** supply the intended skill directly. Check mechanical requirements with code where possible. Cite the output or action trace that settles each verdict; a claim without evidence cannot pass. For subjective choices, hide which version produced which artifact and reverse the order before judging a close call.
 
-Save the prompt, fixture revision, outputs and passes/attempts per case for both versions. Don't retry until green. Regrade the same saved artifact to separate grader disagreement from changes in agent behavior. If the difference could be noise, report it as inconclusive.
+Save the prompt, fixture revision, outputs and passes/attempts per case for both versions. Use synthetic or de-identified cases in a shared corpus. Keep sensitive originals only where retention is authorized; never publish raw session traces. Don't retry until green. Regrade the same saved artifact to separate grader disagreement from changes in agent behavior. If the difference could be noise, report it as inconclusive.
+
+For a recurring release check, keep a fixed panel separate from the unseen cases. Record the actual model, runner settings, grader, catalog revision and per-case selections. A changed prompt or answer key is a new comparison even under the old ID. Verify the expected cases ran exactly once per planned trial: a missing result is incomplete, not a pass. Compare losses by case, not just totals. If the model also changed, replay the old catalog on the new model before attributing a change to the skill; without a matched comparison, leave the cause open.
 
 Reject an edit that fixes the rehearsed prompt but loses a previously correct case, steals a sibling's work or fails the held-out case. If the only difference is wording, report a tie. A correct-sounding answer about a test isn't evidence that the artifact passed it.
 
@@ -87,14 +87,13 @@ Fix a demonstrated gap, then retest. Once a held-out case guides a rewrite, it i
 
 For discipline skills, use the [pressure-test checklist](references/testing-with-subagents.md#testing-checklist-tdd-for-skills).
 
-## STOP: Before Moving to Next Skill
+## Before release
 
-**After writing ANY skill, you MUST STOP and complete the deployment process.**
-
-**Do NOT:**
-- Create multiple skills in batch without testing each
-- Move to next skill before current one is verified
-- Skip testing because "batching is more efficient"
+Check each skill separately, then test discovery across the combined catalog.
+If no fresh session or independent reader is available, record which trials
+couldn't run. A self-check is not a passing comparison. Keep that revision
+unverified until the missing trials run. Follow the project's approval and
+installation rules; a successful evaluation isn't permission to publish.
 
 ## Writing the skill itself
 

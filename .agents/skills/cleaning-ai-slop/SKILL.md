@@ -1,10 +1,12 @@
 ---
 name: cleaning-ai-slop
-description: Use when the user says "deslop", "slop", "clean AI code", or "remove AI patterns", or when LLM-generated code smells appear after a generation session - strips AI-specific patterns while preserving behavior. For review that reports findings instead of fixing, use `reviewing-for-bloat`. For how a screen or page looks, use `critiquing-visual-design`.
+description: Use when cleaning up generated source code, including requests to deslop code or remove AI patterns from an implementation while preserving behavior. Not for prose, visual design, or a review that only reports findings.
 uses:
   - name: reviewing-for-bloat
     source: audacioustux/agents
   - name: critiquing-visual-design
+    source: audacioustux/agents
+  - name: editing-prose
     source: audacioustux/agents
 ---
 
@@ -29,11 +31,13 @@ These rules have no exceptions.
 ## When to use
 
 - After a code-generation session when the implementation works but reads like AI wrote it
-- When reviewing AI-generated PRs
+- When asked to clean up generated code in a PR, not just review it
 - When the user explicitly asks to clean up or deslop code
 
 ## When NOT to use
 
+- For review only, use `reviewing-for-bloat` if available; otherwise report concrete findings without editing.
+- For an existing letter, memo or article, use `editing-prose` if available; otherwise preserve the writer's meaning and voice. “Deslop” alone doesn't mean code.
 - Code that was written by humans (different smells, different treatment)
 - A design that looks AI-generated: use `critiquing-visual-design` if installed; either way, nothing here applies to how a screen looks
 - When tests don't exist and can't be added quickly (lock behavior first)
@@ -135,13 +139,12 @@ Targets:
 1. Identify scope (which files to clean)
 2. Run existing tests — all must pass before starting
 3. Add regression tests if coverage is thin
-4. Execute Pass 1 → verify → commit
-5. Execute Pass 2 → verify → commit
-6. ... continue through all relevant passes
-7. Run full test suite at the end
+4. Execute the next applicable pass in order and run the tests covering it
+5. Repeat for the remaining categories
+6. Run the project's required final checks
 ```
 
-Skip passes with no findings — the order is fixed, participation is not. Each executed pass gets its own commit so a failure is attributable to exactly one category.
+Skip passes with no findings. Keep the changes separable by category, for example by recording each pass's diff. Only commit when authorized, following the project's grouping rules.
 
 ## Anti-patterns
 
@@ -163,7 +166,7 @@ Cleanup is done when:
 
 - All applicable passes have been executed in order
 - Tests passed after every individual pass
-- Full test suite passes at the end
+- Required final checks passed on the combined change
 - No behavior has changed
 - Changes are scoped to the identified files only
 

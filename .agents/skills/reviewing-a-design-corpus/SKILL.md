@@ -4,6 +4,8 @@ description: Use when reviewing a design document or a set of them — an archit
 uses:
   - name: requesting-code-review
     source: audacioustux/agents
+  - name: receiving-code-review
+    source: audacioustux/agents
   - name: weighing-quality-dimensions
     source: audacioustux/agents
 ---
@@ -88,6 +90,22 @@ The fix is **one home per fact, every other mention pointing at it**. Name one
 canonical and delete the other; do not reconcile two into a third. Run a
 consistency pass over the whole set deliberately, on a schedule, since careful
 per-document review cannot find these. Detail: `references/document-set-and-judgement.md`.
+
+## Which decisions still apply?
+
+A clean link report can survive a broken decision register. Compare the
+**source records and index in both directions** at the same revision. A
+retired record left in an incremental import with no incoming or outgoing
+links will never appear in a broken-link report.
+
+| Observation | Check before signing off |
+| --- | --- |
+| Two records refer to each other | Follow only effective **supersedes** edges, including indirect ones. A cycle there is a conflict; mutual citations can be valid. |
+| Status and replacement disagree | Read the ruling, direction, effective date and scope. A proposal doesn't retire an accepted rule. Flag missing targets, duplicate IDs and competing successors for the same scope. |
+| The index offers one current answer | Check what the old rule still covers. If B replaces A only for new accounts, existing accounts may still depend on A. |
+
+Report the applicable rule per scope or the unresolved conflict. Rebuilding
+an index can repair a stale projection; it cannot settle a disputed ruling.
 
 ## A shipped corpus drifts from the code
 

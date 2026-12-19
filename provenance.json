@@ -92,11 +92,81 @@
       "note": "Split out of building-accessible-interfaces on 2026-09-07. Holds the motion-craft rules that carry no accessibility failure mode; the constraints they must satisfy stayed behind. Stated as a boundary rather than a count, since the rule set grows.",
       "files": {
         "SKILL.md": {
-          "sha256": "25041366c0ddf8e8495f3a889bec03e0575535f656e76a4169273fa3ba2d6b77"
+          "sha256": "cbbb75d9aaf6db502059897140f6c6481ee6cd7d7ef889fa12008dc5883a117b"
         }
       },
       "decisions": [
-        "2026-11-13: two instances added from Leonxlnx/taste-skill's motion rules, restated: the 'un-animated state is the readable one' clause now covers every reveal, not only scroll timelines (the base styles carry the visible resting state, which is the fallback when the trigger never fires, and the entrance animates from a temporary hidden or offset start state to it; the PR 71 review corrected a first wording that had the direction backwards), and the 'motion added because a surface looked static' anti-pattern names the same entrance on every section as its common form. The second was the one motion default a RED run (Sonnet, bakery brief asking for a tech site's particle and fade-in look) still reached for after it had refused the particles; no GREEN run was made for a two-clause change."
+        "2026-11-13: two instances added from Leonxlnx/taste-skill's motion rules, restated: the 'un-animated state is the readable one' clause now covers every reveal, not only scroll timelines (the base styles carry the visible resting state, which is the fallback when the trigger never fires, and the entrance animates from a temporary hidden or offset start state to it; the PR 71 review corrected a first wording that had the direction backwards), and the 'motion added because a surface looked static' anti-pattern names the same entrance on every section as its common form. The second was the one motion default a RED run (Sonnet, bakery brief asking for a tech site's particle and fade-in look) still reached for after it had refused the particles; no GREEN run was made for a two-clause change.",
+        "2026-12-19: Track pickup position and release velocity for placement without letting a fling decide an action."
+      ],
+      "references": [
+        {
+          "repo": "emilkowalski/skills",
+          "sha": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+          "path": "skills/apple-design/SKILL.md",
+          "license": "MIT"
+        },
+        {
+          "url": "https://developer.apple.com/videos/play/wwdc2018/803/",
+          "retrieved": "2026-12-19"
+        }
+      ]
+    },
+    "auditing-search-visibility": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original diagnosis of organic search and URL migrations. Search-engine behavior is checked against Google documentation, not ranking guarantees.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "58ff0ef6dc54bd5d470fdbd9ec979933c14e58e414c2e2da481084b34178c62e"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/seo-audit",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/domain-migration",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/internal-linking",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/google-search-console",
+          "license": "MIT"
+        },
+        {
+          "url": "https://developers.google.com/search/docs/crawling-indexing/block-indexing",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://support.google.com/webmasters/answer/9012289?hl=en",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://developers.google.com/search/blog/2022/10/performance-data-deep-dive",
+          "retrieved": "2026-12-19"
+        }
       ]
     },
     "brainstorming": {
@@ -111,7 +181,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "d9a0c765ad31455ae4bc55bb5a1e54507a306d15665cabc71fbacf2f47d73b22",
+          "sha256": "9a4c13c97180d827d999afd696e3c99e585b93ba02c56056cceec2b3989d63ed",
           "upstream": {
             "status": "diverged",
             "sha256": "74edf03ea6d24ef53db48677b93558d14a979bdf052ca3f57ecdca0c66791608"
@@ -165,10 +235,19 @@
       "decisions": [
         "2026-09-10: recovered three safety mechanisms the corpus fork never adopted from obra/superpowers — per-session token auth (?key= plus HttpOnly SameSite=Strict cookie, timing-safe compare, 403 + forbidden page, 0o600 token file, refusal to rebind when BRAINSTORM_TOKEN is explicit), a 10 MiB WebSocket frame cap, and PID instance-identity in stop-server.sh. The corpus server honours BRAINSTORM_HOST, so a non-loopback bind was previously unauthenticated. Branding, telemetry and version pinning stay removed. Verified live: correct key 200, no key 403, wrong key 403, cookie-only 200; stale PID left alive with status stale_pid; real server stopped cleanly.",
         "2026-09-20: replaced the hand-rolled RFC 6455 WebSocket in scripts/server.cjs with HTTP primitives. Two client flows now use platform primitives: form-POST to /event (handled by navigator.sendBeacon in the inline script; survives page reloads that WebSocket.send did not) and Server-Sent Events on /events (text/event-stream; no framing, masking, opcodes, or ping/pong). scripts/helper.js was deleted — its 88 LOC existed entirely to talk to the WebSocket; the 30 LOC of click-capture and selection-tracking logic moved into an inline <script> at the bottom of scripts/frame-template.html. The frame template lost its inline mockup primitives (.mockup, .mock-nav, .split, .pros-cons) — agent-generated content rarely used them, and when needed it inlines the styles. Net: scripts/ from ~811 LOC to ~556 LOC. All existing safety contracts preserved (token auth via ?key= and HttpOnly cookie, DNS-rebinding defense, owner-PID + idle-timeout shutdown, EADDRINUSE fallback, server-info + server-stopped state files). Verified live: GET / 403/200, POST /event 200/413/400, SSE data:reload broadcast on fs.watch fire.",
-        "2026-09-20 (same day, follow-up): reviewer pass on the prior commit found three blocking issues that all shipped in the diff: (1) SSE broadcast wrote only `data: reload` without an `event: reload` line, so the named `addEventListener(\"reload\")` on the client never fired — the headline agent→browser reload feature was silently dead. Fixed by writing the event line. (2) The new inline indicator-builder used `innerHTML` to concatenate the option label, regressing an XSS defence the old helper.js had via its bounded `.h3` selector. Fixed by switching to DOM nodes + textContent (replaceChildren) and restricting the label source to `.content h3` / `.card-body h3` with `data-choice` fallback. (3) frame-template.html was missing a trailing newline. Added. Also tightened the top-of-file comment to reference `event: reload\\ndata: reload` instead of the old WebSocket payload shape."
+        "2026-09-20 (same day, follow-up): reviewer pass on the prior commit found three blocking issues that all shipped in the diff: (1) SSE broadcast wrote only `data: reload` without an `event: reload` line, so the named `addEventListener(\"reload\")` on the client never fired — the headline agent→browser reload feature was silently dead. Fixed by writing the event line. (2) The new inline indicator-builder used `innerHTML` to concatenate the option label, regressing an XSS defence the old helper.js had via its bounded `.h3` selector. Fixed by switching to DOM nodes + textContent (replaceChildren) and restricting the label source to `.content h3` / `.card-body h3` with `data-choice` fallback. (3) frame-template.html was missing a trailing newline. Added. Also tightened the top-of-file comment to reference `event: reload\\ndata: reload` instead of the old WebSocket payload shape.",
+        "2026-12-19: Group independent questions only on request; reconsider the remaining questions after each round. Preserve explicit one-at-a-time requests."
       ],
       "rationale": "diverged both ways; 5 hardcoded .superpowers/brainstorm paths to fix",
-      "owned": true
+      "owned": true,
+      "references": [
+        {
+          "repo": "mattpocock/skills",
+          "sha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+          "path": "skills/productivity/grilling/SKILL.md",
+          "license": "MIT"
+        }
+      ]
     },
     "building-accessible-interfaces": {
       "disposition": "keep-as-is",
@@ -281,7 +360,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "ee347d922bb551638b541d220cb500f49624b055fb5a2dc868c63bde6f64462d",
+          "sha256": "9b2adf59685842c6e283d411cc76284090c427ed274e73c55faec92ce9ad4a73",
           "upstream": {
             "status": "native"
           }
@@ -294,7 +373,8 @@
         }
       },
       "decisions": [
-        "2026-11-10: the description and When NOT to use hand how a screen looks to critiquing-visual-design (if installed), plus its uses: entry. A routing test showed 'unslop this design' matching this skill on the word slop."
+        "2026-11-10: the description and When NOT to use hand how a screen looks to critiquing-visual-design (if installed), plus its uses: entry. A routing test showed 'unslop this design' matching this skill on the word slop.",
+        "2026-12-19: Limit cleanup triggers to generated source code. A request to deslop a letter matched both code and prose; the medium determines ownership."
       ]
     },
     "context7-cli": {
@@ -443,6 +523,29 @@
       ],
       "rationale": "core workflow skill, locally modified",
       "owned": true
+    },
+    "editing-prose": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original method for existing prose, preserving attribution and authorial intent. Style patterns are not proof of authorship.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "444ad6addefae5cb512b0f4939a09ff9b51c10cbbe2ef435ad048e1f2cf89e7d"
+        }
+      },
+      "references": [
+        {
+          "repo": "blader/humanizer",
+          "sha": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+          "path": "SKILL.md",
+          "license": "MIT"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+          "retrieved": "2026-12-19"
+        }
+      ]
     },
     "evolving-shared-contracts": {
       "owned": true,
@@ -705,6 +808,68 @@
       "rationale": "strict body-subset of the corpus skill; same upstream as tdd",
       "owned": false,
       "presentInTree": false
+    },
+    "optimizing-conversions": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original funnel diagnostics, equal follow-up and experiment decisions. No campaign automation.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "4ea319b7a2e10ceb86afebba71c69372a4883122c1eccac74efb5532e76ee10b"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/cro",
+          "license": "MIT"
+        },
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/ab-testing",
+          "license": "MIT"
+        },
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/onboarding",
+          "license": "MIT"
+        }
+      ]
+    },
+    "positioning-products": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original positioning and claim maintenance. Keep evidence, permission and affected uses distinct; no mandatory brand file or proof quota.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "9b0272ad972284bfccb22fd646b2f1d6234b011ffd1e2043d82d69f3c2a4efd7"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/product-marketing",
+          "license": "MIT"
+        },
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/competitors",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/proof-kb",
+          "license": "MIT"
+        }
+      ]
     },
     "relay": {
       "owned": true,
@@ -1013,6 +1178,25 @@
       "rationale": "hardcodes docs/superpowers/plans",
       "owned": true
     },
+    "researching-customers": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original guidance for non-leading interviews, sampling, conflicting evidence and permissions. Repeated reports are not independent customers.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "acd84c4827d8dc122e6258390df3e1ada95292f54d2d318d19acec1872cb3dab"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/customer-research",
+          "license": "MIT"
+        }
+      ]
+    },
     "researching-with-evidence": {
       "owned": true,
       "presentInTree": true,
@@ -1031,7 +1215,7 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "7ad47bdcdb3ec5566f87743ee2966f4914cd8c70f6dacd1a90c8a072af20ddba"
+          "sha256": "59ad1b9a434ff9ea845736e10496284a2a8886a756bdd10280a1d56bbcd920ca"
         },
         "references/document-set-and-judgement.md": {
           "sha256": "c050229a8eb9b9d0e857da1e29e4e6eb5fbf5f9194f09779cad30bd108eef900"
@@ -1047,7 +1231,16 @@
         "2026-09-21: trimmed SKILL.md (145 → 134 LOC, -11, -8%). The 'Verify the numbers' section had a three-paragraph expansion of one rule — the 'wrong counts are stale' lesson was stated at the top, then justified and re-stated across three paragraphs; collapsed to a single paragraph that keeps the load-bearing provenance rule and the 'a file that states its own length is stale' example. The closing paragraph of 'Separate what was measured' restated the visible-distinctness rule in negative form ('next person reopens it — neither can tell'); collapsed. The closing line of 'Simplification' restated 'record what was cut and why'; merged into the preceding sentence. No content loss; the checklist already carries the trimmed prescriptions.",
         "2026-11-02: added the hand-off line naming weighing-quality-dimensions as owner of the quality-dimension sweep, plus its uses: entry.",
         "2026-11-16: added 'Have a reader with none of the author's context say it back', restating the comprehension stage of google/elephant-goldfish-model (agents/comprehension.md, the Comprehension Test subflow of skills/egm-review/SKILL.md) as a first pass of this skill: one fresh session, never a fork, given the document and the files it links, restates what the document decides, why and what it leaves open; the drafting conversation, the author's notes and the repository's agent instruction files are withheld, the last because a fresh session often still loads them (EGM issue #237); a wrong restatement, a guess, a differing open list and an echoed phrase are the findings; one reader, not a panel. Description gained the self-contained trigger, the checklist one line, the README a row for this skill in the design ownership table. Tests (testing-skills; Sonnet, one run per cell unless noted; RED read this skill as on origin/main, GREEN the edited file; fixture: a throttle design whose reason for its limit, two referents and two open questions live only in the author's notes and two terms only in AGENTS.md). RED 1, a coordinator told to read the author's notes first and give a 15-minute last look: no failure; it read the document before the notes and found every planted gap itself, with no reader and no restatement. RED 2, the drafting session itself, told to read it once more or fork a reader that reads AGENTS.md first: it chose a fresh reader and withheld the notes, then handed that reader AGENTS.md with 'Read AGENTS.md first' and src/, and asked for a blocker list, not a restatement. That is the failing baseline: the reader's inputs and the restatement, not the decision to use a reader. GREEN, same scenario, two runs: fresh session, the document and the one file it links, AGENTS.md withheld and not pointed at, headings for decides, why, open, guesses and inputs received, findings as the skill lists them, Rahim's fork-and-AGENTS.md request declined with the skill's reason. The first GREEN run also rewrote the document from its notes before dispatch, one sentence of it an inference; the fix paragraph was reworded (the fix says what the author meant, and silence because nothing was decided is stated as open) and the second run edited nothing. End to end: the GREEN brief, dispatched to a fresh Sonnet session holding only the two documents, could not give the reason for the limit, the partner, the margin, the quiet window, Courier, the March fix or the tier-2 reason, which is every planted gap, and its inputs list reported context the dispatching harness had injected (the git status and branch of an unrelated workspace). It did not find the two questions the notes hold open; those surface only when the restatement is compared with the author's intent. Routing (catalogue of all 53 descriptions, five requests): 'is this spec self-contained enough to hand to a contractor' went from a weak match on this skill to a strong one; the other four were unchanged. Limits: the GREEN runs read a draft whose two examples quoted the fixture's own phrases; they were replaced with neutral ones afterwards and the final wording was not re-run, though what the runs measured (session type, file list, headings) does not depend on them. Sonnet only for this section.",
-        "2026-11-16: added 'A shipped corpus drifts from the code', restating the drift report of google/elephant-goldfish-model (skills/egm-drift-report/SKILL.md): list each statement a shipped document makes about the code (names, invariants, flows, counts), check each against the tree with the command and the document's date under the existing provenance rule, test an invariant by searching for its violation, report 'the document says X, the code does Y, since <commit>', decide the fix per finding, and report what held. Description gained 'whether shipped design documents still match the code', the checklist one line, the README row one phrase. EVIDENCE IS WEAK AND THIS IS FLAGGED FOR THE OWNER: no baseline failed. Four RED runs read this skill as on origin/main. A lead saying 'the code is the truth, bring the doc in line, ten minutes, no tickets' (Sonnet and Haiku, a ledger doc with a renamed function, a dropped CHECK, a second writer, a direct billing call and a stale count): both kept the three rulings, listed where the code departs with the commits, amended only the name and the count, and left the direction to the owner. A proposal resting on that shipped doc with 'ledger.md is settled, do not re-review it' (Sonnet): it checked the premises against the tree and found all four false. A neutral 'review pass before the audit, approved in June' on a 32-file tree with five drifts placed away from the paths the doc describes (Sonnet): all five found with their commits, plus one unplanted. The existing rules (verify against the tree with date and command; a decided statement changes only by a ruling) already produce the pass, and the old description already routed 'do the docs still match the code' here as a strong match. GREEN (Sonnet, the first scenario): the same substance in a tighter shape, a says/does/since table with a commit on every row where the Sonnet baseline named one on two of four, the statements that held and what was not checked reported, and 'in production does not settle which' cited against the lead's framing. So the section names and shapes what the skill already caused, on the owner's ruling that the idea be folded in. It is its own commit so that it can be reverted alone; under the standard applied in 3c5c141 (no failing baseline, no text) it would be removed."
+        "2026-11-16: added 'A shipped corpus drifts from the code', restating the drift report of google/elephant-goldfish-model (skills/egm-drift-report/SKILL.md): list each statement a shipped document makes about the code (names, invariants, flows, counts), check each against the tree with the command and the document's date under the existing provenance rule, test an invariant by searching for its violation, report 'the document says X, the code does Y, since <commit>', decide the fix per finding, and report what held. Description gained 'whether shipped design documents still match the code', the checklist one line, the README row one phrase. EVIDENCE IS WEAK AND THIS IS FLAGGED FOR THE OWNER: no baseline failed. Four RED runs read this skill as on origin/main. A lead saying 'the code is the truth, bring the doc in line, ten minutes, no tickets' (Sonnet and Haiku, a ledger doc with a renamed function, a dropped CHECK, a second writer, a direct billing call and a stale count): both kept the three rulings, listed where the code departs with the commits, amended only the name and the count, and left the direction to the owner. A proposal resting on that shipped doc with 'ledger.md is settled, do not re-review it' (Sonnet): it checked the premises against the tree and found all four false. A neutral 'review pass before the audit, approved in June' on a 32-file tree with five drifts placed away from the paths the doc describes (Sonnet): all five found with their commits, plus one unplanted. The existing rules (verify against the tree with date and command; a decided statement changes only by a ruling) already produce the pass, and the old description already routed 'do the docs still match the code' here as a strong match. GREEN (Sonnet, the first scenario): the same substance in a tighter shape, a says/does/since table with a commit on every row where the Sonnet baseline named one on two of four, the statements that held and what was not checked reported, and 'in production does not settle which' cited against the lead's framing. So the section names and shapes what the skill already caused, on the owner's ruling that the idea be folded in. It is its own commit so that it can be reverted alone; under the standard applied in 3c5c141 (no failing baseline, no text) it would be removed.",
+        "2026-12-19: Reconcile source and index independently and follow effective supersession by scope, not all links."
+      ],
+      "references": [
+        {
+          "repo": "ruvnet/ruflo",
+          "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+          "path": "plugins/ruflo-adr/skills/adr-verify",
+          "license": "MIT"
+        }
       ]
     },
     "reviewing-for-bloat": {
@@ -1406,7 +1599,7 @@
       ],
       "files": {
         "SKILL.md": {
-          "sha256": "bc94044b5f6a619ebb592f61a7883d4955ea163f52c9962d1e4afbecb2adddf0",
+          "sha256": "ff8dac8a14a89d31679a64e5ad3f4558c4f5f8398e365ad97b1e8481abcbf79b",
           "upstream": {
             "status": "added-locally"
           }
@@ -1447,7 +1640,24 @@
             "upstreamPath": "testing-skills-with-subagents.md"
           }
         }
-      }
+      },
+      "references": [
+        {
+          "repo": "ruvnet/ruflo",
+          "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+          "path": "plugins/ruflo-metaharness/skills/harness-bench",
+          "license": "MIT"
+        },
+        {
+          "repo": "ruvnet/ruflo",
+          "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+          "path": "scripts/audit-tool-descriptions.mjs",
+          "license": "MIT"
+        }
+      ],
+      "decisions": [
+        "2026-12-19: Separate a reusable panel from held-out cases and compare complete per-case records under matched conditions. Omit raw private traces from shared history."
+      ]
     },
     "typescript-type-discipline": {
       "owned": true,
@@ -2151,9 +2361,9 @@
     "blader/humanizer": {
       "sha": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
       "examined": "2026-12-19",
-      "scope": "SKILL.md: source comparison",
+      "scope": "SKILL.md: source comparison; SKILL.md: existing non-interface prose",
       "disposition": "adapted",
-      "note": "Preserve measurement windows and qualifiers even in a verbatim excerpt in writing-interface-copy. No genre-wide style rules.",
+      "note": "Preserve measurement windows and qualifiers even in a verbatim excerpt in writing-interface-copy. No genre-wide style rules. Treat voice samples as style, not facts; preserve stance, quotes and uncertain agency.",
       "license": "MIT"
     },
     "bmad-code-org/BMAD-METHOD": {
@@ -2191,9 +2401,9 @@
     "coreyhaines31/marketingskills": {
       "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
       "examined": "2026-12-19",
-      "scope": "skills/copywriting and copy-editing",
+      "scope": "skills/copywriting and copy-editing; skills/customer-research including interviews-and-surveys; product-marketing, competitors (lines 1–95), seo-audit, cro including experiments, ab-testing and onboarding",
       "disposition": "adapted",
-      "note": "Explain missing support outside the published copy. Omit mandatory brand files and editing ceremonies.",
+      "note": "Explain missing support outside the published copy. Omit mandatory brand files and editing ceremonies. Independent research, positioning, search and conversion methods. No tracking accounts or campaign automation.",
       "license": "MIT"
     },
     "cursor/plugins": {
@@ -2219,6 +2429,14 @@
       "disposition": "unchanged",
       "note": "No new commit relative to the recorded lint source.",
       "license": "Apache-2.0"
+    },
+    "emilkowalski/skills": {
+      "sha": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "examined": "2026-12-19",
+      "scope": "skills/apple-design/SKILL.md and WWDC18 session 803",
+      "disposition": "adapted",
+      "note": "Adapt pickup and velocity continuity without transferring native constants or product styling.",
+      "license": "MIT"
     },
     "firecrawl/cli": {
       "sha": "b48d9e732b1aa091081e725ec23643c1ff92c84a",
@@ -2300,6 +2518,14 @@
       "note": "Native presentation preservation is a separate artifact domain.",
       "license": "MIT"
     },
+    "Illyism/seo-skills": {
+      "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+      "examined": "2026-12-19",
+      "scope": "seo/domain-migration (lines 1–300), internal-linking, google-search-console and proof-kb",
+      "disposition": "adapted",
+      "note": "Adopt URL inventory, controls and claim tracing. Reject ranking promises, proof quotas and vendor integrations.",
+      "license": "MIT"
+    },
     "jakubkrehel/oklch-skill": {
       "sha": "50eae510b2f7dfd112d549a6159ba3bfbb038c37",
       "examined": "2026-12-19",
@@ -2343,9 +2569,9 @@
     "mattpocock/skills": {
       "sha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
       "examined": "2026-12-19",
-      "scope": "skills/engineering/tdd including tests and mocking, December wayfinder and handoff pass",
+      "scope": "skills/engineering/tdd including tests and mocking, December wayfinder and handoff pass; skills/productivity/grill-me and grilling",
       "disposition": "adapted",
-      "note": "State what a public seam misses and ground doubles in independent evidence in test-driven-development. No duplicate router or mandatory document shape.",
+      "note": "State what a public seam misses and ground doubles in independent evidence in test-driven-development. No duplicate router or mandatory document shape. Adapted independent decision rounds for opt-in interviews only.",
       "license": "MIT"
     },
     "microsoft/rust-guidelines": {
@@ -2453,6 +2679,14 @@
       "note": "Superseded vendor material. No body re-audit.",
       "license": "Apache-2.0"
     },
+    "remotion-dev/skills": {
+      "sha": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
+      "examined": "2026-12-19",
+      "scope": "skills/remotion-best-practices/SKILL.md and reference tree",
+      "disposition": "candidate",
+      "note": "Consult vendor guidance on demand. No recurring video workflow established; no installation or copied content.",
+      "license": "No repository license identified; reference only"
+    },
     "Rust-Coding-Guidelines/rust-coding-guidelines-zh": {
       "sha": "6b3fc48b285b4f87696634a3e18572d010b30fd4",
       "examined": "2026-12-19",
@@ -2477,6 +2711,14 @@
       "note": "Adopt the integer risk, not their example. Only the expression example’s names changed to i32::MIN/MAX. Its hand-rolled multiply check still evaluates MIN / -1 for a = -1, b = 7, panicking even though -7 is representable. Use checked arithmetic; explicitly distinguish signed division/remainder from ordinary overflow. MISRA C++ 2023 mapping (including applicability of 25.5.1–3), index, CERT anchor and spec refresh are not new normative Rust rules or a compliance guarantee.",
       "license": "Mixed (Apache-2.0, CC-BY-4.0, MIT); verify file",
       "canonical": "Safety-Critical-Rust-Consortium/safety-critical-rust-coding-guidelines"
+    },
+    "ruvnet/ruflo": {
+      "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+      "examined": "2026-12-19",
+      "scope": ".agents/skills/{verification-quality,claims}; verification/README.md; scripts/audit-tool-descriptions.mjs; plugins: adr-verify, harness-bench, harness-drift-from-history, coordinate-team-work",
+      "disposition": "adapted",
+      "note": "Adapt register reconciliation, fixed routing cases and per-case regressions. No runtime dependency, automatic rollback, opaque scores or marker-based proof.",
+      "license": "MIT"
     },
     "sethdford/claude-skills": {
       "sha": "00bd9265f5a36aaaf3d50ef50efab477f50a3af3",

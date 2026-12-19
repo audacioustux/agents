@@ -223,6 +223,19 @@ When choosing a test boundary, use `test-driven-development`. Its testing
 references cover what a double can establish, durable outcomes and observed
 contention. `testing-skills` evaluates the agent's behavior, not the application.
 
+## Customer, search and editorial work
+
+| Skill | Decision it owns |
+| --- | --- |
+| `researching-customers` | Who to interview, what to ask and what the sample supports. |
+| `positioning-products` | Who has a reason to switch, from what, and which claims can be sustained across pages. |
+| `auditing-search-visibility` | Why pages aren't found, which URLs should be indexed and how to check a move. `improving-web-performance` keeps basic metadata and loading checks. |
+| `optimizing-conversions` | Where visitors drop out after arrival and whether an intervention improves the intended outcome. |
+| `writing-interface-copy` | Words in the product and on its landing pages once the offer is clear. |
+| `editing-prose` | Revising existing correspondence, articles and technical prose without changing the account or the writer's voice. |
+
+These are separate tasks. A question about customer evidence doesn't commission a campaign. A search diagnosis doesn't authorize connecting an account or publishing redirects.
+
 ## Upstream tracking
 
 `provenance.json` separates derivation (`upstreams`, per-skill `upstream` and
@@ -301,6 +314,34 @@ in their place and compare again. Restore both backups on failure. If the host
 uses a separate lock location such as `XDG_STATE_HOME/skills`, resolve that
 before switching. Never run a vendor sync over an owned installation.
 
+## Compare routing across releases
+
+[The fixed panel](../../.github/skill-routes/) contains synthetic requests, stable IDs and expected sets of skill names. Keep a positive request per skill, near misses, unrelated requests (`[]`) and explicit multi-part work. Keep unseen transfer cases separate. CI runs the offline coverage check and grader tests, **not inference**.
+
+```sh
+route() { bun .github/scripts/skills-routing.ts "$@"; }
+route check
+run=$(mktemp -d)
+route prepare "${old_profile:?}/skills" > "$run/old-prompts.json"
+route prepare > "$run/new-prompts.json"
+```
+
+Send each string in `prompts` alone to a fresh, tool-free session under matched settings. Don't send the answer key, load other skills or fill in missing replies. Save each trial's returned arrays as an array of batches. Supply the resolved `model` and the same `settings` label for matching runner versions, budgets and options.
+
+A batch shares context. Check close calls again as single requests. `score` grades only the batch. Retain each single-request probe with its release comparison. If the **candidate** misses one, record that miss and hold the release even if `score` exits 0. Don't overwrite observations to make them agree.
+
+```sh
+for label in old new; do
+  jq --arg model "${model:?}" --arg settings "${settings:?}" --slurpfile replies "$run/$label-responses.json" \
+    '{suite,catalog,model:$model,settings:$settings,answers:($replies[0] | add)}' "$run/$label-prompts.json" > "$run/$label.json"
+done
+route score "$run/new.json" "$run/old.json" > "$run/comparison.json"
+```
+
+Retain the files, revisions, date and comparison privately under a fresh run ID, including failed trials. The hashes identify the panel/protocol and visible names and descriptions, not skill bodies or the model that produced the replies. `score` checks the candidate hash against this checkout and regrades both runs. Verify the supplied prior hash against the intended release yourself. `sameCatalog: true` compares identical triggers, useful for repeatability but not for crediting a routing improvement.
+
+Exit 1 means a wrong route, even when the overall score rose. Exit 2 means invalid or incomplete evidence. Re-run both catalogs on the same panel after a case changes. Use `testing-skills` for matched repeats, uncertainty and execution tests; a correct selection doesn't prove that the skill works.
+
 ## Adding or changing a skill
 
 1. Check whether an existing skill already owns the rule. Extending beats adding.
@@ -310,3 +351,4 @@ before switching. Never run a vendor sync over an owned installation.
    pointer must move with it; see `writing-skills/references/corpus-defect-patterns.md`.
 4. Never assume a sibling skill is installed. Imperative hand-offs need a fallback.
 5. Record provenance for anything derived from an upstream source.
+6. Add a realistic routing case for a new skill and preserve cases for its nearest neighbors.

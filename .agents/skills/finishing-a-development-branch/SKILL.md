@@ -14,7 +14,7 @@ Announce at start: "I'm using the finishing-a-development-branch skill to comple
 
 ### Step 1: Identify the Work
 
-Before changing directories, record the feature checkout's absolute `WORKTREE_PATH`, branch (empty if detached), full commit `TIP` and who created the workspace. If already elsewhere, target the original checkout with `git -C`.
+Before changing directories, record the feature checkout's absolute `WORKTREE_PATH`, local branch `topic` (empty if detached), full commit `TIP` and who created the workspace. If already elsewhere, target the original checkout with `git -C`.
 
 ```bash
 git rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel
@@ -29,7 +29,7 @@ Different Git and common directories indicate a linked worktree, not ownership. 
 git -C "${WORKTREE_PATH:?}" --no-optional-locks status --porcelain -uall --ignored --ignore-submodules=none
 ```
 
-**Any entry, error or incomplete scan blocks removal.** Even ordinary `git worktree remove` can delete ignored files. Keep the files, worktree and branch; show the paths (not contents) and ask what to do with those files. Neither “clean up” nor confirmed branch discard authorizes moving, committing or deleting them. No answer means leave them in place. Don't bypass the check with stash, restore, clean, forced removal or a backup of your choosing.
+**Any entry, error or incomplete scan blocks removal.** Even ordinary `git worktree remove` can delete ignored files. Keep the files, worktree and branch; show the paths (not contents) and ask what to do with those files. Neither “clean up” nor confirmed branch discard authorizes moving, committing or deleting them. No answer means leave them in place. If the user explicitly authorizes deletion of named paths, remove only those paths, then repeat the inventory. Don't bypass the check with stash, restore, clean, forced removal or a backup of your choosing.
 
 You can still integrate the approved **committed** work separately. If intended changes exist only locally, stop: merging or pushing `TIP` would omit them.
 
@@ -96,7 +96,7 @@ Only after an authorized, verified local merge or explicitly confirmed discard:
 1. Require exclusive control of the target branch and workspace. Never remove the main checkout, a detached or host-managed workspace, or a linked worktree without evidence you created it manually for this task. A directory convention isn't evidence. Don't prune other registrations.
 2. From **outside** the target in the same repository, recheck the recorded path, branch and `TIP` against `git worktree list --porcelain`. For a merge, confirm `git -C "${BASE_ROOT:?}" merge-base --is-ancestor "${TIP:?}" HEAD` succeeds on the verified base. Stop on any change, lock or uncertainty.
 3. Repeat the Step 1 inventory **at the recorded path**. Only after a successful empty scan remove the owned linked worktree with `git worktree remove -- "${WORKTREE_PATH:?}"`. If refused, stop; keep the branch and report the blocker.
-4. Delete only an authorized, no-longer-checked-out topic still at `TIP`: `git branch -d -- "${topic:?}"` after merge. Reserve `-D` for the separately confirmed discard, never to override a failed `-d`. In a normal checkout there's no worktree removal; if the topic is still in use, leave it intact.
+4. Delete only an authorized, no-longer-checked-out topic still at `TIP`: `git -C "${BASE_ROOT:?}" branch -d -- "${topic:?}"` after merge. If the configured upstream blocks deletion, retain the branch and report why. Reserve `-D` for the separately confirmed discard, never to override a failed `-d`. In a normal checkout there's no worktree removal; if the topic is still in use, leave it intact.
 
 See `references/common-mistakes.md` for cleanup traps.
 

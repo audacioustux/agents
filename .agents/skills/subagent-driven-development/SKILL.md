@@ -64,8 +64,10 @@ done — start at the first task without one. A task whose last line is a fix ro
 tells you both that it is mid-loop and which round it reached, so you resume the
 loop at the next round rather than restarting the task or exceeding the cap.
 
-Record the base commit (`git rev-parse HEAD`) before dispatching each task, and
-put it in the ledger. The review package and every fix-round diff need it, and
+Before dispatch, record the implementation checkout's base in the ledger
+(`git -C "${worktree:?}" rev-parse --verify 'HEAD^{commit}'`). For each delivery
+and fix round, record the implementer's full `delivered_tip` or frozen patch
+against that base. Every review needs the original base, and
 it cannot be recovered afterwards: `HEAD~1` is wrong for any task that landed as
 more than one commit, and reconstructing it from log messages breaks on a
 reword. See `requesting-code-review` for what the reviewer does with it.

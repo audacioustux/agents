@@ -377,7 +377,7 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "a6e4f7174664f9e111134d4e66d1a4539b9117a3f67c8d7a6fd95c96e7d75e3c"
+          "sha256": "66c9e400c87633489330dedb608efde86afafae591264e110d624fd330e702c2"
         }
       }
     },
@@ -504,7 +504,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "738440c10f5a5050fbde508be253436d269315aa3d6ca3fb820263c4b80206b2",
+          "sha256": "978b9da26ef330b032c4848469b9b594e3690eab226d8d1ded5dfb67aa8fe105",
           "upstream": {
             "status": "diverged",
             "sha256": "8db5a922b242dd4e1bf824cb91c13b3e8d8e8a86d6ceaf7f0774eb9cce909d65"
@@ -623,7 +623,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "6d9a09e69307f5d3170d778ce05fe1166139dc7100fa090d835e2dd5ae7f34c1",
+          "sha256": "df0fb65bd3f89c33ae9c80d15e9ad8702b4d8b92d78ffcaccfb6a0fa047321ff",
           "upstream": {
             "status": "diverged",
             "sha256": "a750f8e941ba6184ab22ef84427f119e2d56b3a36b6896a472dfd66c5398e7d8"
@@ -986,14 +986,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "ef99e53913fc67306862bf36d6e91b982c8eb743ae526c1a3b7c25f7fd0cf374",
+          "sha256": "902f1c3a903a58f36abdb1a9c4fd16bdeb7a602819d67106a4bb93ccce72c5ec",
           "upstream": {
             "status": "diverged",
             "sha256": "d71cc01ba56d2325cf8af5f7c11837819b63ecd57de0bfdb812f7f3ff7751df8"
           }
         },
         "prompts/code-reviewer.md": {
-          "sha256": "d1fd1f20a7927c3324338f0220ed1f2fa0c0fcc3ef09cf34dd5d4fb25f5831f3",
+          "sha256": "5bfc2c041d5a3e8c5682e36e63900f4aaf60631257851e3f679ebab59709b865",
           "upstream": {
             "status": "diverged",
             "sha256": "5eca5fcfd48a50e0a526ce5ffd64bf625d6b81bb46d11795274dae451fe6ffd4",
@@ -1184,7 +1184,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "8cef8d6cbdd436d65335dbf4d4c89eb063f35acced86dfe46acc76b4e8c486ac",
+          "sha256": "968a56a9b556278e4e38b2b249f929e9c7ecc765747de44ba9b018a498a9db58",
           "upstream": {
             "status": "diverged",
             "sha256": "8dd1b8e698edec3700c6d89517dbe96febd3bacd3f6ea21c1a3569c62ea104b5"
@@ -1197,7 +1197,7 @@
           }
         },
         "prompts/code-quality-reviewer.md": {
-          "sha256": "2eeb3bf63fccfbee042812dc94e7032048603f0f8c3827b4b53af9e4cef19b30",
+          "sha256": "eb30aac021f55b632f6f8f0bb5132db9fcf44ca0a7e13c9efd5b12905ea593d6",
           "upstream": {
             "status": "added-locally"
           }
@@ -1271,7 +1271,7 @@
           }
         },
         "references/four-phases.md": {
-          "sha256": "2fea0c1c6edeb1ff53525b5580bf462dc775e36c390dfcc6850664110e433507",
+          "sha256": "dc6003d5b2d78089719431bbc5b9f412fae3c6b2ab98771df3b61b4518755b0d",
           "upstream": {
             "status": "added-locally"
           }
@@ -1513,7 +1513,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "3bfc7b4fc4a53bda4b14bd8b0804ac82ad6b7641b335a4cca87a81a0ab8404f3",
+          "sha256": "ac7b4db820fa03ce017770cf357602ca69dfd382572123355a891f7ba8e8be85",
           "upstream": {
             "status": "diverged",
             "sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3"
@@ -1575,7 +1575,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "4109d0f5e453fd6cd1c36bf9ecc1d9b2fe4f284bcdff28907b450b46e845e4de",
+          "sha256": "3301d4dc539184bd148332a8bf65154412a7b38cceb4fe14334d1b9b0c288adb",
           "upstream": {
             "status": "native"
           }

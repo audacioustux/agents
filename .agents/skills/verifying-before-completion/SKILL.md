@@ -132,7 +132,7 @@ Rationalization Prevention below.
 
 **Tests:**
 ```
-✅ [Inspect matching CI run] [See: 34/34 pass] "All 34 parser tests passed in CI on this commit"
+✅ [Match revision and inputs] [See: 34/34 pass] "All 34 parser tests passed in CI run <link> on <full SHA>. The clean checkout matches that revision."
 ❌ "Should pass now" / "Looks correct"
 ```
 

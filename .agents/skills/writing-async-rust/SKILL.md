@@ -1,6 +1,6 @@
 ---
 name: writing-async-rust
-description: Use when writing or reviewing async Rust — cancellation in `select!` or `timeout`, task handles, Tokio `spawn_blocking`, locks across await points, concurrency versus parallelism, or a stalled runtime.
+description: Use when writing or reviewing async Rust — cancellation in `select!` or `timeout`, task handles, blocking offload, locks across await points, concurrency versus parallelism, or a stalled runtime.
 uses:
   - name: writing-idiomatic-rust
     source: audacioustux/agents
@@ -44,6 +44,8 @@ In a [`tokio::select!`](https://docs.rs/tokio/1.53.0/tokio/macro.select.html#can
 loop, can you drop and recreate a pending operation without losing progress?
 Check the specific API. A losing branch drops what it owns; if it only borrows a
 future, the future survives.
+The examples below describe Tokio's APIs. Check the actual operation and
+runtime before transferring a cancellation guarantee to another reader.
 
 - Tokio’s `AsyncReadExt::read` is cancel-safe: dropping it while pending consumes
   no bytes. `read_exact` may already have filled part of the caller’s buffer.
@@ -66,9 +68,9 @@ A future holding a non-`Send` value across an await is itself non-`Send`. This i
 compiler-level: auto traits are derived over the generated state machine, whatever
 executor eventually polls it. What is runtime-specific is only where you find out —
 the error surfaces at a spawn site that requires `Send`, naming a type the author may
-not have realised was held. Under a single-threaded spawn there is no `Send` bound, so
-the same code compiles and runs correctly. Non-`Send`ness is a portability constraint,
-not a bug in itself.
+not have realised was held. Check the API, not the thread count: `tokio::spawn`
+requires `Send` even on a current-thread runtime. `spawn_local` permits `!Send`
+on a local executor. Neither proves that holding a guard across suspension is safe.
 
 A blocking lock guard held across an await is the actual hazard, and it is worst
 precisely where the `Send` error does not fire. The guard keeps the lock for the whole

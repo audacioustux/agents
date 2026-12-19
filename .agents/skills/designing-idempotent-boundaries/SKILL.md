@@ -72,15 +72,21 @@ A new trace ID is irrelevant. A different target or quantity under the same
 scoped key is a conflict: reject it without executing or returning the old
 result. Making the fingerprint part of the unique key would let it run again.
 
-Commit the claim, local effect and outcome in one transaction. For a matching
-retry:
+**Local effects only:** commit the unique claim, effect and outcome together.
+A competing insert can wait or get a conflict; it cannot rely on seeing an
+uncommitted “in progress” row. After rollback there may be no record at all.
+Retry the whole transaction only when no effect survived.
 
-- **Completed** — return the original result, not a generic acknowledgement.
-- **In flight** — wait or report that work is in progress. Never start a second.
-- **Failed terminally** — return the recorded failure.
-- **Rolled back** — retry only if no effect survived. A local rollback cannot
-  undo a remote call. After a lost reply, use the downstream service's
-  idempotency guarantee or reconcile before resending.
+**An external effect:** first commit the claim as pending with any local
+reservation and durable work request. Only then call the downstream service
+with a stable operation key. Record the outcome separately. A matching retry
+can now see pending work: wait or report progress. A timeout doesn't prove
+failure. Reconcile before resending unless the downstream guarantee still
+covers this exact operation. Never hold a database transaction open as a
+substitute for that guarantee.
+
+In either case, replay the stored result, including a terminal failure, only
+after authorization and the input comparison above.
 
 ## Bound the retry window
 

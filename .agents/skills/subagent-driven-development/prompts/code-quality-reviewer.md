@@ -8,12 +8,13 @@ Use this template when dispatching a code quality reviewer subagent.
 
 ```
 Task tool (general-purpose):
-  Use template at requesting-code-review/code-reviewer.md
+  Use template at requesting-code-review/prompts/code-reviewer.md
 
   DESCRIPTION: [task summary, from implementer's report]
   PLAN_OR_REQUIREMENTS: Task N from [plan-file]
   BASE_SHA: [commit before task]
-  HEAD_SHA: [current commit]
+  HEAD_SHA or PATCH: [full delivered tip or frozen patch against the base]
+  VERIFICATION: [check evidence for that snapshot and its inputs]
 ```
 
 **In addition to standard code quality concerns, the reviewer should check:**

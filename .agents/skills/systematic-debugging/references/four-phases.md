@@ -40,7 +40,7 @@ You MUST complete each phase before proceeding to the next.
    **BEFORE proposing fixes, add diagnostic instrumentation:**
    ```
    For EACH component boundary:
-     - Record presence, shape or counts on entry and exit, not values
+     - Compare safe diagnostic values on entry and exit. For secrets, user content or uncertain sensitivity, use only non-sensitive presence, shape or counts.
      - Verify environment/config propagation
      - Check state at each layer
 

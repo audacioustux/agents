@@ -72,7 +72,7 @@ a second description of itself.
 - `{DESCRIPTION}` - Brief summary of what you built
 - `{PLAN_OR_REQUIREMENTS}` - Requirements text or a revision-pinned reference
 - `{BASE_SHA}` - Starting commit
-- `{HEAD_SHA}` - Delivered commit
+- `{HEAD_SHA}` or `{PATCH}` - Delivered commit or frozen patch with its identifier
 - `{VERIFICATION}` - Check evidence (or what is missing)
 
 **3. Act on feedback:**

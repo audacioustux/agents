@@ -253,6 +253,13 @@ pub enum SessionEvent {
         spent_usd: f64,
         cap_usd: f64,
     },
+    /// The session `session_id` had spent `total_usd` in all when this attempt's run in it ended, as its harness
+    /// reports a session's whole spend: the next run that resumes it costs only what it adds to that.
+    Spent {
+        job: String,
+        session_id: String,
+        total_usd: f64,
+    },
     /// The run reached its cap and its progress is being checked before more is spent.
     Checking {
         job: String,
@@ -916,6 +923,7 @@ impl SessionEvent {
             | Self::FollowUp { job, .. }
             | Self::Requeued { job, .. }
             | Self::Overran { job, .. }
+            | Self::Spent { job, .. }
             | Self::Checking { job, .. }
             | Self::Checked { job, .. }
             | Self::BarChecked { job, .. }

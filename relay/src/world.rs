@@ -145,6 +145,10 @@ pub struct Job {
     /// What the latest run spent past its cap after it had finished, as `(spent, cap)` in USD.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overran: Option<(f64, f64)>,
+    /// The session the job last ran in and that session's whole spend then, where its harness reports a
+    /// session's total ([`SessionEvent::Spent`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_spent: Option<(String, f64)>,
     /// The session it starts as a fork of.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fork: Option<Fork>,
@@ -1473,6 +1477,23 @@ impl World {
         }
     }
 
+    /// What a job's runs spent beyond what `Ended` counts: an overrun of its cap, and its session's whole spend.
+    fn apply_spend(&mut self, e: &SessionEvent) {
+        match e {
+            SessionEvent::Overran { job, spent_usd, cap_usd } => {
+                if let Some(j) = self.jobs.get_mut(job) {
+                    j.overran = Some((*spent_usd, *cap_usd));
+                }
+            }
+            SessionEvent::Spent { job, session_id, total_usd } => {
+                if let Some(j) = self.jobs.get_mut(job) {
+                    j.session_spent = Some((session_id.clone(), *total_usd));
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn apply_session(&mut self, t: u64, e: &SessionEvent) {
         match e {
             SessionEvent::Cloned { job, workdir, branch, base } => {
@@ -1532,11 +1553,7 @@ impl World {
                     j.failed_ends = 0;
                 }
             }
-            SessionEvent::Overran { job, spent_usd, cap_usd } => {
-                if let Some(j) = self.jobs.get_mut(job) {
-                    j.overran = Some((*spent_usd, *cap_usd));
-                }
-            }
+            SessionEvent::Overran { .. } | SessionEvent::Spent { .. } => self.apply_spend(e),
             SessionEvent::BarChecked { .. } | SessionEvent::Reviewed { .. } => self.apply_judgement(e),
             SessionEvent::Checking { .. } | SessionEvent::Checked { .. } => self.apply_checkpoint(e),
             SessionEvent::Ended { job, outcome, cost_usd, turns, reason } => {

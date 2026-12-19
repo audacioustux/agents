@@ -376,6 +376,9 @@ pub struct Caps {
     pub budget: bool,
     /// The harness can report its quota without a model call.
     pub quota: bool,
+    /// A run's reported cost is its session's whole spend so far, the runs it resumed included (claude's
+    /// `total_cost_usd`), not the run's alone.
+    pub session_cost: bool,
 }
 
 /// Turns a harness's output, line by line, into a [`report::Report`].

@@ -86,6 +86,10 @@ if [ -f "$acct/limited" ]; then
 fi
 echo '{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"seven_day":{"utilization":0.3,"resetsAt":4102444800}}}}'
 turns=$(wc -l <"$transcript" | tr -d ' ')
+# As claude does, a run reports its session's whole spend: a resumed run's total_cost_usd includes the runs before it.
+before=$(cat "$transcript.cost" 2>/dev/null || echo 0)
+cost=$(awk -v a="$before" -v b="$cost" 'BEGIN { printf "%g", a + b }')
+echo "$cost" >"$transcript.cost"
 case "$prompt" in
 *"relay's progress check"*)
   echo check >>"$acct/checks"

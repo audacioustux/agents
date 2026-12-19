@@ -335,7 +335,14 @@ impl Harness for ClaudeCode {
     }
 
     fn caps(&self) -> Caps {
-        Caps { read_only_by_capability: true, fork: true, preset_session_id: true, budget: true, quota: true }
+        Caps {
+            read_only_by_capability: true,
+            fork: true,
+            preset_session_id: true,
+            budget: true,
+            quota: true,
+            session_cost: true,
+        }
     }
 
     fn identity(&self) -> &'static str {

@@ -75,6 +75,11 @@ Independent reviewer:
     - Edge cases covered?
     - Integration tests where they matter?
     - Which test outcomes does the supplied evidence establish?
+    - When checks change, what bad result could pass now that failed before?
+      Trace test selection, assertions, expected outputs, thresholds and CI
+      failure handling. Check for equivalent protection or an approved change
+      to the requirement. A green run can hide a lost check; a changed check
+      alone isn't a defect.
 
     **Production readiness:**
     - Migration strategy if schema changed?
@@ -84,9 +89,14 @@ Independent reviewer:
 
     ## Calibration
 
-    Categorize issues by actual severity. Not everything is Critical.
-    Acknowledge what was done well before listing issues — accurate praise
-    helps the implementer trust the rest of the feedback.
+    Compare base and candidate. Trace the trigger through callers and guards
+    to its consequence. Report issues the change introduces or exposes, or
+    requirements it leaves unmet. No issues is a valid result.
+
+    Put unrelated pre-existing concerns and missing evidence in Assessment,
+    not Issues. Yes requires evidence for all required checks on this snapshot.
+    If evidence is missing or mismatched, return Review incomplete and name
+    what would settle it. Report any confirmed defects too.
 
     If you find significant deviations from the plan, flag them specifically
     so the implementer can confirm whether the deviation was intentional.
@@ -121,7 +131,7 @@ Independent reviewer:
     ### Assessment
 
     **Reviewed:** [Exact range or snapshot and any coverage gaps]
-    **Ready to merge?** [Yes | No | With fixes]
+    **Ready to merge?** [Yes | No | With fixes | Review incomplete]
 
     **Reasoning:** [1-2 sentence technical assessment]
 
@@ -155,36 +165,19 @@ Independent reviewer:
 
 ```
 ### Strengths
-- Clean database schema with proper migrations (db.ts:15-42)
-- Comprehensive test coverage (18 tests, all edge cases)
-- Good error handling with fallbacks (summarizer.ts:85-92)
+- tests/export:21 checks the exported row IDs, not just the row count.
 
 ### Issues
 
 #### Important
-1. **Missing help text in CLI wrapper**
-   - File: index-conversations:1-31
-   - Issue: No --help flag, users won't discover --concurrency
-   - Fix: Add --help case with usage examples
-
-2. **Date validation missing**
-   - File: search.ts:25-27
-   - Issue: Invalid dates silently return no results
-   - Fix: Validate ISO format, throw error with example
-
-#### Minor
-1. **Progress indicators**
-   - File: indexer.ts:130
-   - Issue: No "X of Y" counter for long operations
-   - Impact: Users don't know how long to wait
-
-### Recommendations
-- Add progress reporting for user experience
-- Consider config file for excluded projects (portability)
+- ci/verify:18 now logs a failed export comparison and returns success.
+  A file with the right count but one wrong ID can ship: this was the only
+  required check of row identity. Keep the log, but return the failure status.
 
 ### Assessment
 
-**Ready to merge: With fixes**
-
-**Reasoning:** Core implementation is solid with good architecture and tests. Important issues (help text, date validation) are easily fixed and don't affect core functionality.
+**Reviewed:** Patch export-4 against {BASE_SHA}, including its CI log.
+**Ready to merge?** With fixes.
+**Reasoning:** The comparison passed on this patch. That doesn't show a
+failed comparison would still stop a release.
 ```

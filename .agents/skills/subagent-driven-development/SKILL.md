@@ -22,7 +22,7 @@ uses:
 
 Execute plan by dispatching fresh subagent per task, with two-stage review after each: spec compliance review first, then code quality review.
 
-**Why subagents:** You delegate tasks to specialized agents with isolated context. By precisely crafting their instructions and context, you ensure they stay focused and succeed at their task. They should never inherit your session's context or history — you construct exactly what they need. This also preserves your own context for coordination work.
+**Fresh context:** Give each worker the task and the context it needs, not your session history. Check what the reviewer actually inherits. A new worker with the implementation discussion already loaded is not independent. If you can't get a fresh reviewer, hand the brief to an independent person or a clean session and keep the review pending.
 
 **Continuous execution:** Do not pause to check in with your human partner between tasks. Execute all tasks from the plan without stopping. The only reasons to stop are: BLOCKED status you cannot resolve, ambiguity that genuinely prevents progress, or all tasks complete. "Should I continue?" prompts and progress summaries waste their time — they asked you to execute the plan, so execute it.
 
@@ -53,7 +53,7 @@ process has, because every re-run looks like normal progress.
 Keep a ledger beside the plan and append to it as you go, one line per event:
 
 ```
-Task 3: base a7981ec
+Task 3: base 8b64b0d94e9e66981882bc5522f0d3bc8648b20d
 Task 3: fix round 2
 Task 3: minor (deferred): error message says "id" where the field is "key"
 Task 3: complete
@@ -82,6 +82,8 @@ flowchart TD
         N5["Dispatch spec reviewer subagent (./prompts/spec-reviewer.md)"]
         N6{"Spec reviewer subagent confirms code matches spec?"}
         N7["Implementer subagent fixes spec gaps"]
+        S["Recheck spec fixes only"]
+        Q["Recheck quality fixes only"]
         N8["Dispatch code quality reviewer subagent (./prompts/code-quality-reviewer.md)"]
         N9{"Code quality reviewer subagent approves?"}
         N10["Implementer subagent fixes quality issues"]
@@ -99,11 +101,11 @@ flowchart TD
     N4 --> N5
     N5 --> N6
     N6 -->|"no"| N7
-    N7 -->|"re-review"| N5
+    N7 --> S --> N6
     N6 -->|"yes"| N8
     N8 --> N9
     N9 -->|"no"| N10
-    N10 -->|"re-review"| N8
+    N10 --> Q --> N9
     N9 -->|"yes"| N11
     N11 --> N13
     N13 -->|"yes"| N1
@@ -127,9 +129,9 @@ Use the least powerful model that can handle each role to conserve cost and incr
 - Touches multiple files with integration concerns → standard model
 - Requires design judgment or broad codebase understanding → most capable model
 
-Name the model on every dispatch. An omitted model inherits your own session's,
-which is usually the most capable and most expensive one available — so the
-tiering above silently becomes a no-op while still reading as though it applied.
+Name the model on every dispatch that supports selection. Otherwise the default
+may inherit the controller's model and defeat the tiering. If the model isn't
+disclosed, don't guess its name.
 
 ## Handling Implementer Status
 
@@ -186,6 +188,10 @@ An end-to-end run: dispatch, review, integrate. See `examples/full-workflow.md`.
 - Provide additional context if needed
 - Don't rush them into implementation
 
+A missing report, a verdict on the wrong snapshot or a **Review incomplete**
+result leaves that stage pending. Supply the missing inputs and finish the
+review. This isn't an implementation fix round.
+
 **If reviewer finds issues:**
 
 A fix round is one fix dispatch plus one scoped re-review. Cap it at five rounds
@@ -193,19 +199,32 @@ per task. "Repeat until approved" is not a terminating condition — a loop with
 exit keeps dispatching against a task that has stopped converging, and the cost
 is invisible because each round looks like progress.
 
-Scope the re-review to the fix. Give it the open findings list and the fix diff
-only; it verdicts each finding addressed or not addressed and flags new breakage
-within that diff. Re-running the full reviewer each round lets it wander into
-untouched code and reopen the loop with findings the round never caused.
+**Fix-round brief (both stages).** Replace the initial template with this:
+
+> Review only the attached fix delta from the previous delivered tip to the
+> new tip (or the difference between the two frozen snapshots). For each
+> supplied open finding, use its requirement and the new evidence to return
+> Addressed, Not addressed, or Incomplete with the missing evidence. Identify
+> any new breakage caused by the fix, including in callers. Do not reopen
+> unrelated code. Verify and return both endpoint IDs (full commits or
+> frozen-patch digests) with your overall verdict. If any required check lacks
+> evidence for the new snapshot, return Review incomplete even if all
+> original findings are addressed.
+
+Supply the exact endpoints, read-only access to the delivered snapshots,
+the open findings with their requirements, the delta and required check
+evidence for the new delivery. If you can't isolate the delta or match both
+returned IDs, keep the round pending. Never substitute the original task range.
 
 If round five still leaves findings open, stop dispatching and adjudicate each
 one yourself. Rounds four and five are worth a fresh implementer on a more
 capable model — the same one failing twice more rarely converges.
 
-Record Minor findings in the ledger as you go and hand that list to the final
-whole-branch review, rather than carrying them in the loop. A deferral with no
-record is a silent discard; the corpus rule elsewhere is that deferring without
-writing it down is the same as dropping it.
+Record Minor findings in the ledger rather than carrying them in the fix loop.
+The final whole-branch review is **not a fix round**. Give the reviewer the
+requirements, full change and check evidence without the ledger or earlier
+verdicts. Only after the reviewer returns an independent assessment, send the
+deferred findings for reconciliation and record the disposition of each.
 
 **If subagent fails task:**
 - Dispatch fix subagent with specific instructions
@@ -216,8 +235,8 @@ writing it down is the same as dropping it.
 **Workflow skills this one hands off to.** None is required to be installed; each line states what to do when it is absent.
 - **`using-git-worktrees`** - Ensures isolated workspace (creates one or verifies existing); if not installed, work in the current checkout and say so before dispatching the first subagent
 - **`writing-plans`** - Creates the plan this skill executes; if not installed, the plan file you were given is the input — execute it as written
-- **`requesting-code-review`** - Code review template for reviewer subagents; if not installed, ask the reviewer for findings ranked by severity with a file:line citation each
-- **`finishing-a-development-branch`** - Complete development after all tasks; if not installed, merge or open a PR yourself and remove any worktree you created
+- **`requesting-code-review`** - If absent, supply the requirements, exact snapshot and required check evidence. Ask for findings with impact and file:line citations; withhold approval for missing evidence.
+- **`finishing-a-development-branch`** - If absent, present the verified result and landing options. Do not infer permission to merge, publish or remove a worktree.
 
 **Subagents should use:**
 - **`test-driven-development`** - Subagents follow TDD for each task

@@ -6,6 +6,8 @@ uses:
     source: audacioustux/agents
   - name: verifying-before-completion
     source: audacioustux/agents
+  - name: receiving-code-review
+    source: audacioustux/agents
 ---
 
 # Requesting Code Review
@@ -56,9 +58,8 @@ Send a read-only review brief with the full IDs and existing check evidence. Use
 **Order the change for reading, not for the file tree.** Alphabetical order puts
 a generated file above the one behavior actually changed in. Lead with core
 logic — new behavior, algorithm and state changes, API surface — then the wiring
-that connects it, then mechanical churn (renames, imports, formatting,
-generated output) as a list of filenames rather than diffs. Attention is
-freshest at the top; spend it on the part that can be wrong.
+that connects it. List mechanical churn last in the overview, but keep the full
+diff accessible. Generated expectations can change what counts as a pass.
 
 Where a core change is dense — nested conditions, a state machine, retry and
 backoff — put a few lines of pseudocode beside it, stripped of syntax and error
@@ -69,17 +70,25 @@ a second description of itself.
 **Have the reviewer sweep the quality dimensions.** For a change that makes a technical decision, point the reviewer at the `weighing-quality-dimensions` skill if available, which owns the sweep; otherwise ask it to report each quality the change makes worse without saying so.
 
 **Placeholders:**
-- `{DESCRIPTION}` - Brief summary of what you built
+- `{DESCRIPTION}` - Neutral task summary from the requirements; label any implementation claims as unverified
 - `{PLAN_OR_REQUIREMENTS}` - Requirements text or a revision-pinned reference
 - `{BASE_SHA}` - Starting commit
 - `{HEAD_SHA}` or `{PATCH}` - Delivered commit or frozen patch with its identifier
 - `{VERIFICATION}` - Check evidence (or what is missing)
 
-**3. Act on feedback:**
-- Fix Critical issues immediately
-- Fix Important issues before proceeding
-- Note Minor issues for later
-- Push back if reviewer is wrong (with reasoning)
+**3. Adjudicate before assigning fixes.** Use `receiving-code-review` if available;
+otherwise check each claim against the requirements, base and candidate. Keep
+its source and what confirms it, disproves it or would settle it. Only then
+group findings with the same cause, preserving distinct triggers. Two reports
+on one line can be about different callers, only one of which reaches the bug.
+
+Check the assessment as well as the issues. Missing evidence for a required
+check on this candidate blocks approval even if the reviewer says yes. Resolve
+the evidence gap before counting the review complete; don't invent a code defect.
+
+Set priority by verified impact, not labels or votes. Keep unrelated existing
+issues separate; a new path to an old bug *is* a regression. Fix Critical issues
+immediately and Important ones before proceeding. Record Minor ones for later.
 
 ## Example
 
@@ -124,19 +133,17 @@ loop like any other finding.
 **When earlier findings already exist:**
 
 A reviewer that reads prior comments first anchors on them and returns a verdict on
-someone else's list. Have it complete its own pass, then read what came before, then
-fold in what it missed and attribute it.
+someone else's list. Withhold earlier verdicts and findings from the first
+brief. Only after the independent assessment returns, send them in a follow-up
+for reconciliation. If follow-up isn't possible, reconcile them yourself and
+attribute each claim.
 
 A fix-round re-review inside a task loop is the one deliberate exception, and it
 is narrow: its job is to verdict each open finding addressed or not, plus catch
-new breakage inside the fix diff itself. Give it the list, and bound it to that
+new breakage caused by the fix, including in callers. Give it the list, and bound it to that
 diff. Anywhere else — a re-review of the whole change after fixes, a second
 opinion, a final pass before merge — point it at the current state rather than
 the earlier verdict, or it grades the diff against a list instead of the code.
-
-That independence is also what makes agreement informative: a finding two reviewers
-reach separately is worth more than one raised twice, and worth far more than one
-echoed after reading the other's report. Order the fixes by that weight.
 
 ## Red Flags
 

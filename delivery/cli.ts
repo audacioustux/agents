@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { Workflow, git } from "./workflow";
@@ -6,7 +7,9 @@ import { runCheck } from "./check";
 const usage = `From a clean repository, run bun /path/to/delivery/cli.ts COMMAND:
   plan JOB [NEEDS...]                   reserve an id at HEAD; e.g. plan Cart
   start [--resume SESSION.jsonl]         launch the managed OMP session
-  run JOBS.json [1..16]                  run isolated workers with rolling admission; rerun to recover
+  run JOBS.json|- [1..16]                run isolated workers; repeat the same input to recover
+    printf '%s\\n' '[{"name":"Cart","kind":"write","task":"Reject negative quantities in cart.ts"}]' | omp-delivery run - 4
+    Kinds: write, research, review. All see the starting revision, not sibling patches.
   status                                 inspect claims, candidate refs and checks
   abandon JOB ATTEMPT                    retire an inactive attempt; e.g. abandon Cart 1
   build TRAIN [--after PRIOR] JOB...     stage reviewed patches; e.g. build Release Cart

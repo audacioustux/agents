@@ -11,7 +11,7 @@ function counter(text: string) {
 }
 
 // The root parameter lets the same reader handle a snapshot of procfs and cgroupfs.
-export function linuxCapacity(root: string, requested: number, diskBytes: number, cpus: number): number {
+export function linuxCapacity(root: string, requested: number, diskBytes: number, cpus: number, reflected = 0): number {
   if (![requested, diskBytes, cpus].every(Number.isFinite) || requested < 1) return 0;
   try {
     const read = (path: string) => readFileSync(join(root, path), "utf8").trim();
@@ -45,8 +45,9 @@ export function linuxCapacity(root: string, requested: number, diskBytes: number
     // a 1-minute load of cpus - 4, none once load reaches the CPU count.
     const slots = Math.min(
       requested, 16, 2 * cores, 4 * (cpus - Number(load[1])),
-      (memory / MiB - 1024) / 128,
-      (diskBytes / MiB - 2048) / 192,
+      // Workers past startup are already charged to both free-space counters.
+      reflected + (memory / MiB - 1024) / 128,
+      reflected + (diskBytes / MiB - 2048) / 192,
     );
     return Math.max(0, Math.floor(slots));
   } catch {
@@ -55,10 +56,10 @@ export function linuxCapacity(root: string, requested: number, diskBytes: number
 }
 
 // A point-in-time ceiling for the caller's batch, not a reservation.
-export function capacity(workspaceRoot: string, requested: number): number {
+export function capacity(workspaceRoot: string, requested: number, reflected = 0): number {
   try {
     const { bavail, bsize } = statfsSync(workspaceRoot);
-    return linuxCapacity("/", requested, bavail * bsize, availableParallelism());
+    return linuxCapacity("/", requested, bavail * bsize, availableParallelism(), reflected);
   } catch {
     return 0;
   }

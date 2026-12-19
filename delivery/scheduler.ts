@@ -143,7 +143,8 @@ export function deferQuota(wf: Workflow, job: Job) {
 
 export async function schedule(wf: Workflow, path: string, limit: number) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 16) throw Error("Worker limit must be 1–16");
-  const jobs: Assignment[] = JSON.parse(readFileSync(path, "utf8"));
+  if (path === "-" && process.stdin.isTTY) throw Error("Pipe a JSON array to run - or supply a jobs file");
+  const jobs: Assignment[] = JSON.parse(path === "-" ? await Bun.stdin.text() : readFileSync(path, "utf8"));
   const state = join(homedir(), ".local/state/omp-delivery");
   mkdirSync(state, { recursive: true, mode: 0o700 });
   const root = realpathSync(state);
@@ -156,7 +157,8 @@ export async function schedule(wf: Workflow, path: string, limit: number) {
   const previous = process.env.OMP_WORKTREE_DIR;
   try {
     const { operatorSettings, workers } = await import("./worker");
-    const settings = await operatorSettings(wf.repo);
+    const { settings, maxConcurrency, costGate } = await operatorSettings(wf.repo);
+    limit = Math.min(limit, maxConcurrency);
     const routes = settings.getModelRoles();
     enqueue(wf, jobs, routes);
     const pending = new Set<string>();
@@ -179,19 +181,20 @@ export async function schedule(wf: Workflow, path: string, limit: number) {
       const wt = join(wave, "wt");
       mkdirSync(wt);
       process.env.OMP_WORKTREE_DIR = wt;
-      const pool = await workers(wf.repo, wave, settings, signal);
+      const pool = await workers(wf.repo, wave, settings, costGate, signal);
       try {
         const ready = queue.filter(j => retryAt(j) <= Date.now());
         for (const kind of new Set(ready.map(j => j.kind))) await pool.preflight(kind, routes[roles[kind]]!);
         cache ??= enableCache(wf.repo);
         console.log(JSON.stringify({ wave, cache, limit }));
-        await drain(ready, () => capacity(root, limit), async j => {
+        await drain(ready, reflected => capacity(root, limit, reflected), async (j, started) => {
           if (retryAt(j) > Date.now()) return;
+          costGate.admit();
           const job = claim(wf, j.name, wave, pool);
           dispatched++;
           console.log(JSON.stringify({ started: job.name, attempt: job.attempt }));
           const result = await pool.run(job.name, j.kind, job.prompt, job.selector!, job.call, job.base,
-            () => sealResult(job));
+            started, () => sealResult(job));
           if (result) captureResult(wf, job, result);
           else deferQuota(wf, job);
         }, { signal });

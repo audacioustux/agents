@@ -47,6 +47,21 @@ test("an unlimited leaf cannot spend a parent's sibling usage or exceed its CPU 
   expect(slots()).toBe(0);
 });
 
+test("free RAM and disk admit additional workers without relaxing total ceilings", () => {
+  laptop();
+  const ceiling = (limit = 8) => linuxCapacity(root, limit, (2048 + 2 * 192) * MiB, 8, 4);
+  expect(ceiling()).toBe(6);
+  file(`${parent}/memory.high`, (512 + 1024 + 128) * MiB);
+  expect(ceiling()).toBe(5);
+  expect(ceiling(4)).toBe(4);
+  file(`${parent}/memory.high`, (512 + 1024 + 127) * MiB);
+  expect(ceiling()).toBe(4);
+  file(`${parent}/cpu.max`, "150000 100000");
+  expect(ceiling()).toBe(3);
+  file("proc/loadavg", "8.00 7.00 6.00 10/100 300");
+  expect(ceiling()).toBe(0);
+});
+
 test("host pressure, disk reserve and saturated load each veto otherwise healthy limits", () => {
   laptop();
   expect(slots(16, 2048 + 191)).toBe(0);

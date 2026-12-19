@@ -6,17 +6,40 @@ test("refills a free slot before the straggler finishes, respecting a falling ce
   const ready = Promise.withResolvers<void>();
   const starts: number[] = [];
   let ceiling = 2;
-  const run = drain([1, 2, 3, 4], () => {
+  const run = drain([1, 2, 3, 4], reflected => {
     if (ceiling === 1) ready.resolve();
-    return ceiling;
-  }, async n => {
+    return Math.min(ceiling, starts.length ? reflected + 1 : 2);
+  }, async (n, started) => {
     starts.push(n);
+    started();
     if (n === 1) await slow.promise;
     if (n === 3) ceiling = 1;
   });
   await ready.promise;
   expect(starts).toEqual([1, 2, 3]);
   slow.resolve();
+  await run;
+  expect(starts).toEqual([1, 2, 3, 4]);
+});
+
+test("a quick completion cannot spend another worker's startup headroom", async () => {
+  const launch = Promise.withResolvers<void>();
+  const firstWave = Promise.withResolvers<void>();
+  const starts: number[] = [];
+  let probes = 0;
+  const run = drain([1, 2, 3, 4], reflected => {
+    if (++probes === 2) firstWave.resolve();
+    // Two slots initially, then one free in addition to any measured workers.
+    return probes === 1 ? 2 : 1 + reflected;
+  }, async (n, ready) => {
+    starts.push(n);
+    if (n === 1) await launch.promise;
+    ready();
+    ready(); // SDK progress repeats on every turn.
+  });
+  await firstWave.promise;
+  expect(starts).toEqual([1, 2]);
+  launch.resolve();
   await run;
   expect(starts).toEqual([1, 2, 3, 4]);
 });

@@ -4,11 +4,21 @@ Run a batch of independent writers in OMP, inspect the resulting patches, and ch
 
 Requires Git and Bun. For `run`, install the pinned OMP SDK once with `cd /path/to/agents/delivery && bun install --ignore-scripts`. `start` uses the OMP CLI instead (tested with Bun 1.4.4 and OMP 19.8.4). No global configuration changes. Run from a dedicated clean checkout with a configured Git author. Don't run from a Git hook or with alternate Git environment bindings. Keep local credentials and unrelated material out of worker workspaces. The database contains task text and check arguments; never pass secrets in either.
 
+## From a normal OMP session
+
+For one change, use ordinary OMP. For several independent changes that need a shared check, link the installed script from the agents checkout (`ln -s "$PWD/delivery/cli.ts" ~/.local/bin/omp-delivery` with `~/.local/bin` on PATH). Invoke the repository skill in a fresh session:
+
+```text
+/skill:orchestrating-parallel-delivery Run the approved Cart and Search changes in a clean clone. Review and test the combined candidate. Stop before acceptance.
+```
+
+The operator agent supplies the assignments on stdin with `omp-delivery run -`. You don't need a second coordinator session or a jobs file. Keep the exact input for recovery. The skill requests an independent review of the actual base-to-candidate diff and allows one in-scope correction round before stopping. These are instructions for the operator, not CLI enforcement. The check receipt proves neither review nor permission to publish.
+
 ## Bounded runs on Linux
 
 Use `run` for independent jobs on one fixed revision. It needs Linux cgroup v2, `flock` and a dedicated clone. Set OMP's global `task` (writer), `smol` (scout) and `slow` (reviewer) roles to direct `provider/model:effort` selectors. Use a different review model from the writer. Never use gateway aliases for these roles: OMP can check the route it was served, not the gateway's internal implementation.
 
-Save a JSON array **outside the checkout**, for example:
+Pipe a JSON array to `run -` or save it **outside the checkout**, for example:
 
 ```json
 [
@@ -28,13 +38,15 @@ Use unique alphanumeric names beginning with a letter (32 characters maximum). E
 
 `run` holds a per-user lock and enables Git's untracked cache locally in compatible dedicated clones unless already configured. One Bun process dispatches approved briefs directly to isolated OMP workers, without a coordinator model. Each worker has 30 minutes and gets read, glob and grep; only writers also get edit and write. No delegation, project instructions, MCP or build commands. This is not a sandbox.
 
-The limit counts workers through patch capture and teardown. As each finishes, the scheduler rechecks memory, CPU/load and disk before filling free slots. If no jobs can run, it waits up to two minutes for pressure to clear. A fatal failure stops new admission and drains active workers. Keep sessions and patches under `~/.local/state/omp-delivery/` private and available through integration.
+The lower of the requested limit and OMP's nonzero global `task.maxConcurrency` counts workers through patch capture and teardown. After each completion, remaining RAM and disk limit **new and starting** workers; CPU and load limit total concurrency. The first model response marks a worker as past startup. These are estimates, not reservations. With no active workers, the scheduler waits up to two minutes for pressure to clear. A fatal failure stops admission and drains active workers. Keep sessions and patches under `~/.local/state/omp-delivery/` private and available through integration.
+
+With OmniRoute, leave account selection and upstream limits at the gateway. `run` shares OMP's global `session.warnCost` and `session.maxCost` across workers and retries in **one invocation**. A new invocation starts at zero and is separate from the calling session. OMP uses reported or estimated costs; missing pricing and in-flight requests make this unsuitable as a hard billing limit. No dollar cap is set by this tool. If the task requires an enforced sandbox or a hard budget, don't use this runner.
 
 After an interruption, inspect `delivery status` and rerun the same manifest. A captured writer has a digest; `reported` answers appear in `scheduled`. Completed jobs are not dispatched again. The scheduler checks model availability, effort and credentials before dispatch. A replay recovers completed artifacts whose saved digest still matches. Inspect any retained workspace before moving it aside. Without a saved digest, do not assume an apparently complete patch is intact or a missing transcript means nothing ran. Inspect that claim manually. Only abandon confirmed inactive, unusable attempts, then give corrections fresh names. A different brief, route or base cannot reuse a name.
 
 A confirmed quota rejection before any tool or answer returns the job to `planned` with a new attempt number. The affected model pauses across effort levels in this checkout; other models can keep running. After OMP's bounded request retry, the scheduler allows one retry pass and waits at most a minute for a reset. For longer waits, check `rateLimits` in `status` and rerun after reset. It never substitutes models or replays partial work. A mid-task failure needs inspection; submit independent planned jobs separately if necessary.
 
-## One batch
+## Alternative: restricted interactive coordinator
 
 ```sh
 # Point this at the script in the agents checkout.
@@ -48,13 +60,17 @@ Inside that session, give OMP the precise changes and tell it to dispatch **one 
 
 The interactive launcher allows eight concurrent tasks, captures patches without applying them and disables automatic subagent diagnostics. It does not share the scheduler's lock or headroom checks. Do not mix it with a scheduled run. It disables extension discovery. Do not override these settings in-session. The extension restricts model tool calls to read-oriented coordination, tasks and isolated worker edits; it cannot prevent arbitrary commands outside that surface. **If extension loading reports an error, stop.** Don't use other dispatch paths or reuse a session started outside this workflow.
 
-In another terminal, from the same checkout:
+## Review and verification for either path
+
+From the same checkout, after the writers finish:
 
 ```sh
 delivery status
 # Inspect transcripts and patches before building. No push or branch checkout.
 rev=$(delivery build Review1 Cart Search)
-git diff HEAD "$rev"
+git diff --no-ext-diff --no-textconv HEAD "$rev"
+# Give the independent reviewer the full base and candidate IDs, not a summary.
+# Read the candidate with git show "$rev:path/to/file", not from the source checkout.
 # Use the project's actual acceptance command and a concrete environment id.
 delivery check Review1 local linux-bun-1.4.4 -- bun test cart.test.ts search.test.ts
 # After review, paste the receipt digest from that successful check.

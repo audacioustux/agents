@@ -105,7 +105,8 @@ export class Workflow {
     return git(this.repo, ["rev-parse", "--verify", "HEAD"]);
   }
   clean() {
-    if (git(this.repo, ["status", "--porcelain", "--untracked-files=normal"]))
+    // A sibling may be cloning .git while status creates and removes index.lock.
+    if (git(this.repo, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"]))
       throw Error("Use a clean, dedicated checkout");
     return this.head();
   }

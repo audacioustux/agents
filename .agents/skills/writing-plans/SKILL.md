@@ -1,7 +1,9 @@
 ---
 name: writing-plans
-description: Use when a spec or requirements exist for a multi-step task, before touching code
+description: Use when agreed requirements need a multi-step implementation plan, before touching code. Not for unresolved decisions about what to build.
 uses:
+  - name: mapping-complex-decisions
+    source: audacioustux/agents
   - name: challenging-assumptions
     source: audacioustux/agents
   - name: brainstorming
@@ -18,26 +20,24 @@ uses:
 
 # Writing Plans
 
-## Overview
-
-Write comprehensive implementation plans assuming the engineer has zero context for our codebase and questionable taste. Document everything they need to know: which files to touch for each task, code, testing, docs they might need to check, how to test it. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
-
-Assume they are a skilled developer, but know almost nothing about our toolset or problem domain. Assume they don't know good test design very well.
-
-**Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
-
-**Context:** If working in an isolated worktree, it should have been created via the `using-git-worktrees` skill at execution time.
-
-**Save plans to:** `docs/plans/YYYY-MM-DD-<feature-name>.md` — unless the repo's AGENTS.md or the user declares a different location, which wins.
-
-Before handing the plan off, optionally dispatch a reviewer subagent with `./prompts/plan-document-reviewer.md` to check it for gaps.
-- (User preferences for plan location override this default)
-
 ## Scope Check
 
-If a disputed premise could invalidate the plan, use `challenging-assumptions` if available or assess that premise directly before splitting the work into tasks. A second opinion alone does not require a plan document.
+An implementation plan sequences verifiable changes to an agreed design. Check
+that its premises still hold before turning it into tasks. Session count
+alone doesn't call for a decision map. An agreed measurement can be a first
+step; an undecided policy that changes the design cannot.
 
-If the spec covers multiple independent subsystems, it should have been broken into sub-project specs during `brainstorming`. If it wasn't, suggest breaking this into separate plans — one per subsystem. Each plan should produce working, testable software on its own.
+- For interdependent decisions still open across sessions, use
+  `mapping-complex-decisions` if available; otherwise give the questions,
+  dependencies and decision owners in chat. Don't turn speculative answers into
+  build steps or change a tracker on the strength of a planning request.
+- For a disputed premise, use `challenging-assumptions` if available or assess
+  that premise directly. A second opinion alone does not require a plan.
+- For a design still taking shape with its owner, use `brainstorming` if
+  available or work out the open choices together before planning.
+
+If the spec covers independent subsystems, suggest separate plans. Each should
+produce working, testable software on its own.
 
 ## Not by themselves reasons to plan
 
@@ -57,6 +57,15 @@ This rule is the complement of the Scope Check above, not a replacement. Scope C
 
 A signal from this list combined with a real dependency (for example, a large file count plus a proven integration owner) is no longer excluded by this rule. The rule is about each input **alone**.
 
+## Writing the plan
+
+Write for an engineer new to this project. Include the files, changes and
+checks each task needs. Return the plan in chat unless a file is requested or
+required. Follow the user's instructions and repository conventions for path
+and format; only in their absence default to `docs/plans/YYYY-MM-DD-<feature-name>.md`.
+For an authorized independent review, a reviewer can use
+[the plan review prompt](prompts/plan-document-reviewer.md).
+
 ## File Structure
 
 Before defining tasks, map out which files will be created or modified and what each one is responsible for. This is where decomposition decisions get locked in.
@@ -75,16 +84,16 @@ This structure informs the task decomposition. Each task should produce self-con
 - "Run it to make sure it fails" - step
 - "Implement the minimal code to make the test pass" - step
 - "Run the tests and make sure they pass" - step
-- "Commit" - step
+- "Commit" - step only when authorized
 
 ## Plan Document Header
 
-**Every plan MUST start with this header:**
+Use this header unless the user or project provides a template:
 
 ```markdown
 # [Feature Name] Implementation Plan
 
-> **For agentic workers:** implement this plan task-by-task — with the `subagent-driven-development` skill if available, else `executing-plans`, else in order by hand. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For implementers:** Once execution is authorized, work through the tasks in order. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** [One sentence describing what this builds]
 
@@ -130,7 +139,7 @@ def function(input):
 Run: `pytest tests/path/test.py::test_name -v`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Commit (only if authorized)**
 
 ```bash
 git add tests/path/test.py src/path/file.py
@@ -175,7 +184,7 @@ peak replicas. Check the product, not the factor.
 - Exact file paths always
 - Complete code in every step — if a step changes code, show the code
 - Exact commands with expected output
-- DRY, YAGNI, TDD, frequent commits
+- DRY, YAGNI, TDD
 
 ## Self-Review
 
@@ -193,20 +202,14 @@ If you find issues, fix them inline. No need to re-review — just fix and move 
 
 ## Execution Handoff
 
-After saving the plan, offer execution choice:
+Deliver the plan or give its actual saved path. If only planning was requested,
+stop. Approval of a plan doesn't authorize execution, delegation or commits.
 
-**"Plan complete and saved to `docs/plans/<filename>.md`. Two execution options:**
+When execution is requested, honor the chosen mode. Offer only available options.
 
-**1. Subagent-Driven (recommended)** - I dispatch a fresh subagent per task, review between tasks, fast iteration
-
-**2. Inline Execution** - Execute tasks in this session using `executing-plans`, batch execution with checkpoints
-
-**Which approach?"**
-
-**If Subagent-Driven chosen:**
-- **Hand off to:** the `subagent-driven-development` skill if available; otherwise execute the tasks in order yourself, one test cycle each.
-- Fresh subagent per task + two-stage review
-
-**If Inline Execution chosen:**
-- **Hand off to:** the `executing-plans` skill if available; otherwise work the checklist top to bottom in this session.
-- Batch execution with checkpoints for review
+- **Isolation needed:** At execution time, use `using-git-worktrees` if available
+  or follow the repository's isolation procedure.
+- **Authorized delegation:** Use `subagent-driven-development` if available or
+  assign one task per worker and review each result before integrating it.
+- **Inline execution:** Use `executing-plans` if available or work through the
+  checklist in order, verifying each task before the next.

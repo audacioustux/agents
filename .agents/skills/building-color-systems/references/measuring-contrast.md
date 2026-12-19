@@ -1,4 +1,4 @@
-> Adapted from [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT), point-in-time snapshot. Upstream is authoritative for changes.
+> Adapted from [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT). Maintained independently in audacioustux/agents.
 
 # Measuring contrast
 
@@ -10,7 +10,7 @@ Contrast is measured between a foreground (text, an icon, a UI element) and the 
 
 ## APCA thresholds
 
-APCA (Accessible Perceptual Contrast Algorithm) models perceived contrast more accurately than the WCAG 2 ratio, so it is the better instrument for judging how a pair will actually read. It does not set the pass mark: `building-accessible-interfaces` holds WCAG AA as the baseline every pair must clear, and this table refines decisions above it. Lc (Lightness Contrast) measures perceived contrast between foreground and background; these levels simplify APCA's full font-size and weight lookup table:
+APCA (Accessible Perceptual Contrast Algorithm) offers a supplementary estimate, not a conformance test. For pairs subject to WCAG AA, meet the applicable ratio first. These Lc (Lightness Contrast) values are design heuristics, simplified from a font-size and weight lookup:
 
 | Content type | Minimum | Preferred |
 | --- | --- | --- |
@@ -25,17 +25,17 @@ Lc is signed: positive means dark text on a light background, negative means lig
 
 ## WCAG 2 thresholds
 
-The baseline. Its luminance ratio is both too strict and too lenient depending on the pair, but it is what `building-accessible-interfaces` and `following-repo-ui-conventions` require, and it carries the legal standing APCA does not. A pair that fails AA fails, whatever its Lc.
+For a WCAG verdict, compare the **unrounded** ratio with the applicable threshold. A reported 4.5:1 that was computed as 4.499:1 fails for normal text. Lc cannot change the verdict in either direction.
 
 | Content type | AA | AAA |
 | --- | --- | --- |
-| Normal text (<24px / <18.5px bold) | 4.5:1 | 7:1 |
-| Large text (≥24px / ≥18.5px bold) | 3:1 | 4.5:1 |
+| Normal text | 4.5:1 | 7:1 |
+| Large text (at least 18pt, or 14pt bold) | 3:1 | 4.5:1 |
 | UI components and graphical objects | 3:1 | n/a |
 
-WCAG defines large text in points: 18pt is roughly `24px`, 14pt bold is roughly `18.5px`.
+Use [WCAG's large-scale definition](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html#dfn-large-scale), including equivalent sizes for CJK fonts. In CSS, `72pt = 96px`, so 18pt is 24px and **14pt is 56/3 px**. Don't round the cutoff: 18.6px bold is still normal text.
 
-WCAG is the gate and APCA is the tiebreaker for anything above it. Report both when they disagree: a pair that clears AA but sits below its Lc minimum is legible on paper and hard to read in practice, and that is worth saying.
+If reporting both, separate the WCAG verdict from any APCA concern. A low Lc suggests a readability check at the actual font size and weight; it doesn't establish that users can't read the text.
 
 ## Fixing a failing pair, on request
 
@@ -71,7 +71,7 @@ For body text targeting |Lc| >= 75:
 
 The gap is asymmetric because APCA is polarity-aware - mirrored pairs do not score identically, which is why a pair passing in light mode can fail in dark.
 
-**Light or dark background?** The crossover is around 73% perceived lightness. Above it, dark text scores better; at or below it, light text scores higher. That threshold is higher than intuition suggests - between roughly 60% and 73%, the background already looks light, yet white text still measures meaningfully better than black.
+**Light or dark text?** Measure both candidates against the actual background with the required metric. An OKLCH lightness cutoff can't stand in for a WCAG ratio, and APCA can prefer a different foreground.
 
 ## What to check
 

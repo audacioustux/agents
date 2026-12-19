@@ -35,6 +35,11 @@ Use for:
 
 ## Accessibility rules
 
+### Contrast at WCAG 2.2 AA
+
+- [Text and images of text](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html): at least 4.5:1, or 3:1 for large text (18pt, or 14pt bold, or equivalent). Incidental text, including inactive controls, and logotypes are exempt. A placeholder in an enabled input isn't exempt.
+- [Non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html): require 3:1 against adjacent colors for visual cues needed to identify controls and states, and graphic parts needed to understand content. Exclude inactive controls, unmodified browser-determined controls and graphics whose particular presentation is essential. Don't require every decorative border to pass.
+
 ### Native first
 
 - Use real buttons for actions and real links for navigation.
@@ -76,7 +81,7 @@ Use for:
 
 ### Targets and gestures
 
-- Meet the WCAG 2.5.8 AA floor of a 24 by 24 CSS-pixel target, or qualify for one of its spacing, inline, equivalent-control, or user-agent exceptions. Aim higher on touch, around 44 by 44, where density permits.
+- Meet the WCAG 2.5.8 AA floor of a 24 by 24 CSS-pixel target, or qualify for one of its spacing, inline, equivalent-control, user-agent or essential-presentation exceptions. Aim higher on touch, around 44 by 44, where density permits.
 - Extend a small control's hit area with a pseudo-element rather than growing the visible element, and never let extended hit areas overlap.
 - Provide non-drag alternatives for drag-only interactions.
 - Avoid tiny adjacent controls, especially in dense tables, toolbars, and overlays.
@@ -94,9 +99,9 @@ Use for:
 - A press must cancel when the pointer travels away before release, so a drag that starts on a button does not fire it, and a user who presses then thinks better of it can slide off to escape.
 - Keep focus feedback subtle. It fires on every keyboard step, so motion sized for a deliberate click becomes disorienting when it repeats down a whole form.
 - Content revealed on scroll must not depend on the reveal to exist. Anything gated on entering the viewport should already be in the document and readable if the animation never runs, since an observer that does not fire leaves it permanently invisible to search, assistive technology, and anyone whose reduced-motion setting cancelled the transition.
-- Respect reduced-motion preferences: ship a reduced variant rather than only disabling, so the state change still reads.
-- When cancelling animation for reduced motion, collapse the duration to a near-zero value rather than removing the animation, so completion events still fire and any logic waiting on them does not hang.
-- Motion is never the only feedback channel. Every animated state change also needs a static cue in colour, an icon, or a label, because the animation is gone a moment later and absent entirely under reduced motion.
+- Respect reduced-motion preferences. Remove or reduce nonessential motion and keep the resulting state clear with a static cue such as a label or icon.
+- State, focus and cleanup must work even if motion never starts or is cancelled. A tiny duration can't guarantee `transitionend` or `animationend`. When a drawer closes without motion, release the background and restore focus immediately. If it reopens during an exit, the old completion must not close it again or steal focus.
+- If using end events, match the current run, element, pseudo-element and expected property or animation. Child events bubble and properties finish separately. Don't consume a one-shot listener on the first unrelated event.
 - Motion that autoplays longer than a few seconds beside other content needs a pause, stop, or hide control.
 - Animations must stay interruptible and respond to input mid-flight; a user who acts again should not wait out the previous animation. Which technique delivers that, and how motion is shaped once these constraints are met, belong to `animating-interface-motion`.
 - Provide immediate visual feedback for user actions.
@@ -131,7 +136,7 @@ Take non-default choices to review, go Back and change an earlier answer. Rechec
 - Test at 200% zoom.
 - Review screen-reader names for icon-only controls.
 - Submit invalid forms and confirm focus/error behavior.
-- Enable reduced motion and confirm each animation is reduced rather than merely switched off, so the state change still reads.
+- Try the flow with reduced motion, then interrupt a transition. Check the final state, focus and next interaction in both cases.
 - Confirm color is not the only state signal.
 
 ## Review output format

@@ -13,6 +13,12 @@ Covers writing, reviewing, and fixing a Mermaid diagram once you're using one: c
 - Write every diagram as a fenced `mermaid` block inside the Markdown document that explains it — not in a separate diagram source file.
 - Keep the diagram adjacent to the claims it illustrates, so review and updates happen together.
 
+## What an arrow claims
+
+For a diagram of current behaviour, trace each edge to the call, binding, constraint or observation that supports it. An import proves a source dependency, not a runtime call. Before connecting a publisher to a worker, check that the subscription and its filters actually match the message.
+
+Label the condition on a verified branch. If the binding is unknown, stop at the last supported step and name the gap beside the diagram. A dashed arrow still claims a relationship. Missing evidence doesn't prove the operation never happens. Keep proposed paths distinct from current ones.
+
 ## Choosing a diagram type
 
 Pick the smallest Mermaid diagram type that matches the claim:
@@ -70,7 +76,8 @@ Before merging a diagram change, verify:
 
 - The diagram is an inline fenced `mermaid` block in the Markdown document — not a separate diagram source file.
 - The selected type matches the claim being made.
-- Directions, cardinalities, and labels match current behavior and constraints.
+- Trace current edges to evidence, including conditions and direction. Stop at unknown bindings and distinguish proposals from observed paths.
+- A reader without the graphic can recover the same answer, including branches and cardinalities. Verify the rendered accessible name and description or give the equivalent in adjacent text. A title alone rarely conveys the relationships.
 - The reader can scan one dominant flow without following crossing edges.
 - Subgraphs represent real containment/ownership, with concise labels.
 - Colors, shapes, and arrows carry consistent, documented meaning.

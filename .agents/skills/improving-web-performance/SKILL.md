@@ -1,6 +1,6 @@
 ---
 name: improving-web-performance
-description: Use when reviewing or improving frontend performance, Core Web Vitals, loading behavior, runtime responsiveness, visual stability, SEO basics, modern web best practices, security hygiene, and production readiness. Stack-agnostic.
+description: Use when reviewing or improving frontend performance, Core Web Vitals, loading behavior, empty-state behavior after filtering or clearing a list, error recovery, runtime responsiveness, visual stability, SEO basics, modern web best practices, security hygiene, and production readiness. Stack-agnostic.
 uses:
   - name: building-responsive-layouts
     source: audacioustux/agents
@@ -81,7 +81,8 @@ Use these as practical targets unless the product has stricter budgets:
 
 - Use skeletons for structured content and spinners only for short unknown waits.
 - Provide retry behavior for recoverable errors.
-- Distinguish empty from failed from unauthorized from still-loading states.
+- Distinguish a successful empty result from loading, failure and denied access. A filtered list needs a way back to the full list. An empty one doesn't prove first use: neither does a missing tour dismissal. Don't restart onboarding after the last item is removed. If the cause is unknown, stay neutral and offer only actions the user can take.
+- Bind results, counts, errors and loading indicators to the current request and account. Clear a filter while its request is in flight and let that response arrive last. It must not replace the full list or announce a stale empty state.
 - Make optimistic updates reversible on failure.
 - Keep the user's work recoverable in long flows.
 

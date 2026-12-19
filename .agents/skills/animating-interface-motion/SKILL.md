@@ -1,6 +1,6 @@
 ---
 name: animating-interface-motion
-description: Use when adding, tuning, or reviewing interface motion — entrances, exits, transitions between states, and whether an interaction should animate at all. Covers continuity, staging, and technique choice. Stack-agnostic.
+description: Use when adding, tuning, or reviewing interface motion — entrances, exits, transitions between states, how a drag tracks and settles, and whether an interaction should animate at all. Stack-agnostic.
 uses:
   - name: building-accessible-interfaces
     source: audacioustux/agents
@@ -12,10 +12,10 @@ uses:
 
 Decide whether motion earns its place, and shape the motion that does.
 
-`building-accessible-interfaces` owns what motion must satisfy: reduced-motion
-preferences, interruptibility, pause controls, and the rule that motion is never the
-only way a state change is communicated. Those are constraints, and they outrank
-everything here. This skill covers the choices left once they are met.
+`building-accessible-interfaces` owns gesture cancellation, action thresholds,
+reduced motion, interruptibility, pause controls and non-motion cues. Those
+constraints take priority here. Even without that skill, abort cancelled input
+without committing and keep the result clear when nonessential motion is removed.
 
 ## When to use
 
@@ -81,6 +81,34 @@ vendor scale or declare your own, state it once as tokens, and scale with the di
 travelled rather than deriving a number from perception research that measured
 something else.
 
+## Dragging and settling
+
+**Decide what release means before choosing a curve.** A throw can choose
+where a floating panel lands. It must never decide whether a swipe archives a
+message. For an action, set the distance threshold before the drag and
+commit only on release at or beyond it. A short flick returns to rest,
+however fast it was. For precise placement such
+as scrubbing to a frame, stop at the selected value.
+
+When a drag takes over, read the position on screen before stopping the old
+animation. Hold it there and start fresh tracking. In one coordinate system,
+add pointer displacement since pickup to that position. Within bounds, follow
+the pointer directly, without easing each update.
+
+For example, catch a panel heading for 300 when its left edge is at 140 and
+the pointer is at 175. The edge stays at 140. Move the pointer to 155 and
+the edge follows to 120, still 35 from the pointer. For a throwable panel,
+use recent signed travel over time to estimate where it would coast. Choose
+the nearest allowed dock to that estimate. Start the spring **at 120**, not
+at the estimate, with the panel's release velocity in the spring's units.
+
+| Symptom | Remedy |
+| --- | --- |
+| A flick still launches after a stationary hold | Age the samples through release. Treat a pause as zero velocity. |
+| The panel speeds up as the finger lifts past a soft edge | Resist only the excess travel. Return to a valid stop using the displayed position and signed velocity, not the finger's. |
+| Catching that return moves the panel before the pointer moves | Undo the resistance mapping to recover the drag origin before applying it again. |
+| A slider bounces past a strict limit | Clamp throughout and discard outward velocity at the limit. |
+
 ## Technique
 
 Reverse the interaction halfway through. The element should head towards the new
@@ -91,8 +119,7 @@ its values can interpolate and that the transition still applies in that directi
 A one-shot keyframe sequence won't retarget by itself, but a controlled animation
 can reverse playback from its current position.
 
-A timed transition can preserve position but change speed abruptly. Where a drag
-hands off real velocity, use a spring that carries it into the new target. Keep
+A timed transition can preserve position but change speed abruptly. Keep
 linear motion for something representing elapsed time.
 
 If a theme change sets every colour, border and shadow transitioning at once,

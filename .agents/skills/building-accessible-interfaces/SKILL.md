@@ -1,6 +1,6 @@
 ---
 name: building-accessible-interfaces
-description: Use when implementing or reviewing accessibility, keyboard behavior, focus management, forms, validation, icon-only controls, reduced motion, target sizes, announcements, and assistive-technology semantics. Stack-agnostic.
+description: Use when implementing or reviewing accessibility, keyboard behavior, focus management, forms, validation, Back in multi-step flows, icon-only controls, reduced motion, target sizes, interrupted drags or swipes, announcements, and assistive-technology semantics. Stack-agnostic.
 uses:
   - name: animating-interface-motion
     source: audacioustux/agents
@@ -80,9 +80,10 @@ Use for:
 - Extend a small control's hit area with a pseudo-element rather than growing the visible element, and never let extended hit areas overlap.
 - Provide non-drag alternatives for drag-only interactions.
 - Avoid tiny adjacent controls, especially in dense tables, toolbars, and overlays.
-- Set touch-action to suppress the double-tap zoom delay on controls, and set the tap-highlight deliberately rather than inheriting it.
+- Preserve page scroll and pinch zoom. On a custom horizontal drag, `touch-action: pan-y pinch-zoom` lets a vertical swipe scroll the page without changing the control. For ordinary taps, `manipulation` avoids the double-tap delay. Set the tap highlight deliberately.
 - Gestures (drag, swipe, pinch, path) need a tap and keyboard alternative unless the gesture is genuinely essential.
 - A drag that commits an action needs a stated commit threshold, and on release the element settles to a defined resting position rather than wherever the finger stopped. Below the threshold it returns to rest, so a hesitant drag is always cancellable.
+- Track the pointer that began a single-pointer drag. A second finger must not take over. Handle release even outside the control. On `pointercancel`, premature `lostpointercapture` or window blur, abort without committing, even past the threshold. Every exit clears drag state and releases any capture still held; the next drag must work immediately.
 - Suppress fling momentum on gestures that commit an action. Velocity deciding the outcome means a flick and a deliberate drag do different things, and the user cannot tell which they performed until it is done.
 - Where a drag reveals several actions, stage them by distance rather than showing all at once, so the shallow gesture offers the common action and the deeper one is deliberate.
 - Use autofocus sparingly: a single primary desktop input at most, and avoid it on mobile where it forces the keyboard open.
@@ -115,11 +116,12 @@ Use for:
 For long or multi-step flows:
 
 - show the current step and remaining path,
-- keep a stable summary of key information,
-- preserve in-progress work when practical,
-- provide clear back/cancel behavior,
+- keep a stable summary of current choices,
+- restore valid work on Back and make Cancel distinct,
 - keep support copy local and brief,
 - avoid promotional or off-task content.
+
+Take non-default choices to review, go Back and change an earlier answer. Recheck dependent choices and explain what needs choosing again. If a venue change invalidates a seat, keep the contact preference and require a new seat. The summary and submission must reflect the revised choices.
 
 ## Manual test checklist
 

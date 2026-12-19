@@ -14,8 +14,8 @@
     // noImplicitReturns — that one is independent, and worth adding.
 
     "noUncheckedIndexedAccess": true,
-    // arr[i] becomes T | undefined; record[k] becomes T | undefined.
-    // Forces every reader to handle the missing case.
+    // arr[i] and index-signature reads can yield undefined. Required
+    // properties of a record with a finite set of keys stay required.
 
     "exactOptionalPropertyTypes": true,
     // { x?: number } no longer accepts { x: undefined }. Distinguishes
@@ -30,8 +30,8 @@
     // `assertNever`, which catches missing variants.
 
     "noPropertyAccessFromIndexSignature": true,
-    // Forces explicit `obj["key"]` for index-signature access. Catches
-    // typos on record keys at compile time.
+    // Requires `obj["key"]` for properties known only by index signature.
+    // A misspelled bracket key still compiles on Record<string, T>.
 
     "forceConsistentCasingInFileNames": true,
     // Cross-platform safety; rejects `import './Foo'` against `foo.ts`.

@@ -22,16 +22,7 @@ NO SKILL WITHOUT A FAILING TEST FIRST
 
 This applies to NEW skills AND EDITS to existing skills.
 
-Write skill before testing? Delete it. Start over.
-Edit skill without testing? Same violation.
-
-**No exceptions:**
-- Not for "simple additions"
-- Not for "just adding a section"
-- Not for "documentation updates"
-- Don't keep untested changes as "reference"
-- Don't "adapt" while running tests
-- Delete means delete
+If a draft already exists, set it aside. Preserve other people's work. Reproduce the problem with a clean baseline before using the draft, even for a one-line change. A passing draft with no observed baseline failure does not show an improvement.
 
 **Background:** the `test-driven-development` skill explains why this matters, if installed. Same principles apply to documentation.
 
@@ -64,7 +55,9 @@ Follow the TDD cycle:
 
 ### RED: Write Failing Test (Baseline)
 
-Run pressure scenario with subagent WITHOUT the skill. Document exact behavior:
+Choose the comparison before looking at the candidate's output. For a new skill, omit it but keep its neighbours installed. For an edit, use the shipped version including its references. For a merger, use the original combination. Removing an existing skill only tests whether *having* it helps, not whether the edit is better.
+
+Name the failure and the observation that would reverse the decision. Reserve at least one unseen case outside the examples used to write the fix. Run the baseline with a fresh agent and record:
 - What choices did they make?
 - What rationalizations did they use (verbatim)?
 - Which pressures triggered violations?
@@ -75,11 +68,16 @@ This is "watch the test fail" - you must see what agents naturally do before wri
 
 Write skill that addresses those specific rationalizations. Don't add extra content for hypothetical cases.
 
-Run same scenarios WITH skill. Agent should now comply.
+Keep the model, task, tools, inputs and budget fixed. Use fresh contexts for each version. Test two questions separately:
+
+- **Discovery:** present the actual catalog and realistic requests without naming the answer. Include a paraphrase that should trigger, a near miss a sibling owns and a request needing neither. Record both missed and stolen work.
+- **Execution:** supply the intended skill directly. Inspect the result, not the agent's recital of a rule. For subjective choices, hide which version produced which artifact and reverse the order before judging a close call.
+
+Reject an edit that fixes the rehearsed prompt but loses a previously correct case, steals a sibling's work or fails the held-out case. If the only difference is wording, report a tie. A correct-sounding answer about a test isn't evidence that the artifact passed it.
 
 ### REFACTOR: Close Loopholes
 
-Agent found new rationalization? Add explicit counter. Re-test until bulletproof.
+Fix a demonstrated gap, then retest. Once a held-out case guides a rewrite, it is a regression case; reserve a new one for the next comparison.
 
 **Testing methodology:** See `references/testing-with-subagents.md` for the complete testing methodology:
 - How to write pressure scenarios

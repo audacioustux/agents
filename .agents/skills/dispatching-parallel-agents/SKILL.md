@@ -1,8 +1,10 @@
 ---
 name: dispatching-parallel-agents
-description: Use when facing 2+ independent problems — unrelated test failures, separate broken subsystems, parallel investigations — that can be worked concurrently. Not for executing an implementation plan; use subagent-driven-development for that.
+description: Use when facing 2+ independent problems — unrelated test failures, separate broken subsystems, parallel investigations — that can be worked concurrently. Not for executing a written implementation plan.
 uses:
   - name: subagent-driven-development
+    source: audacioustux/agents
+  - name: verifying-before-completion
     source: audacioustux/agents
 ---
 
@@ -12,7 +14,7 @@ uses:
 
 ## Overview
 
-Subagents never inherit your session's context or history — you construct exactly what each one needs. `subagent-driven-development` explains why isolated context is the right default; this skill covers what changes when the work is parallel rather than sequential.
+Give each investigator a self-contained brief, not your session history. Don't assume the tool isolates either context or files.
 
 When you have multiple unrelated failures (different test files, different subsystems, different bugs), investigating them sequentially wastes time. Each investigation is independent and can happen in parallel.
 
@@ -57,26 +59,20 @@ Each domain is independent - fixing tool approval doesn't affect abort tests.
 Each agent gets:
 - **Specific scope:** One test file or subsystem
 - **Clear goal:** Make these tests pass
-- **Constraints:** Don't change other code
-- **Expected output:** Summary of what you found and fixed
+- **Ownership:** Which files, fixtures and checks it owns; who integrates
+- **Expected output:** Root cause, changes, remaining risks and evidence for any checks run (candidate, inputs, command and output or log link)
+
+**Disjoint files don't isolate Git.** In a shared checkout, workers leave the index, `HEAD` and refs alone: no staging, commits, switches, resets, stashes or cleanup. Keep broad formatters and tests that rewrite shared fixtures out too. Use separate authorized workspaces for independent commits, or serialize mutations under one authorized owner. Even linked worktrees share most refs, including the stash.
 
 ### 3. Dispatch in Parallel
 
-```typescript
-// In an agent session that can dispatch subagents
-Task("Fix agent-tool-abort.test.ts failures")
-Task("Fix batch-completion-behavior.test.ts failures")
-Task("Fix tool-approval-race-conditions.test.ts failures")
-// All three run concurrently
-```
+Launch independent briefs together, without waiting between launches. If delegation isn't available, handle the scopes sequentially.
 
 ### 4. Review and Integrate
 
-When agents return:
-- Read each summary
-- Verify fixes don't conflict
-- Run full test suite
-- Integrate all changes
+1. Wait for all writers. Compare reports with actual changes; resolve overlaps and incompatible assumptions.
+2. Have one owner integrate the changes **before** checking the combined behavior. A pass on each worker's snapshot doesn't test the join.
+3. Give final verification one owner. Use `verifying-before-completion` if available; otherwise inspect results for the exact joined candidate and inputs, then run only missing required gates and the smallest checks covering affected callers and interactions. Don't assign the same suite to every worker or repeat covered checks at handoff.
 
 ## Agent Prompt Structure
 
@@ -103,7 +99,9 @@ These are timing/race condition issues. Your task:
 
 Do NOT just increase timeouts - find the real issue.
 
-Return: Summary of what you found and what you fixed.
+Own only the abort path and its focused tests. Leave combined verification
+and Git operations to the integrator. Return the cause, edits, open risks,
+and any test command and log tied to your snapshot and inputs.
 ```
 
 ## Topology
@@ -150,7 +148,7 @@ thought you were finished is information, not noise.
 **Related failures:** Fixing one might fix others - investigate together first
 **Need full context:** Understanding requires seeing entire system
 **Exploratory debugging:** You don't know what's broken yet
-**Shared state:** Agents would interfere (editing same files, using same resources). Before falling back to sequential, try removing the sharing: give each agent its own file, key, or branch and merge at the read boundary. Two agents writing separate fields into one state file is still shared mutation; two files is not. Serialize only where a single writer is a real invariant, and do it structurally — a lock, a sequential phase, one owning agent. "Do not touch X" in a prompt is not concurrency control; it is a request.
+**Shared state:** Agents would interfere (editing same files, using same resources). Before falling back to sequential, try removing the sharing: give each agent its own file, key, or workspace and merge at the read boundary. Two agents writing separate fields into one state file is still shared mutation; two files is not. Serialize only where a single writer is a real invariant, and do it structurally — a lock, a sequential phase, one owning agent. "Do not touch X" in a prompt is not concurrency control; it is a request.
 **A deterministic lever exists:** A codemod, query, or script answers it exactly. Fan-out costs more and returns judgement where a tool returns a fact.
 
 ## Real Example from Session
@@ -176,14 +174,4 @@ Agent 3 → Fix tool-approval-race-conditions.test.ts
 - Agent 2: Fixed event structure bug (threadId in wrong place)
 - Agent 3: Added wait for async tool execution to complete
 
-**Integration:** All fixes independent, no conflicts, full suite green
-
-**Time saved:** 3 problems solved in parallel vs sequentially
-
-## Verification
-
-After agents return:
-1. **Review each summary** - Understand what changed
-2. **Check for conflicts** - Did agents edit same code?
-3. **Run full suite** - Verify all fixes work together
-4. **Spot check** - Agents can make systematic errors
+**Integration:** Check the three paths together, including how an abort during tool approval affects batch completion.

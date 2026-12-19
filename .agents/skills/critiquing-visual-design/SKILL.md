@@ -2,6 +2,8 @@
 name: critiquing-visual-design
 description: Use when judging how a screen, page, mockup or screenshot looks - a design critique, a polish pass, an "AI slop" or "looks AI-generated" audit, a list of design tells to check a page against, or a sense that something is off that nobody can name. Stack-agnostic.
 uses:
+  - name: designing-visual-direction
+    source: audacioustux/agents
   - name: reviewing-ux-in-browser
     source: audacioustux/agents
   - name: designing-component-systems
@@ -29,6 +31,8 @@ uses:
 A visual critique asks one question of each thing on a screen: does it look right, and does it do its job? Something is slop only if it looks weird, looks inconsistent, is not pleasing to look at, or practically ruins something, and you can point at where. Lists of AI-design tells say what to measure and rethink. They are not a checklist to follow or to avoid, and an item from one that looks right and does a job is not a finding.
 
 This skill owns the judgement: how to look, what turns an observation into a finding, the evidence a finding carries, and the composition questions no sibling owns. Each layer's rules stay with their owner, listed under "Where the rules live"; name the owner rather than restating its rule.
+
+A critique alone doesn't authorize a redesign. When asked to choose or replace the visual direction, use `designing-visual-direction` if installed. Otherwise establish the audience, task and brand constraints before proposing a direction, separately from the findings.
 
 ## Look at the rendered page
 

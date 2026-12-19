@@ -6,9 +6,7 @@
 
 **Testing skills is just TDD applied to process documentation.**
 
-You run scenarios without the skill (RED - watch agent fail), write skill addressing those failures (GREEN - watch agent comply), then close loopholes (REFACTOR - stay compliant).
-
-**Core principle:** If you didn't watch an agent fail without the skill, you don't know if the skill prevents the right failures.
+Choose the baseline in [testing-skills](../SKILL.md#red-write-failing-test-baseline) first. The no-skill example below assumes the skill is new. For an edit, keep the shipped version in the control run.
 
 **Background:** `test-driven-development` owns the RED-GREEN-REFACTOR cycle this procedure assumes; read it first where it is installed. Where it is not, the cycle in short: write the failing case, watch it fail for the reason you predicted, then make it pass. This file provides the skill-specific test formats (pressure scenarios, rationalization tables).
 
@@ -31,7 +29,7 @@ Don't test:
 
 | TDD Phase | Skill Testing | What You Do |
 |-----------|---------------|-------------|
-| **RED** | Baseline test | Run scenario WITHOUT skill, watch agent fail |
+| **RED** | Baseline test | Run the control and observe the predicted failure |
 | **Verify RED** | Capture rationalizations | Document exact failures verbatim |
 | **GREEN** | Write skill | Address specific baseline failures |
 | **Verify GREEN** | Pressure test | Run scenario WITH skill, verify compliance |
@@ -42,14 +40,14 @@ Same cycle as code TDD, different test format.
 
 ## RED Phase: Baseline Testing (Watch It Fail)
 
-**Goal:** Run test WITHOUT the skill - watch agent fail, document exact failures.
+**Goal:** Reproduce the failure against the baseline and record the exact behaviour.
 
 This is identical to TDD's "write failing test first" - you MUST see what agents naturally do before writing the skill.
 
 **Process:**
 
 - [ ] **Create pressure scenarios** (3+ combined pressures)
-- [ ] **Run WITHOUT skill** - give agents realistic task with pressures
+- [ ] **Run the control** — give agents a realistic task with pressures
 - [ ] **Document choices and rationalizations** word-for-word
 - [ ] **Identify patterns** - which excuses appear repeatedly?
 - [ ] **Note effective pressures** - which scenarios trigger violations?

@@ -93,6 +93,10 @@ An error is an instruction, not a diagnosis, and it belongs beside the field tha
 
 No blame, no "oops". Phrase hints positively ("Use only letters", not "Don't use numbers or symbols") and show them before the mistake happens where possible, not only after. A repeatedly firing error means the interaction needs redesigning, not rewording.
 
+## Partial success counts both outcomes
+
+“7 files uploaded. 2 failed.” Name the retryable subset on the button: `Retry both failed uploads`. If one file needs replacing, explain why and name the other on the button: `Retry agenda.pdf`. Never promise a selective retry if the action resends everything.
+
 ## Empty states point forward
 
 An empty state says what this place is, how to fill it, and offers one clear next action. A search or filter empty state names the query and offers an exit: "No results for 'quarterly'. Clear filters." Never park persistent information in an empty state; it disappears once content exists.

@@ -112,11 +112,11 @@ frame. The reflow is the step that is easy to omit and the one that makes it wor
 without it the injection and its removal coalesce into a single frame and the
 transitions run regardless.
 
-A hover effect must not change the element's layout box. Growing a card by width or
-height reflows its neighbours under the cursor; a transform scale avoids that but
-overlaps whatever sits next to it and resamples text mid-flight. Either way the
-cheapest correct move is to leave the box alone — lift the whole card, deepen its
-shadow, scale an image inside a clipped frame — so nothing around it has to respond.
+Keep the hover target still. Resizing a card reflows its neighbours, but even a
+transform that leaves layout alone can move the link out from under the pointer:
+hover ends, the link returns, and the cycle repeats. Deepen the shadow or lift a
+child inside the stationary link. Clip the moving surface or keep purely decorative
+layers out of hit testing so they cannot steal a neighbour's clicks.
 
 Motion tied to scroll position belongs on a scroll timeline rather than a scroll
 listener. `animation-timeline: scroll()` drives an animation from a scroller's
@@ -140,7 +140,8 @@ decoration is exactly the non-essential motion WCAG names, parallax included.
 - Can every interactive animation be interrupted by a new intent?
 - Does any value snap mid-transition because it is set by a class swap?
 - Does an entrance decelerate and its exit accelerate, or do both share one curve?
-- Does any hover state resize the element, reflowing or overlapping what sits beside it?
+- Park the pointer just inside the edge the lift moves away from. Does hover hold,
+  does a click still land, and do the neighbours keep their space and hit areas?
 - Is scroll-linked motion driven by a scroll timeline, and readable where unsupported?
 
 ## Anti-patterns

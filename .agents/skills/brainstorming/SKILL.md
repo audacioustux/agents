@@ -2,6 +2,8 @@
 name: brainstorming
 description: Use before any creative work - creating features, building components, adding functionality, or modifying behavior - to explore user intent, requirements, and design before implementation.
 uses:
+  - name: challenging-assumptions
+    source: audacioustux/agents
   - name: writing-plans
     source: audacioustux/agents
   - name: modelling-domains-and-events
@@ -11,6 +13,8 @@ uses:
 # Brainstorming Ideas Into Designs
 
 Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
+
+For a second opinion on one premise rather than a new design, use `challenging-assumptions` if available; otherwise assess that premise directly. A consultation alone does not start a design or authorize implementation.
 
 Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and get user approval.
 

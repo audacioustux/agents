@@ -167,6 +167,7 @@ Design and domain ownership boundaries:
 | `designing-idempotent-boundaries` | Handlers invoked more than once: keys, dedupe, replay safety |
 | `evolving-shared-contracts` | Changing a shape more than one party depends on |
 | `weighing-quality-dimensions` | The 26 quality dimensions: what a decision moves, the reviewer's sweep, gates for measurable claims |
+| `challenging-assumptions` | One second opinion on a decision: what could reverse it, inline or with a fresh reader |
 | `running-design-salons` | Exploring an open design with several agent sessions: lenses, rounds, the fresh adversary, recording as proposed |
 | `reviewing-a-design-corpus` | Reviewing design documents rather than code: a context-free restatement, numbers first, consistency, drift from the code |
 
@@ -181,6 +182,7 @@ flowchart TD
   plans["writing-plans"]
   reviews["requesting-code-review<br/>receiving-code-review<br/>reviewing-a-design-corpus"]
   salon["running-design-salons<br/>multi-session exploration"]
+  challenge["challenging-assumptions<br/>one decision"]
 
   domains --> inv & idem & contracts
   inv & idem & contracts --> domains
@@ -190,6 +192,7 @@ flowchart TD
   reviews --> quality
   quality --> plans & idem
   salon --> reviews & quality & brain
+  brain & plans & salon --> challenge
 ```
 
 `modelling-domains-and-events` runs before code and decides where a concept lives;

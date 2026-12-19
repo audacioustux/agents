@@ -2,6 +2,8 @@
 name: writing-plans
 description: Use when a spec or requirements exist for a multi-step task, before touching code
 uses:
+  - name: challenging-assumptions
+    source: audacioustux/agents
   - name: brainstorming
     source: audacioustux/agents
   - name: subagent-driven-development
@@ -32,6 +34,8 @@ Before handing the plan off, optionally dispatch a reviewer subagent with `./pro
 - (User preferences for plan location override this default)
 
 ## Scope Check
+
+If a disputed premise could invalidate the plan, use `challenging-assumptions` if available or assess that premise directly before splitting the work into tasks. A second opinion alone does not require a plan document.
 
 If the spec covers multiple independent subsystems, it should have been broken into sub-project specs during `brainstorming`. If it wasn't, suggest breaking this into separate plans — one per subsystem. Each plan should produce working, testable software on its own.
 

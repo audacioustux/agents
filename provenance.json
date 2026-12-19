@@ -111,7 +111,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "bcf55a4e617cf023816b3d2f936226e07b9a6e6a0535a392d00ce335c5d145d6",
+          "sha256": "bab36af36ffee6f34545dc8f02901f1e752215fe5545dbecffc9f3d9b6cdd895",
           "upstream": {
             "status": "diverged",
             "sha256": "74edf03ea6d24ef53db48677b93558d14a979bdf052ca3f57ecdca0c66791608"
@@ -256,6 +256,20 @@
       ],
       "rationale": "audacioustux-owned, pristine",
       "owned": true
+    },
+    "challenging-assumptions": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "2026-12-19: Extracted the decision method from this repository's .omp/agent/agents/oracle.md. A single premise needs neither a full document review nor a multi-session salon. The skill owns the judgement and neutral brief, not the harness or model selection.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "9dd8112f85f84815ad31add560bd142f77c00e62e66c8af7811a22549527cf4c"
+        },
+        "prompts/independent-consultation.md": {
+          "sha256": "d3d59ad69e70b8e945f2383e512adf72c017214c9fe66cad19628db9968a9445"
+        }
+      }
     },
     "cleaning-ai-slop": {
       "disposition": "keep-as-is",
@@ -1647,7 +1661,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "a93aa55bfa67b701cf7c4667381899024fb2ced70d68c2f16d6b2286d69b4064",
+          "sha256": "4eebdc2655a3d7a04193f71fb6e46622c3819b7b5e05912629fa94cf282ded41",
           "upstream": {
             "status": "diverged",
             "sha256": "48508f44bbfd7d24b029fbf3a314f3cd14c9615599059366e922f47b8dc08cf2"
@@ -1936,7 +1950,7 @@
       "note": "2026-11-06: written test-first from six salons run on one project (multi-session design exploration over relay). RED: two pressure scenarios without the skill. With the project's records in reach, the agent copied their pattern; on a neutral problem it chose five premise seeds rather than lenses, asked for no models or failing variants, used no evidence tags, wrote no driver lean before round 1, and recorded summaries instead of the voices' text. Three of the baselines' ideas were adopted: the driver's lean written first and scored, the adversary attacking a neutral claims list before reading the voices, and the seed's 'already dead, do not repair' block (with a rebuttal's new mechanism counted as a concession plus redesign). GREEN: the same neutral scenario with the skill: lenses by mechanism, the driver's broken design labelled wild, lean first, models with failing variants, forks queued at once, a fresh adversary on a claims list, voices recorded verbatim as proposed.",
       "files": {
         "SKILL.md": {
-          "sha256": "a240e45f2687066c4bed545cb1e94d4554fe206dd85507427a1366e87867be0b"
+          "sha256": "1dc02906a1096199d8778df3748632e759c769c38c65961175e3505b4c491f12"
         }
       }
     },

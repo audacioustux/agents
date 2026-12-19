@@ -24,7 +24,7 @@ You write test cases (pressure scenarios with subagents), watch them fail (basel
 
 This skill covers writing. The testing half — running the baseline, pressure-testing, closing loopholes — is the `testing-skills` skill.
 
-**Core principle:** a skill you did not watch an agent fail without is a guess. `testing-skills` owns that argument and the procedure for acting on it; this skill assumes you accept it.
+**Core principle:** identify a failure before writing a rule. Use `testing-skills` for the baseline and acceptance procedure. If unavailable, compare edits with the shipped skill, new skills with their absence, and test discovery separately from the work produced.
 
 **Assumed background:** the `test-driven-development` skill, if installed. That skill defines the fundamental RED-GREEN-REFACTOR cycle. This skill adapts TDD to documentation.
 
@@ -44,7 +44,7 @@ A **skill** is a reference guide for proven techniques, patterns, or tools. Skil
 |-------------|----------------|
 | **Test case** | Pressure scenario with subagent |
 | **Production code** | Skill document (SKILL.md) |
-| **Test fails (RED)** | Agent violates rule without skill (baseline) |
+| **Test fails (RED)** | Baseline reproduces the failure |
 | **Test passes (GREEN)** | Agent complies with skill present |
 | **Refactor** | Close loopholes while maintaining compliance |
 | **Write test first** | Run baseline scenario BEFORE writing skill |

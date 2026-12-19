@@ -17,11 +17,11 @@ You MUST complete each phase before proceeding to the next.
 2. **Reproduce Consistently**
    - Can you trigger it reliably?
    - What are the exact steps?
-   - Trigger the discriminating symptom at least twice, from a reset starting
-     state, through the same entry point production traffic uses — the UI, the
-     API, the CLI. Two hits without an intervening reset can be one stuck value
-     observed twice, and a hit through a test-only hook says nothing about
-     whether the path users take can reach it
+   - Use evidence from the real entry point (UI, API, CLI). Don't replay a
+     demonstrated failure just to meet a count, or repeat a live side effect.
+     To establish **repeatability**, look for two independent occurrences from
+     reset starting states. Two observations of one stuck value don't count.
+     If needed, reproduce safely in isolation, not through a test-only hook.
    - Confirm state by inspecting it; never inject or force the symptom. A bug you
      put there by writing the bad value yourself tells you nothing about how the
      value actually arrives, and the fix will target a path production never takes
@@ -40,8 +40,7 @@ You MUST complete each phase before proceeding to the next.
    **BEFORE proposing fixes, add diagnostic instrumentation:**
    ```
    For EACH component boundary:
-     - Log what data enters component
-     - Log what data exits component
+     - Record presence, shape or counts on entry and exit, not values
      - Verify environment/config propagation
      - Check state at each layer
 
@@ -65,26 +64,27 @@ You MUST complete each phase before proceeding to the next.
    files the bug never touched, so an unreviewed pass makes the diff harder to
    read than the defect it chases.
 
-   **Example (multi-layer system):**
-   ```bash
-   # Layer 1: Workflow
-   echo "=== Secrets available in workflow: ==="
-   echo "IDENTITY: ${IDENTITY:+SET}${IDENTITY:-UNSET}"
+   **Example: did the signing identity reach the next process?** Put this
+   probe inside each real step (workflow, build, signing). Label the steps
+   separately. Never dump the environment, list identities or sign an artifact
+   to check propagation. Keep tracing off wherever secrets are used.
 
-   # Layer 2: Build script
-   echo "=== Env vars in build script: ==="
-   env | grep IDENTITY || echo "IDENTITY not in environment"
-
-   # Layer 3: Signing script
-   echo "=== Keychain state: ==="
-   security list-keychains
-   security find-identity -v
-
-   # Layer 4: Actual signing
-   codesign --sign "$IDENTITY" --verbose=4 "$APP"
+   ```sh
+   (
+     set +x
+     if [ -z "${IDENTITY+set}" ]; then
+       echo 'IDENTITY: unset'
+     elif [ -z "${IDENTITY:+nonempty}" ]; then
+       echo 'IDENTITY: empty'
+     else
+       echo 'IDENTITY: nonempty'
+     fi
+   ) || :
    ```
 
-   **This reveals:** Which layer fails (secrets → workflow ✓, workflow → build ✗)
+   `nonempty` in the workflow and `unset` at build entry narrows the loss to
+   that handoff. These markers don't prove equality or validity. No output
+   means no observation, not an unset variable.
 
 5. **Trace Data Flow**
 
@@ -155,7 +155,7 @@ You MUST complete each phase before proceeding to the next.
    - Automated test if possible
    - One-off test script if no framework
    - MUST have before fixing
-   - Use the `test-driven-development` skill for writing proper failing tests
+   - Use `test-driven-development` if available; otherwise check that the test fails for the original reason before fixing
 
 2. **Implement Single Fix**
    - Address the root cause identified
@@ -165,8 +165,8 @@ You MUST complete each phase before proceeding to the next.
 
 3. **Verify Fix**
    - Test passes now?
-   - No other tests broken?
-   - Issue actually resolved?
+   - Does the original user path work, including affected callers?
+   - Use `verifying-before-completion` if available; otherwise inspect results for the exact fix and inputs and run only missing checks.
 
 4. **If Fix Doesn't Work**
    - STOP

@@ -1,8 +1,10 @@
 ---
 name: requesting-code-review
-description: Use when a task or feature is complete and before merging — dispatches a code-reviewer subagent with purpose-built context, rather than reviewing the work yourself.
+description: Use when a completed task, feature or branch needs independent code review, including before merge. Not for responding to feedback already received.
 uses:
   - name: weighing-quality-dimensions
+    source: audacioustux/agents
+  - name: verifying-before-completion
     source: audacioustux/agents
 ---
 
@@ -15,7 +17,7 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 ## When to Request Review
 
 **Mandatory:**
-- After each task in subagent-driven development
+- After each task in a delegated plan (the executor's independent task review counts; don't dispatch a duplicate)
 - After completing major feature
 - Before merge to main
 
@@ -26,19 +28,18 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 
 ## How to Request
 
-**1. Get git SHAs:**
-
-Before dispatching the implementer:
+**1. Pin the review range.** Record the full base **in the implementation checkout**, before dispatch. Have the implementer return the full commit ID at delivery (`delivered_tip`), then resolve that ID, not whatever `HEAD` names later.
 
 ```bash
-BASE_SHA=$(git rev-parse HEAD)
+# Before dispatch
+BASE_SHA=$(git -C "${worktree:?}" rev-parse --verify 'HEAD^{commit}')
+# After delivery
+HEAD_SHA=$(git -C "${worktree:?}" rev-parse --verify --end-of-options "${delivered_tip:?}^{commit}")
 ```
 
-After the work has landed, and not before:
+Save each result across calls. Stop on resolution errors or unexpected scope. Check ancestry and the actual changes between the IDs. For an existing PR, use its agreed review boundaries. A verdict covers only the submitted snapshot, not later commits.
 
-```bash
-HEAD_SHA=$(git rev-parse HEAD)
-```
+Uncommitted work isn't in that range. For a snapshot review, supply a frozen patch against the recorded base including intended new files, clearly labeled in place of the Git range. Never approve an empty diff or stage or commit just to request review.
 
 Record the base before dispatching, not after. `HEAD~1` is wrong for anything
 that landed as more than one commit: it reviews the last commit and silently
@@ -49,6 +50,8 @@ the reviewer a narrower diff with no indication anything is missing.
 **2. Dispatch code reviewer subagent:**
 
 Dispatch a general-purpose subagent, filling the template at `prompts/code-reviewer.md`. Where subagents are unavailable, the template is still the brief — hand it to a person, or to a second session.
+
+Send a read-only review brief with the full IDs and existing check evidence. Use `verifying-before-completion` if available; otherwise match the original output to the exact candidate, command and inputs. Mark gaps rather than asking the reviewer to repeat tests. Give each reviewer the full assigned scope; reviewers don't recruit more reviewers.
 
 **Order the change for reading, not for the file tree.** Alphabetical order puts
 a generated file above the one behavior actually changed in. Lead with core
@@ -67,9 +70,10 @@ a second description of itself.
 
 **Placeholders:**
 - `{DESCRIPTION}` - Brief summary of what you built
-- `{PLAN_OR_REQUIREMENTS}` - What it should do
+- `{PLAN_OR_REQUIREMENTS}` - Requirements text or a revision-pinned reference
 - `{BASE_SHA}` - Starting commit
-- `{HEAD_SHA}` - Ending commit
+- `{HEAD_SHA}` - Delivered commit
+- `{VERIFICATION}` - Check evidence (or what is missing)
 
 **3. Act on feedback:**
 - Fix Critical issues immediately
@@ -79,33 +83,7 @@ a second description of itself.
 
 ## Example
 
-```
-[Before starting Task 2]
-
-BASE_SHA=$(git rev-parse HEAD)        # a7981ec — recorded up front
-
-[Task 2 lands as three commits: Add verification function]
-
-You: Let me request code review before proceeding.
-
-HEAD_SHA=$(git rev-parse HEAD)        # 3df7661
-
-[Dispatch code reviewer subagent]
-  DESCRIPTION: Added verifyIndex() and repairIndex() with 4 issue types
-  PLAN_OR_REQUIREMENTS: Task 2 from docs/plans/deployment-plan.md
-  BASE_SHA: a7981ec
-  HEAD_SHA: 3df7661
-
-[Subagent returns]:
-  Strengths: Clean architecture, real tests
-  Issues:
-    Important: Missing progress indicators
-    Minor: Magic number (100) for reporting interval
-  Assessment: Ready to proceed
-
-You: [Fix progress indicators]
-[Continue to Task 3]
-```
+Task 2 adds `verifyIndex()` and `repairIndex()` in three commits. Send the saved pre-task base and the third commit, even if Task 3 has already moved the branch. Include the version of the deployment plan that governed Task 2 and the index-check log for that revision. A passing run on the later branch answers a different question.
 
 ## Integration with Workflows
 

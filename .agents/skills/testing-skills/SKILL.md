@@ -1,6 +1,6 @@
 ---
 name: testing-skills
-description: Use when a skill is written and before relying on it - pressure-tests the skill against an agent that wants to skip it, and closes the loopholes it finds
+description: Use when a skill is written or edited, before relying on it, or when its triggers, evaluation criteria or results are in doubt.
 uses:
   - name: verifying-before-completion
     source: audacioustux/agents
@@ -28,7 +28,7 @@ If a draft already exists, set it aside. Preserve other people's work. Reproduce
 
 ## Testing All Skill Types
 
-Test approaches per skill type: technique, pattern, reference, and workflow. See `references/testing-skill-types.md`.
+Choose a [test for the skill type](references/testing-skill-types.md). A reference needs a lookup and a task using the answer, not a manufactured incentive to disobey.
 
 ## Common Rationalizations for Skipping Testing
 
@@ -47,7 +47,7 @@ Test approaches per skill type: technique, pattern, reference, and workflow. See
 
 ## Bulletproofing Skills Against Rationalization
 
-Closing the loopholes an agent finds when a discipline skill is inconvenient. See `references/bulletproofing.md`.
+If the agent knew the rule but chose to bypass it, see [closing loopholes](references/bulletproofing.md). A faulty grader needs a different fix.
 
 ## RED-GREEN-REFACTOR for Skills
 
@@ -57,21 +57,27 @@ Follow the TDD cycle:
 
 Choose the comparison before looking at the candidate's output. For a new skill, omit it but keep its neighbours installed. For an edit, use the shipped version including its references. For a merger, use the original combination. Removing an existing skill only tests whether *having* it helps, not whether the edit is better.
 
-Name the failure and the observation that would reverse the decision. Reserve at least one unseen case outside the examples used to write the fix. Run the baseline with a fresh agent and record:
+Name the failure and the observation that would reverse the decision. Reserve at least one unseen case outside the examples used to write the fix.
+
+**If results can vary**, plan matched repeats for both versions before starting. Justify any run count or pass threshold from the task's risk, observed variation or budget. If none is known, give the comparison procedure, not invented numbers.
+
+Run the baseline with a fresh agent and record:
 - What choices did they make?
 - What rationalizations did they use (verbatim)?
 - Which pressures triggered violations?
 
-This is "watch the test fail" - you must see what agents naturally do before writing the skill.
+**Test the grader before trusting a failure or a pass.** Run the check on a plausible wrong artifact and a valid variation. For a report listing the two failing jobs `build` and `lint` in any order, reject `["build", "build"]` and accept `["lint", "build"]`. A length check misses the duplicate; a literal string comparison can reject the right answer. If either control is misgraded, repair the check and rescore both versions before changing the skill.
 
 ### GREEN: Write Minimal Skill
 
 Write skill that addresses those specific rationalizations. Don't add extra content for hypothetical cases.
 
-Keep the model, task, tools, inputs and budget fixed. Use fresh contexts for each version. Test two questions separately:
+Keep the model, task, tools, inputs and budget fixed. Start each run in a fresh context with the same starting files and a separate output location. Test two questions separately:
 
 - **Discovery:** present the actual catalog and realistic requests without naming the answer. Include a paraphrase that should trigger, a near miss a sibling owns and a request needing neither. Record both missed and stolen work.
-- **Execution:** supply the intended skill directly. Inspect the result, not the agent's recital of a rule. For subjective choices, hide which version produced which artifact and reverse the order before judging a close call.
+- **Execution:** supply the intended skill directly. Check mechanical requirements with code where possible. Cite the output or action trace that settles each verdict; a claim without evidence cannot pass. For subjective choices, hide which version produced which artifact and reverse the order before judging a close call.
+
+Save the prompt, fixture revision, outputs and passes/attempts per case for both versions. Don't retry until green. Regrade the same saved artifact to separate grader disagreement from changes in agent behavior. If the difference could be noise, report it as inconclusive.
 
 Reject an edit that fixes the rehearsed prompt but loses a previously correct case, steals a sibling's work or fails the held-out case. If the only difference is wording, report a tie. A correct-sounding answer about a test isn't evidence that the artifact passed it.
 
@@ -79,11 +85,7 @@ Reject an edit that fixes the rehearsed prompt but loses a previously correct ca
 
 Fix a demonstrated gap, then retest. Once a held-out case guides a rewrite, it is a regression case; reserve a new one for the next comparison.
 
-**Testing methodology:** See `references/testing-with-subagents.md` for the complete testing methodology:
-- How to write pressure scenarios
-- Pressure types (time, sunk cost, authority, exhaustion)
-- Plugging holes systematically
-- Meta-testing techniques
+For discipline skills, use the [pressure-test checklist](references/testing-with-subagents.md#testing-checklist-tdd-for-skills).
 
 ## STOP: Before Moving to Next Skill
 
@@ -93,10 +95,6 @@ Fix a demonstrated gap, then retest. Once a held-out case guides a rewrite, it i
 - Create multiple skills in batch without testing each
 - Move to next skill before current one is verified
 - Skip testing because "batching is more efficient"
-
-**The deployment checklist below is MANDATORY for EACH skill.**
-
-Deploying untested skills = deploying untested code. It's a violation of quality standards.
 
 ## Writing the skill itself
 
@@ -108,6 +106,6 @@ A skill that passes its pressure test is not yet proven in use. Before claiming 
 
 | Read | When |
 |---|---|
-| `references/bulletproofing.md` | Closing loopholes a test exposed |
-| `references/testing-skill-types.md` | Choosing a test approach per skill type |
-| `references/testing-with-subagents.md` | Running the test with a subagent |
+| [Pressure scenarios](references/testing-with-subagents.md) | Choosing a pressure and running the test with a subagent |
+| [Persuasion principles](references/persuasion-principles.md) | Understanding why a particular pressure might matter |
+| [Example campaign](examples/claude-md-test-campaign.md) | Comparing instruction variants for skill discovery |

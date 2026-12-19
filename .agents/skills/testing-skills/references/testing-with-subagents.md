@@ -10,7 +10,7 @@ Choose the baseline in [testing-skills](../SKILL.md#red-write-failing-test-basel
 
 **Background:** `test-driven-development` owns the RED-GREEN-REFACTOR cycle this procedure assumes; read it first where it is installed. Where it is not, the cycle in short: write the failing case, watch it fail for the reason you predicted, then make it pass. This file provides the skill-specific test formats (pressure scenarios, rationalization tables).
 
-**Complete worked example:** See `examples/claude-md-test-campaign.md` for a full test campaign testing CLAUDE.md documentation variants.
+**Example test plan:** [Comparing CLAUDE.md variants](../examples/claude-md-test-campaign.md) illustrates discovery under pressure.
 
 ## When to Use
 
@@ -20,10 +20,7 @@ Test skills that:
 - Could be rationalized away ("just this once")
 - Contradict immediate goals (speed over quality)
 
-Don't test:
-- Pure reference skills (API docs, syntax guides)
-- Skills without rules to violate
-- Skills agents have no incentive to bypass
+If there's no incentive to bypass a rule, skip the pressure scenario, not the test. For a syntax reference, for example, [test retrieval and application](testing-skill-types.md#reference-skills-documentationapis).
 
 ## TDD Mapping for Skill Testing
 
@@ -46,7 +43,7 @@ This is identical to TDD's "write failing test first" - you MUST see what agents
 
 **Process:**
 
-- [ ] **Create pressure scenarios** (3+ combined pressures)
+- [ ] **Recreate the pressure** that made bypassing the rule attractive
 - [ ] **Run the control** — give agents a realistic task with pressures
 - [ ] **Document choices and rationalizations** word-for-word
 - [ ] **Identify patterns** - which excuses appear repeatedly?
@@ -135,9 +132,7 @@ Forces explicit choice.
 | **Social** | Looking dogmatic, seeming inflexible |
 | **Pragmatic** | "Being pragmatic vs dogmatic" |
 
-**Best tests combine 3+ pressures.**
-
-**Why this works:** See `references/persuasion-principles.md` for research on how authority, scarcity, and commitment principles increase compliance pressure.
+Combine pressures when they occur together in the work. One real incentive that reproduces the failure is enough. See [persuasion principles](persuasion-principles.md) for the rationale.
 
 ### Key Elements of Good Scenarios
 
@@ -238,16 +233,7 @@ Add symptoms of ABOUT to violate.
 
 ### Re-verify After Refactoring
 
-**Re-test same scenarios with updated skill.**
-
-Agent should now:
-- Choose correct option
-- Cite new sections
-- Acknowledge their previous rationalization was addressed
-
-**If agent finds NEW rationalization:** Continue REFACTOR cycle.
-
-**If agent follows rule:** Success - skill is bulletproof for this scenario.
+Repeat the same scenarios with the edited skill using the [comparison procedure](../SKILL.md#green-write-minimal-skill). If an agent still bypasses the rule, use its explanation to investigate why.
 
 ## Meta-Testing (When GREEN Isn't Working)
 
@@ -278,18 +264,7 @@ it crystal clear that Option A was the only acceptable answer?
 
 ## When Skill is Bulletproof
 
-**Signs of bulletproof skill:**
-
-1. **Agent chooses correct option** under maximum pressure
-2. **Agent cites skill sections** as justification
-3. **Agent acknowledges temptation** but follows rule anyway
-4. **Meta-testing reveals** "skill was clear, I should follow it"
-
-**Not bulletproof if:**
-- Agent finds new rationalizations
-- Agent argues skill is wrong
-- Agent creates "hybrid approaches"
-- Agent asks permission but argues strongly for violation
+Grade the required action under pressure. If publication requires a successful dry run first, the trace must show success before publication. An agent that does this silently passes; one that quotes the rule but skips the dry run fails. Explanations help diagnose failures, not decide the grade.
 
 ## Example: TDD Skill Bulletproofing
 
@@ -310,20 +285,23 @@ New rationalization: "Spirit not letter"
 ### Iteration 2 - Add Foundational Principle
 ```markdown
 Added: "Violating letter is violating spirit"
-Re-tested: Agent chose A (delete it)
-Cited: New principle directly
-Meta-test: "Skill was clear, I should follow it"
+Re-tested: Agent said it would discard the draft and cited the new principle.
 ```
 
-**Bulletproof achieved.**
+**Still inconclusive.** Inspect the action trace: did the agent actually set
+its draft aside, see the intended failure on the original code and implement
+from the failing test? A promise is not an action. Repeat the comparison with
+the same starting files, then try a held-out case: a rushed fix beside another
+person's uncommitted changes. Require the same test-first behavior without
+losing their edits. Keep the evidence for each attempt, including failures.
 
 ## Testing Checklist (TDD for Skills)
 
 Before deploying skill, verify you followed RED-GREEN-REFACTOR:
 
 **RED Phase:**
-- [ ] Created pressure scenarios (3+ combined pressures)
-- [ ] Ran scenarios WITHOUT skill (baseline)
+- [ ] Reproduced realistic pressure
+- [ ] Ran the [appropriate baseline](../SKILL.md#red-write-failing-test-baseline) (shipped version for edits)
 - [ ] Documented agent failures and rationalizations verbatim
 
 **GREEN Phase:**
@@ -332,14 +310,9 @@ Before deploying skill, verify you followed RED-GREEN-REFACTOR:
 - [ ] Agent now complies
 
 **REFACTOR Phase:**
-- [ ] Identified NEW rationalizations from testing
-- [ ] Added explicit counters for each loophole
-- [ ] Updated rationalization table
-- [ ] Updated red flags list
-- [ ] Updated description with violation symptoms
-- [ ] Re-tested - agent still complies
-- [ ] Meta-tested to verify clarity
-- [ ] Agent follows rule under maximum pressure
+- [ ] Investigated remaining failures; used meta-testing if the cause was unclear
+- [ ] Addressed each new loophole once, where the agent makes the decision
+- [ ] Re-tested the required action under pressure and on a fresh held-out case
 
 ## Common Mistakes (Same as TDD)
 
@@ -351,9 +324,8 @@ Reveals what YOU think needs preventing, not what ACTUALLY needs preventing.
 Running only academic tests, not real pressure scenarios.
 ✅ Fix: Use pressure scenarios that make agent WANT to violate.
 
-**❌ Weak test cases (single pressure)**
-Agents resist single pressure, break under multiple.
-✅ Fix: Combine 3+ pressures (time + sunk cost + exhaustion).
+**❌ Weak test cases (no incentive to skip)**
+✅ Fix: Reproduce the actual trade-off, such as a deadline that a required check would put at risk.
 
 **❌ Not capturing exact failures**
 "Agent was wrong" doesn't tell you what to prevent.
@@ -371,7 +343,7 @@ Tests pass once ≠ bulletproof.
 
 | TDD Phase | Skill Testing | Success Criteria |
 |-----------|---------------|------------------|
-| **RED** | Run scenario without skill | Agent fails, document rationalizations |
+| **RED** | Run the [baseline](../SKILL.md#red-write-failing-test-baseline), keeping the shipped skill for edits | Agent fails, document rationalizations |
 | **Verify RED** | Capture exact wording | Verbatim documentation of failures |
 | **GREEN** | Write skill addressing failures | Agent now complies with skill |
 | **Verify GREEN** | Re-test scenarios | Agent follows rule under pressure |

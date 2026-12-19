@@ -53,7 +53,7 @@ async function execute(cwd: string, env: NodeJS.ProcessEnv, { mode, commit, tree
     interrupted = true;
     child.kill(signal);
   }
-  if (import.meta.main) for (const signal of signals) process.on(signal, cancel);
+  for (const signal of signals) process.on(signal, cancel);
   try {
     // A successful prologue can exit without ever running our command. Keep
     // just the expected trailer while forwarding any setup output as it arrives.
@@ -71,7 +71,7 @@ async function execute(cwd: string, env: NodeJS.ProcessEnv, { mode, commit, tree
     if (token && code === 0 && tail !== proof) throw new Error("Remote did not confirm the executed snapshot");
     return code;
   } finally {
-    if (import.meta.main) for (const signal of signals) process.off(signal, cancel);
+    for (const signal of signals) process.off(signal, cancel);
   }
 }
 

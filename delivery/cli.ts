@@ -8,7 +8,8 @@ const usage = `From a clean repository, run bun /path/to/delivery/cli.ts COMMAND
   start [--resume SESSION.jsonl]         launch the managed OMP session
   status                                 inspect claims, candidate refs and checks
   abandon JOB ATTEMPT                    retire an inactive attempt; e.g. abandon Cart 1
-  build TRAIN JOB...                     stage reviewed patches; e.g. build Release Cart
+  build TRAIN [--after PRIOR] JOB...     stage reviewed patches; e.g. build Release Cart
+  reject TRAIN SHA                       retire a candidate and release its patches
   check TRAIN local|remote ENV -- CMD... check Release local bun-1.4 -- bun test cart.test.ts
   accept TRAIN SHA RECEIPT               accept a checked candidate on a private ref only`;
 
@@ -39,7 +40,7 @@ function start(root: string, args: string[]) {
 }
 
 async function main([command, ...args]: string[]) {
-  if (!command || args.includes("--help") || command === "--help") {
+  if (!command || args[0] === "--help" || command === "--help") {
     console.log(usage);
     return 0;
   }
@@ -77,8 +78,12 @@ async function main([command, ...args]: string[]) {
         break;
       case "build":
         if (!arg) throw Error(usage);
-        console.log(wf.build(id, args.slice(1)));
+        console.log(arg === "--after" ? wf.build(id, args.slice(3), env) : wf.build(id, args.slice(1)));
         return 0;
+      case "reject":
+        if (args.length !== 2) throw Error(usage);
+        wf.reject(id, arg);
+        break;
       case "check": {
         if ((arg !== "local" && arg !== "remote") || !env || separator !== "--" || !argv.length)
           throw Error(usage);

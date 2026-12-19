@@ -35,6 +35,7 @@ interface Job {
   agent: string;
   prompt: string;
   train: string;
+  digest: string | null;
 }
 interface Receipt {
   commit: string;
@@ -97,7 +98,7 @@ export class Workflow {
         attempt INTEGER NOT NULL DEFAULT 1, session TEXT, generation TEXT, file TEXT,
         call TEXT, item INTEGER, prompt TEXT, agent TEXT, digest TEXT, train TEXT,
         UNIQUE(session,call,item), UNIQUE(file,agent));
-      CREATE TABLE IF NOT EXISTS trains(name TEXT PRIMARY KEY, revision TEXT NOT NULL, base TEXT NOT NULL, receipt TEXT);
+      CREATE TABLE IF NOT EXISTS trains(name TEXT PRIMARY KEY, revision TEXT NOT NULL UNIQUE, base TEXT NOT NULL, receipt TEXT, rejected INTEGER NOT NULL DEFAULT 0);
     `);
   }
   head() {
@@ -124,8 +125,8 @@ export class Workflow {
   bind(id: string, generation: string, call: string, item: number, agent: string) {
     const r = this.db.run(
       `UPDATE jobs SET agent=? WHERE session=? AND generation=? AND call=? AND item=?
-      AND state='claimed' AND agent IS NULL`,
-      [key(agent), id, generation, call, item],
+      AND state='claimed' AND agent IS NULL AND base=?`,
+      [key(agent), id, generation, call, item, this.clean()],
     );
     if (r.changes !== 1) throw Error("Spawn without a matching unbound claim");
   }
@@ -139,24 +140,43 @@ export class Workflow {
   train(name: string) {
     const t = this.db
       .query<{ revision: string; base: string; receipt: string | null }, [string]>(
-        "SELECT * FROM trains WHERE name=?",
+        "SELECT * FROM trains WHERE name=? AND rejected=0",
       )
       .get(key(name));
     if (!t || t.revision !== git(this.repo, ["rev-parse", candidate(name)]))
       throw Error("Unknown or moved candidate");
     return t;
   }
-  build(name: string, jobs: string[]) {
+  reject(name: string, expected: string) {
+    this.db
+      .transaction(() => {
+        if (this.train(name).revision !== expected) throw Error("Wrong candidate revision");
+        if (this.db.query("SELECT 1 FROM trains WHERE base=? AND rejected=0").get(expected))
+          throw Error("Reject dependent trains first");
+        if (
+          this.db.query("SELECT 1 FROM jobs WHERE train=? AND state='accepted'").get(name) ||
+          git(this.repo, ["for-each-ref", "--contains", expected, "--format=%(refname)", accepted])
+        )
+          throw Error("Cannot reject an accepted candidate");
+        this.db.run("UPDATE trains SET rejected=1, receipt=NULL WHERE name=?", [name]);
+        this.db.run("UPDATE jobs SET state='claimed',train=NULL WHERE train=?", [name]);
+      })
+      .immediate();
+  }
+  build(name: string, jobs: string[], after?: string) {
     if (!jobs.length || new Set(jobs).size !== jobs.length) throw Error("Specify distinct claimed jobs");
-    const base = this.clean();
+    const source = this.clean();
+    const base = after ? this.train(after).revision : source;
+    git(this.repo, ["merge-base", "--is-ancestor", source, base]);
     const dir = mkdtempSync(join(tmpdir(), "omp-index-"));
     const index = join(dir, "index");
     try {
       git(this.repo, ["read-tree", base], undefined, index);
       const inputs = jobs.map((id) => {
         const job = this.job(id);
-        if (job.state !== "claimed" || job.base !== base) throw Error(`Wrong state or revision for ${id}`);
+        if (job.state !== "claimed" || job.base !== source) throw Error(`Wrong state or revision for ${id}`);
         const { patch, digest } = artifact(job);
+        if (job.digest && job.digest !== digest) throw Error(`Captured patch changed for ${id}`);
         git(this.repo, ["apply", "--cached", "-"], patch, index);
         return { id, digest };
       });
@@ -172,7 +192,8 @@ export class Workflow {
       ]);
       this.db
         .transaction(() => {
-          if (this.clean() !== base) throw Error("HEAD moved during construction");
+          if (this.clean() !== source || (after && this.train(after).revision !== base))
+            throw Error("Base moved during construction");
           this.db.run("INSERT INTO trains(name,revision,base) VALUES(?,?,?)", [name, rev, base]);
           for (const { id, digest } of inputs) {
             if (
@@ -225,7 +246,14 @@ export class Workflow {
           throw Error("Supply the exact candidate and successful check receipt");
         const current = git(this.repo, ["for-each-ref", "--format=%(objectname)", accepted]);
         if (current !== revision) {
-          if (this.clean() !== train.base || (current && current !== train.base))
+          const prior = this.db
+            .query("SELECT name FROM trains WHERE revision=? AND rejected=0")
+            .get(train.base);
+          if (
+            this.clean() !== train.base ||
+            (current && current !== train.base) ||
+            (prior && current !== train.base)
+          )
             throw Error("Integration base moved");
           git(this.repo, ["update-ref", accepted, revision, current]);
         }

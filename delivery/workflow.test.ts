@@ -94,6 +94,45 @@ test("dirty checkout, unidentified artifacts and abandoned attempts fail closed"
   expect(() => request(batch("First"), "new")).toThrow();
 });
 
+test("a claim cannot bind after a queued writer base changes", () => {
+  wf.plan("Queue", []);
+  request(batch("Queue"));
+  const moved = git(root, ["commit-tree", git(root, ["write-tree"]), "-p", base, "-m", "advanced"]);
+  git(root, ["update-ref", "refs/heads/main", moved, base]);
+  expect(() => wf.bind("session", "run", "call", 0, "Queue")).toThrow();
+  expect(wf.job("Queue").agent).toBeNull();
+});
+
+test("rejecting a speculative chain preserves independent patches but not stale verdicts", () => {
+  const names = ["A", "B", "C"];
+  for (const name of names) wf.plan(name, []);
+  request(batch(...names));
+  names.forEach(capture);
+  const first = wf.build("First", ["A", "B"]);
+  const second = wf.build("Second", ["C"], "First");
+  expect(git(root, ["rev-parse", second + "^"])).toBe(first);
+  const token = wf.beginCheck("Second").token;
+  expect(() => wf.reject("First", first)).toThrow();
+  wf.reject("Second", second);
+  wf.reject("First", first);
+  expect(() =>
+    wf.record("Second", token, {
+      commit: second,
+      tree: git(root, ["rev-parse", second + "^{tree}"]),
+      environment: "ci",
+      mode: "local",
+      argv: ["test"],
+      exitCode: 0,
+    }),
+  ).toThrow();
+  const file = join(dir, "session/B-2.patch");
+  writeFileSync(file, readFileSync(file, "utf8").replace("+B", "+different"));
+  expect(() => wf.build("Tampered", ["B"])).toThrow();
+  const revised = wf.build("Revised", ["A", "C"]);
+  expect(git(root, ["ls-tree", "--name-only", revised])).toBe("A\nC");
+  expect(wf.train("Revised").receipt).toBeNull();
+});
+
 test("a moved target cannot be overwritten by an old green check", () => {
   wf.plan("Alpha", []);
   request(batch("Alpha"));
@@ -170,6 +209,7 @@ test("combined candidate reads exact artifacts without touching the checkout; ev
   wf.db.run("UPDATE jobs SET state='candidate'");
   wf.accept("Both", rev, proof);
   expect(wf.job("Alpha").state).toBe("accepted");
+  expect(() => wf.reject("Both", rev)).toThrow();
   expect(git(root, ["rev-parse", "refs/omp-delivery/accepted"])).toBe(rev);
   expect(git(root, ["rev-parse", "HEAD"])).toBe(base);
 });

@@ -37,6 +37,12 @@ delivery accept Review1 "$rev" "$receipt"
 
 `accept` advances **only** `refs/omp-delivery/accepted` by compare-and-swap. It never merges, pushes or advances HEAD. Use the repository's review and landing procedure separately. For another train start from the accepted revision in a clean checkout. For a prerequisite use `delivery plan Next Cart` there: dispatch requires the accepted Cart candidate in HEAD's ancestry. Don't treat a squash as proof of ancestry. Independent clones do not share claims.
 
+## Speculation and rejection
+
+To test A+B and A+B+C concurrently, build `First` from A and B, then `delivery build Second --after First C` **in the original checkout**. This applies C to the exact first candidate without rerunning A and B. Verify each separately. Accept First before Second; accept Second from a clean linked checkout at First's revision. Never skip a failed predecessor.
+
+If B breaks the group, `delivery reject Second "$second_sha"` then `delivery reject First "$first_sha"`. Rejection invalidates receipts and releases the unchanged artifacts to `claimed`. Keep the session files. `delivery build Revised A C` reuses both patches on the original base. Changed patch bytes require a new assignment. Rejected refs remain available for diagnosis; accepted trains cannot be rejected.
+
 ## Recovery
 
 The Git common directory holds `omp-delivery.sqlite` and the private refs. Keep the session files until results have been promoted. Run `delivery status` before resuming; do not use `/restart` or `--restore` to replay work. `delivery start --resume /absolute/path/session.jsonl` reopens a managed conversation, not the old process. Reconcile externally running work first.

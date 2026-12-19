@@ -56,14 +56,14 @@ regression means you no longer know the baseline.
 - **Benchmarks:** `criterion` or `divan` for micro-benchmarks, `hyperfine` for whole
   programs. Wall time is noisy; tiny memory-layout changes move it. Instruction or
   cycle counts vary less, so prefer them when comparing small changes.
-- **Profiles:** a CPU profiler for time, and a heap profiler (DHAT, or a counting
-  global allocator in a test) for allocations. If `malloc` and `free` are hot in a CPU
-  profile, allocation rate is the problem. Keep debug info in the profile you measure
-  (`[profile.bench] debug = 1`), or the profile cannot name functions.
-- **Guard what you won.** A static size assertion on a hot type
-  (`const _: () = assert!(size_of::<Hot>() <= 64);`, under the target architecture
-  you measured) and a test asserting an allocation count stop a regression at review
-  time rather than in production.
+- **Profiles:** CPU samples in `malloc` or `free` show time spent there, not how
+  often the allocator ran. Check counts, sizes and call sites with a heap profiler
+  such as DHAT before blaming churn. Symbols can give function names; for source
+  lines, keep line tables in the profile you measure (see `speeding-up-rust-builds`).
+- **Guard what you won.** Check `size_of::<Hot>()` against a measured budget on
+  the target that matters. Treat allocation counts as regression signals for a
+  controlled build and workload, not program behaviour: the optimiser can
+  [eliminate or combine allocations](https://doc.rust-lang.org/std/alloc/trait.GlobalAlloc.html).
 
 A comment beside optimised code should cite the measurement that justifies it: "99%
 of these vectors hold 0 or 1 element, so those cases come first". Without it, the next
@@ -71,10 +71,10 @@ reader simplifies the code back.
 
 ## Allocation
 
-**Size collections you can size.** When the final or approximate length is known, use
-`with_capacity` (or `reserve`) rather than growing from empty; a `Vec` grows through
-4, 8, 16, 32, reallocating and copying each time. `collect` and `extend` do this
-themselves from the iterator's `size_hint`, so prefer them to a `push` loop.
+**Size collections you can size.** `Vec::with_capacity(n)` lets you `push` `n`
+elements without reallocating. [No growth factor is guaranteed](https://doc.rust-lang.org/std/vec/struct.Vec.html#guarantees)
+when capacity runs out. `collect` and `extend` can use an iterator’s `size_hint`;
+check whether the iterator still knows the length after adapters such as `filter`.
 
 **Reuse rather than reallocate.** Keep a "workhorse" buffer outside the loop and
 `clear()` it each pass; `clear` keeps the capacity. Reading lines with `read_line`
@@ -110,13 +110,13 @@ Shrinking an often-instantiated type puts more of them in cache and moves fewer 
 - An enum is at least as large as its largest variant. Box the payload of a large,
   rare variant.
 - Store indices as `u32` or smaller where the range allows, and widen at use.
-- A frozen sequence in a type with many instances can be `Box<[T]>` or `Box<str>`
-  rather than `Vec<T>` or `String`. That is two words instead of three, and no spare
-  capacity.
-- Call `shrink_to_fit` on a long-lived collection built without an exact size; growth
-  can leave it at nearly twice the space it needs.
-- Types over 128 bytes are copied with `memcpy` rather than inline moves. If
-  `memcpy` shows in a profile, shrink the type, or pass it by reference.
+- A frozen sequence can use `Box<[T]>` or `Box<str>` instead of `Vec<T>` or
+  `String`. Measure the containing type: [pointer width for slices](https://doc.rust-lang.org/reference/type-layout.html#pointers-and-references-layout)
+  is not a portable two-word guarantee. A `Vec` with spare capacity may reallocate
+  when converted to a boxed slice. Keep reusable buffers growable.
+- Consider `shrink_to_fit` when a long-lived collection retains excessive capacity.
+- No byte cutoff guarantees `memcpy`. Even a [copy or move](https://doc.rust-lang.org/std/marker/trait.Copy.html)
+  can disappear. If copying is hot, compare a smaller type or a borrowed argument.
 
 ## Indirection
 
@@ -216,8 +216,8 @@ Libraries set none of them; the final binary owns its profile.
 | `format!` or `to_string` per item in a loop | `push_str` (or `write!`) into a reused buffer, or a literal |
 | `s1 + &s2 + &s3 + &s4` on a hot path | `String::with_capacity` plus `push_str`, or `[..].concat()` |
 | Enum whose size is set by one rare large variant | Box that variant's payload |
-| `Vec<String>` frozen after build, in a type with many instances | `Box<[Box<str>]>` |
-| Long-lived collection grown from empty | `shrink_to_fit` after building |
+| `Vec<String>` frozen after build, in a type with many instances | Compare the footprint and conversion cost of `Box<[Box<str>]>` |
+| Long-lived collection retaining excess capacity | Try `shrink_to_fit` after building |
 | `Arc` chain read on every request | Embed the data; lift the hot field |
 | Default `HashMap` with internal integer keys, hashing hot in the profile | `FxHashMap` or `foldhash`, benchmarked |
 | Hand-written `Hasher` on a hot map | A maintained hasher crate |

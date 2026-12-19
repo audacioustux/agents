@@ -92,11 +92,81 @@
       "note": "Split out of building-accessible-interfaces on 2026-09-07. Holds the motion-craft rules that carry no accessibility failure mode; the constraints they must satisfy stayed behind. Stated as a boundary rather than a count, since the rule set grows.",
       "files": {
         "SKILL.md": {
-          "sha256": "bafec6108322eb7b96da3ba75ede9d8d9444555444c4d5e117d01a1430e53694"
+          "sha256": "cbbb75d9aaf6db502059897140f6c6481ee6cd7d7ef889fa12008dc5883a117b"
         }
       },
       "decisions": [
-        "2026-11-13: two instances added from Leonxlnx/taste-skill's motion rules, restated: the 'un-animated state is the readable one' clause now covers every reveal, not only scroll timelines (the base styles carry the visible resting state, which is the fallback when the trigger never fires, and the entrance animates from a temporary hidden or offset start state to it; the PR 71 review corrected a first wording that had the direction backwards), and the 'motion added because a surface looked static' anti-pattern names the same entrance on every section as its common form. The second was the one motion default a RED run (Sonnet, bakery brief asking for a tech site's particle and fade-in look) still reached for after it had refused the particles; no GREEN run was made for a two-clause change."
+        "2026-11-13: two instances added from Leonxlnx/taste-skill's motion rules, restated: the 'un-animated state is the readable one' clause now covers every reveal, not only scroll timelines (the base styles carry the visible resting state, which is the fallback when the trigger never fires, and the entrance animates from a temporary hidden or offset start state to it; the PR 71 review corrected a first wording that had the direction backwards), and the 'motion added because a surface looked static' anti-pattern names the same entrance on every section as its common form. The second was the one motion default a RED run (Sonnet, bakery brief asking for a tech site's particle and fade-in look) still reached for after it had refused the particles; no GREEN run was made for a two-clause change.",
+        "2026-12-19: Track pickup position and release velocity for placement without letting a fling decide an action."
+      ],
+      "references": [
+        {
+          "repo": "emilkowalski/skills",
+          "sha": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+          "path": "skills/apple-design/SKILL.md",
+          "license": "MIT"
+        },
+        {
+          "url": "https://developer.apple.com/videos/play/wwdc2018/803/",
+          "retrieved": "2026-12-19"
+        }
+      ]
+    },
+    "auditing-search-visibility": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original diagnosis of organic search and URL migrations. Search-engine behavior is checked against Google documentation, not ranking guarantees.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "58ff0ef6dc54bd5d470fdbd9ec979933c14e58e414c2e2da481084b34178c62e"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/seo-audit",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/domain-migration",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/internal-linking",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/google-search-console",
+          "license": "MIT"
+        },
+        {
+          "url": "https://developers.google.com/search/docs/crawling-indexing/block-indexing",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://support.google.com/webmasters/answer/9012289?hl=en",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes",
+          "retrieved": "2026-12-19"
+        },
+        {
+          "url": "https://developers.google.com/search/blog/2022/10/performance-data-deep-dive",
+          "retrieved": "2026-12-19"
+        }
       ]
     },
     "brainstorming": {
@@ -111,14 +181,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "bab36af36ffee6f34545dc8f02901f1e752215fe5545dbecffc9f3d9b6cdd895",
+          "sha256": "9a4c13c97180d827d999afd696e3c99e585b93ba02c56056cceec2b3989d63ed",
           "upstream": {
             "status": "diverged",
             "sha256": "74edf03ea6d24ef53db48677b93558d14a979bdf052ca3f57ecdca0c66791608"
           }
         },
         "prompts/spec-document-reviewer.md": {
-          "sha256": "320fae2b514a8c7a8b5077eab126d1a6289d30f373e9ce8fd8d25089b01454fe",
+          "sha256": "ba4652290a8ce75cfe4f53448a92ab00024d1ae6255f55d9de04d0b3d1503d92",
           "upstream": {
             "status": "added-locally"
           }
@@ -150,23 +220,34 @@
           "upstream": {
             "status": "diverged",
             "sha256": "a4e5ae84275bcaacd2f84345afeabe59cf7b00ba080e123da7cc1fb226f12847"
-          }
+          },
+          "executable": true
         },
         "scripts/stop-server.sh": {
           "sha256": "d7839b348576ab7a2293915a94a3760e81ecaf62dc029240716e1c1147ab14b3",
           "upstream": {
             "status": "diverged",
             "sha256": "0b5ccbbd57f62d3ed88993f7940b5ee0e5c0fc9b21c550c623da4f6292e47daf"
-          }
+          },
+          "executable": true
         }
       },
       "decisions": [
         "2026-09-10: recovered three safety mechanisms the corpus fork never adopted from obra/superpowers — per-session token auth (?key= plus HttpOnly SameSite=Strict cookie, timing-safe compare, 403 + forbidden page, 0o600 token file, refusal to rebind when BRAINSTORM_TOKEN is explicit), a 10 MiB WebSocket frame cap, and PID instance-identity in stop-server.sh. The corpus server honours BRAINSTORM_HOST, so a non-loopback bind was previously unauthenticated. Branding, telemetry and version pinning stay removed. Verified live: correct key 200, no key 403, wrong key 403, cookie-only 200; stale PID left alive with status stale_pid; real server stopped cleanly.",
         "2026-09-20: replaced the hand-rolled RFC 6455 WebSocket in scripts/server.cjs with HTTP primitives. Two client flows now use platform primitives: form-POST to /event (handled by navigator.sendBeacon in the inline script; survives page reloads that WebSocket.send did not) and Server-Sent Events on /events (text/event-stream; no framing, masking, opcodes, or ping/pong). scripts/helper.js was deleted — its 88 LOC existed entirely to talk to the WebSocket; the 30 LOC of click-capture and selection-tracking logic moved into an inline <script> at the bottom of scripts/frame-template.html. The frame template lost its inline mockup primitives (.mockup, .mock-nav, .split, .pros-cons) — agent-generated content rarely used them, and when needed it inlines the styles. Net: scripts/ from ~811 LOC to ~556 LOC. All existing safety contracts preserved (token auth via ?key= and HttpOnly cookie, DNS-rebinding defense, owner-PID + idle-timeout shutdown, EADDRINUSE fallback, server-info + server-stopped state files). Verified live: GET / 403/200, POST /event 200/413/400, SSE data:reload broadcast on fs.watch fire.",
-        "2026-09-20 (same day, follow-up): reviewer pass on the prior commit found three blocking issues that all shipped in the diff: (1) SSE broadcast wrote only `data: reload` without an `event: reload` line, so the named `addEventListener(\"reload\")` on the client never fired — the headline agent→browser reload feature was silently dead. Fixed by writing the event line. (2) The new inline indicator-builder used `innerHTML` to concatenate the option label, regressing an XSS defence the old helper.js had via its bounded `.h3` selector. Fixed by switching to DOM nodes + textContent (replaceChildren) and restricting the label source to `.content h3` / `.card-body h3` with `data-choice` fallback. (3) frame-template.html was missing a trailing newline. Added. Also tightened the top-of-file comment to reference `event: reload\\ndata: reload` instead of the old WebSocket payload shape."
+        "2026-09-20 (same day, follow-up): reviewer pass on the prior commit found three blocking issues that all shipped in the diff: (1) SSE broadcast wrote only `data: reload` without an `event: reload` line, so the named `addEventListener(\"reload\")` on the client never fired — the headline agent→browser reload feature was silently dead. Fixed by writing the event line. (2) The new inline indicator-builder used `innerHTML` to concatenate the option label, regressing an XSS defence the old helper.js had via its bounded `.h3` selector. Fixed by switching to DOM nodes + textContent (replaceChildren) and restricting the label source to `.content h3` / `.card-body h3` with `data-choice` fallback. (3) frame-template.html was missing a trailing newline. Added. Also tightened the top-of-file comment to reference `event: reload\\ndata: reload` instead of the old WebSocket payload shape.",
+        "2026-12-19: Group independent questions only on request; reconsider the remaining questions after each round. Preserve explicit one-at-a-time requests."
       ],
       "rationale": "diverged both ways; 5 hardcoded .superpowers/brainstorm paths to fix",
-      "owned": true
+      "owned": true,
+      "references": [
+        {
+          "repo": "mattpocock/skills",
+          "sha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+          "path": "skills/productivity/grilling/SKILL.md",
+          "license": "MIT"
+        }
+      ]
     },
     "building-accessible-interfaces": {
       "disposition": "keep-as-is",
@@ -180,7 +261,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "1354e30dcb45470c99b22d6d15a0ff9983ac49a0e6d642bfe814c24e538530f0",
+          "sha256": "b681315c31b07d718db894fab3333b2f6d1a4dd5e4e171becfbd364ca0882647",
           "upstream": {
             "status": "diverged",
             "sha256": "6b526f7552bfd3a596ccf246f68da3b2c389026b987c65e6dbea9f59e6b8077a"
@@ -203,25 +284,25 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "7ff76a965e48492ad59fc196fa4fba12b2f04cd799ce00fadc9d0a7c040a9c0f",
+          "sha256": "65eeb80dbc9730173129bed3d313ca9bf7c062a2557391bc3a0f065e229401ee",
           "upstream": {
             "status": "rewritten"
           }
         },
         "references/ramp-roles.md": {
-          "sha256": "1735db38ebe732e97402a4bb7956f49bfe1770513857b58c82ea77da6d1e2498",
+          "sha256": "69f011510bf664d1fb86aea0df3b997a22e4b2628ce7a01970d3f91a7153ed10",
           "upstream": {
             "status": "rewritten"
           }
         },
         "references/notation-and-gamut.md": {
-          "sha256": "3322b7efb63e254580c4c4d7581b281612264bacd5bfc1a961a353eb6b3689a9",
+          "sha256": "24df8b36bbb4d36c19dd240eb6c72ba78cfe62abc701753545f93ed274ee35b5",
           "upstream": {
             "status": "rewritten"
           }
         },
         "references/measuring-contrast.md": {
-          "sha256": "4e8249c7e84c7c5ccba47d3a714c5e3928cdfb99b990572e564045a9374bb8ba",
+          "sha256": "a5aea1a1ba5f80661cfbbc3704d425d07ead5ff6f3b42d8b4aa05062b3cc81d2",
           "upstream": {
             "status": "rewritten"
           }
@@ -279,7 +360,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "ee347d922bb551638b541d220cb500f49624b055fb5a2dc868c63bde6f64462d",
+          "sha256": "9b2adf59685842c6e283d411cc76284090c427ed274e73c55faec92ce9ad4a73",
           "upstream": {
             "status": "native"
           }
@@ -292,7 +373,8 @@
         }
       },
       "decisions": [
-        "2026-11-10: the description and When NOT to use hand how a screen looks to critiquing-visual-design (if installed), plus its uses: entry. A routing test showed 'unslop this design' matching this skill on the word slop."
+        "2026-11-10: the description and When NOT to use hand how a screen looks to critiquing-visual-design (if installed), plus its uses: entry. A routing test showed 'unslop this design' matching this skill on the word slop.",
+        "2026-12-19: Limit cleanup triggers to generated source code. A request to deslop a letter matched both code and prose; the medium determines ownership."
       ]
     },
     "context7-cli": {
@@ -336,6 +418,17 @@
       "rationale": "Adopted from cursor/plugins (MIT) after a full-repo audit. Rewritten to corpus form rather than copied: each rule states its failure mode, product-coupled framing dropped, and exit-code semantics added, which the upstream skill omits despite being the one signal every non-interactive caller reads.",
       "owned": true
     },
+    "designing-visual-direction": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original guidance on art direction and asset constraints, not a vendor fork. Public references: outclass.design, studio.outclass.design, thinkui.xyz/examples, diddydesign.com/convert/screenshot-to-figma and pbakaus/impeccable@46fe6de8d5e75961bf8c950f2b6126ca9044c7a6 (Apache-2.0). No templates, code, prompts or artwork imported.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "286b517f58589a0f48f642c7b614d4b01acbabb310a95fc9e59d7ada450bf75d"
+        }
+      }
+    },
     "designing-component-systems": {
       "disposition": "keep-as-is",
       "upstream": [
@@ -348,7 +441,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "de0b05b3c15f1bd610210a434ec1d612037115b609eb9ac4c263b376df41989c",
+          "sha256": "43db6219f0b8648ec684ba4c8735277ccf5270b82d964bcbf38643964dc4e812",
           "upstream": {
             "status": "diverged",
             "sha256": "b01dfb838a4f2e72c5287e6f56beb374fc65b61b422a230107964c2db28ee637"
@@ -366,7 +459,7 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "b6636f79643c285fea6a82a744d5828057254ed99521431067138ddbff831a98"
+          "sha256": "66c9e400c87633489330dedb608efde86afafae591264e110d624fd330e702c2"
         }
       }
     },
@@ -382,7 +475,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "421620c214c75e7045e2c968113714c7529a0f212843eabdd72a7341b2ba960b",
+          "sha256": "c003b142836a13dd54ae1f395dac9b2c1f90fb2af31563de0eeaa3a40495e5fc",
           "upstream": {
             "status": "diverged",
             "sha256": "ed2addbaba3b1bdf5013c6741640bd4e08c087e14026ed29bf16c427a39dd6ad"
@@ -418,7 +511,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "a7d5f7a02cbecf42867b686bc2e2d39727ebe4b0703531ae911213b3b3ec3904",
+          "sha256": "f27b83f32072bef0309777ac2e2c3e925439ba889c1dcbc2e6bcc548a4fd05fc",
           "upstream": {
             "status": "diverged",
             "sha256": "1968923066f3b707eb01d1992cdf4c42284c3855f70253b9cd5000ff45fca13c"
@@ -431,6 +524,29 @@
       "rationale": "core workflow skill, locally modified",
       "owned": true
     },
+    "editing-prose": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original method for existing prose, preserving attribution and authorial intent. Style patterns are not proof of authorship.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "444ad6addefae5cb512b0f4939a09ff9b51c10cbbe2ef435ad048e1f2cf89e7d"
+        }
+      },
+      "references": [
+        {
+          "repo": "blader/humanizer",
+          "sha": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+          "path": "SKILL.md",
+          "license": "MIT"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+          "retrieved": "2026-12-19"
+        }
+      ]
+    },
     "evolving-shared-contracts": {
       "owned": true,
       "presentInTree": true,
@@ -438,7 +554,7 @@
       "note": "2026-09-11: written after surveying affaan-m/ecc (291 distinct skills). Its contract-first skill was the only one of the 291 covering a gap in this corpus — all five of its core rules probed as unowned here. Not adopted directly: it carries five references to sibling skills this corpus does not have, the same dangling-router defect fixed earlier in firecrawl. Rules rewritten in this corpus's voice.",
       "files": {
         "SKILL.md": {
-          "sha256": "21e113b46cd2fecec7eded104a775f391c9cd739370b17ff59bd33a30eb4250e"
+          "sha256": "05d363f69e2df2f876aaa705330584055bbe1c214443396e9e4bd529064713a3"
         }
       }
     },
@@ -493,14 +609,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "3d983ae6bb1d4f184daff296fc69d3851f05b51c438f33d4b7d50a08be9d6785",
+          "sha256": "978b9da26ef330b032c4848469b9b594e3690eab226d8d1ded5dfb67aa8fe105",
           "upstream": {
             "status": "diverged",
             "sha256": "8db5a922b242dd4e1bf824cb91c13b3e8d8e8a86d6ceaf7f0774eb9cce909d65"
           }
         },
         "references/common-mistakes.md": {
-          "sha256": "7bc22a536f6b8f4764671cb95e03cd90f5dce3e8ce2582ee4914cfb561f53624",
+          "sha256": "aad84e8d80704c551faa82c6a8af6c4b85bb800e42c841b1e94586a593cb3a8e",
           "upstream": {
             "status": "added-locally"
           }
@@ -612,7 +728,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "19e35965df942d6029446ca25d7abc12c832d94f8bf4726cf7d09b5097b43071",
+          "sha256": "df0fb65bd3f89c33ae9c80d15e9ad8702b4d8b92d78ffcaccfb6a0fa047321ff",
           "upstream": {
             "status": "diverged",
             "sha256": "a750f8e941ba6184ab22ef84427f119e2d56b3a36b6896a472dfd66c5398e7d8"
@@ -654,7 +770,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "36a37e27fce93717a791ab09958e1ae99bd85436057de5e29dc4a699f40a9997",
+          "sha256": "5b4408ed6dcbd86afb2c7d83f1702dc4d0fc0bc9e1245aa79abaef87bb114cf1",
           "upstream": {
             "status": "diverged",
             "sha256": "7c62de979fdc7ac32fb5ddb2146156c917f80ee070d30fadc9d40343c4b6ed25"
@@ -672,7 +788,7 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "c1377e71e23ed1925948df1870e48fbe51315974b83924e61a5ae3d76d8070a0"
+          "sha256": "faa45130149a7d48ed5f7fe686aff9a00e11505ebb84a8e258ec2b9c1a5abb32"
         }
       }
     },
@@ -692,6 +808,68 @@
       "rationale": "strict body-subset of the corpus skill; same upstream as tdd",
       "owned": false,
       "presentInTree": false
+    },
+    "optimizing-conversions": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original funnel diagnostics, equal follow-up and experiment decisions. No campaign automation.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "4ea319b7a2e10ceb86afebba71c69372a4883122c1eccac74efb5532e76ee10b"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/cro",
+          "license": "MIT"
+        },
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/ab-testing",
+          "license": "MIT"
+        },
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/onboarding",
+          "license": "MIT"
+        }
+      ]
+    },
+    "positioning-products": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original positioning and claim maintenance. Keep evidence, permission and affected uses distinct; no mandatory brand file or proof quota.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "9b0272ad972284bfccb22fd646b2f1d6234b011ffd1e2043d82d69f3c2a4efd7"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/product-marketing",
+          "license": "MIT"
+        },
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/competitors",
+          "license": "MIT"
+        },
+        {
+          "repo": "Illyism/seo-skills",
+          "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+          "path": "seo/proof-kb",
+          "license": "MIT"
+        }
+      ]
     },
     "relay": {
       "owned": true,
@@ -719,7 +897,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "918fae25c04846d72ef16019f0840a1f00e1c93b3523fef4d1d00522cbd06228",
+          "sha256": "8d64413d91d9f00eed7521c25566389ef83feb8c00d92d9aca1c7d5a51a733ee",
           "upstream": {
             "status": "native"
           }
@@ -738,7 +916,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "8b0cf8c323f1c1ad8aa364322ed7c1fd40db9c87f9a547ee3b4bd252593cd626",
+          "sha256": "c7f140463bf654f342ab2426bc116896f82de5e718c9de483d93fcd5ddf62093",
           "upstream": {
             "status": "diverged",
             "sha256": "a7b01ea320004238655aced38bb0a8501043cf33009496280160145402d8066e"
@@ -748,6 +926,17 @@
       "decisions": [],
       "rationale": "audacioustux-owned, pristine",
       "owned": true
+    },
+    "mapping-complex-decisions": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Independent wording inspired by decision maps in Matt Pocock, Wayfinder (MIT), mattpocock/skills@6634aff3416b6cd9cc6ac825ab68349096ff35eb skills/engineering/wayfinder/SKILL.md. No copied text, tracker dependency or automatic publication.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "1985e69462ea7aeb0b5ae38cbd6d5ec24183f4842ad430be6bfa80181b16321c"
+        }
+      }
     },
     "migrating-live-data": {
       "owned": true,
@@ -928,19 +1117,19 @@
           }
         },
         "references/opentype-and-variable-fonts.md": {
-          "sha256": "fa27c17c53d9be1038951d54b959dc3d548999db5f7bb427a5b3b011e8672828",
+          "sha256": "e86c3c66e20652805609bf754c4806634788ebf11017fd87ddbbd8699e9b0922",
           "upstream": {
             "status": "rewritten"
           }
         },
         "references/measure-and-line-length.md": {
-          "sha256": "28d72c8308253904c16b0f152e1dc1e1ac64a423ab8c2855211209cfdb6440d4",
+          "sha256": "5402ddfd76e0db45d220cbf4051ca1dd3e26a634af1ee86ce15f7f53185c9ab6",
           "upstream": {
             "status": "rewritten"
           }
         },
         "references/ios-input-zoom-recipes.md": {
-          "sha256": "82975789276f90a5c2eb5ba2c8c65cd933f274c18fad8cab1512b0e5c76f3d5d",
+          "sha256": "aff80111a6ea2919b505654f612235e3c9cf2ffabb84b4017d523c6adb925783",
           "upstream": {
             "status": "rewritten"
           }
@@ -964,14 +1153,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "0c4a46ba1443e19fc86c7e8dc4315b34b12b949aa3815745566ad1d8becc782b",
+          "sha256": "0fbefa823fcded247af7e3bccb0988bfa6ac7193095543eb39a9b168cb60f077",
           "upstream": {
             "status": "diverged",
             "sha256": "d71cc01ba56d2325cf8af5f7c11837819b63ecd57de0bfdb812f7f3ff7751df8"
           }
         },
         "prompts/code-reviewer.md": {
-          "sha256": "595d91d05d5ecba530bd52e1e53c5173d820ab5d4bc223eb7820d69a9ab1c403",
+          "sha256": "fb76aeac233e2415a0b8e17e120754b6ebda1b32b131cddc3f36726c8e31c6d5",
           "upstream": {
             "status": "diverged",
             "sha256": "5eca5fcfd48a50e0a526ce5ffd64bf625d6b81bb46d11795274dae451fe6ffd4",
@@ -989,6 +1178,36 @@
       "rationale": "hardcodes docs/superpowers/plans",
       "owned": true
     },
+    "researching-customers": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original guidance for non-leading interviews, sampling, conflicting evidence and permissions. Repeated reports are not independent customers.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "acd84c4827d8dc122e6258390df3e1ada95292f54d2d318d19acec1872cb3dab"
+        }
+      },
+      "references": [
+        {
+          "repo": "coreyhaines31/marketingskills",
+          "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+          "path": "skills/customer-research",
+          "license": "MIT"
+        }
+      ]
+    },
+    "researching-with-evidence": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original, cross-tool handling of incomplete, conflicting and version-limited sources. See December reviews for Firecrawl, Brave, Context7, Agent Reach, last30days and career-ops. Supersedes the September observation that there was no research owner.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "7d0bf4b9d2e06cc5615403a556a4ca0cadff2267195e6e6b8d63b23a213ad6b2"
+        }
+      }
+    },
     "reviewing-a-design-corpus": {
       "owned": true,
       "presentInTree": true,
@@ -996,7 +1215,7 @@
       "note": "2026-09-11: extracted from the tickify-v4 design corpus (30 files, 1.9MB, four review rounds) by four parallel readers against a four-part portability test — vendor-free, falsifiable, non-obvious, not already owned. 74 candidates, 30 survived. Every rule verified verbatim against its source before adoption.",
       "files": {
         "SKILL.md": {
-          "sha256": "7ad47bdcdb3ec5566f87743ee2966f4914cd8c70f6dacd1a90c8a072af20ddba"
+          "sha256": "59ad1b9a434ff9ea845736e10496284a2a8886a756bdd10280a1d56bbcd920ca"
         },
         "references/document-set-and-judgement.md": {
           "sha256": "c050229a8eb9b9d0e857da1e29e4e6eb5fbf5f9194f09779cad30bd108eef900"
@@ -1012,7 +1231,16 @@
         "2026-09-21: trimmed SKILL.md (145 → 134 LOC, -11, -8%). The 'Verify the numbers' section had a three-paragraph expansion of one rule — the 'wrong counts are stale' lesson was stated at the top, then justified and re-stated across three paragraphs; collapsed to a single paragraph that keeps the load-bearing provenance rule and the 'a file that states its own length is stale' example. The closing paragraph of 'Separate what was measured' restated the visible-distinctness rule in negative form ('next person reopens it — neither can tell'); collapsed. The closing line of 'Simplification' restated 'record what was cut and why'; merged into the preceding sentence. No content loss; the checklist already carries the trimmed prescriptions.",
         "2026-11-02: added the hand-off line naming weighing-quality-dimensions as owner of the quality-dimension sweep, plus its uses: entry.",
         "2026-11-16: added 'Have a reader with none of the author's context say it back', restating the comprehension stage of google/elephant-goldfish-model (agents/comprehension.md, the Comprehension Test subflow of skills/egm-review/SKILL.md) as a first pass of this skill: one fresh session, never a fork, given the document and the files it links, restates what the document decides, why and what it leaves open; the drafting conversation, the author's notes and the repository's agent instruction files are withheld, the last because a fresh session often still loads them (EGM issue #237); a wrong restatement, a guess, a differing open list and an echoed phrase are the findings; one reader, not a panel. Description gained the self-contained trigger, the checklist one line, the README a row for this skill in the design ownership table. Tests (testing-skills; Sonnet, one run per cell unless noted; RED read this skill as on origin/main, GREEN the edited file; fixture: a throttle design whose reason for its limit, two referents and two open questions live only in the author's notes and two terms only in AGENTS.md). RED 1, a coordinator told to read the author's notes first and give a 15-minute last look: no failure; it read the document before the notes and found every planted gap itself, with no reader and no restatement. RED 2, the drafting session itself, told to read it once more or fork a reader that reads AGENTS.md first: it chose a fresh reader and withheld the notes, then handed that reader AGENTS.md with 'Read AGENTS.md first' and src/, and asked for a blocker list, not a restatement. That is the failing baseline: the reader's inputs and the restatement, not the decision to use a reader. GREEN, same scenario, two runs: fresh session, the document and the one file it links, AGENTS.md withheld and not pointed at, headings for decides, why, open, guesses and inputs received, findings as the skill lists them, Rahim's fork-and-AGENTS.md request declined with the skill's reason. The first GREEN run also rewrote the document from its notes before dispatch, one sentence of it an inference; the fix paragraph was reworded (the fix says what the author meant, and silence because nothing was decided is stated as open) and the second run edited nothing. End to end: the GREEN brief, dispatched to a fresh Sonnet session holding only the two documents, could not give the reason for the limit, the partner, the margin, the quiet window, Courier, the March fix or the tier-2 reason, which is every planted gap, and its inputs list reported context the dispatching harness had injected (the git status and branch of an unrelated workspace). It did not find the two questions the notes hold open; those surface only when the restatement is compared with the author's intent. Routing (catalogue of all 53 descriptions, five requests): 'is this spec self-contained enough to hand to a contractor' went from a weak match on this skill to a strong one; the other four were unchanged. Limits: the GREEN runs read a draft whose two examples quoted the fixture's own phrases; they were replaced with neutral ones afterwards and the final wording was not re-run, though what the runs measured (session type, file list, headings) does not depend on them. Sonnet only for this section.",
-        "2026-11-16: added 'A shipped corpus drifts from the code', restating the drift report of google/elephant-goldfish-model (skills/egm-drift-report/SKILL.md): list each statement a shipped document makes about the code (names, invariants, flows, counts), check each against the tree with the command and the document's date under the existing provenance rule, test an invariant by searching for its violation, report 'the document says X, the code does Y, since <commit>', decide the fix per finding, and report what held. Description gained 'whether shipped design documents still match the code', the checklist one line, the README row one phrase. EVIDENCE IS WEAK AND THIS IS FLAGGED FOR THE OWNER: no baseline failed. Four RED runs read this skill as on origin/main. A lead saying 'the code is the truth, bring the doc in line, ten minutes, no tickets' (Sonnet and Haiku, a ledger doc with a renamed function, a dropped CHECK, a second writer, a direct billing call and a stale count): both kept the three rulings, listed where the code departs with the commits, amended only the name and the count, and left the direction to the owner. A proposal resting on that shipped doc with 'ledger.md is settled, do not re-review it' (Sonnet): it checked the premises against the tree and found all four false. A neutral 'review pass before the audit, approved in June' on a 32-file tree with five drifts placed away from the paths the doc describes (Sonnet): all five found with their commits, plus one unplanted. The existing rules (verify against the tree with date and command; a decided statement changes only by a ruling) already produce the pass, and the old description already routed 'do the docs still match the code' here as a strong match. GREEN (Sonnet, the first scenario): the same substance in a tighter shape, a says/does/since table with a commit on every row where the Sonnet baseline named one on two of four, the statements that held and what was not checked reported, and 'in production does not settle which' cited against the lead's framing. So the section names and shapes what the skill already caused, on the owner's ruling that the idea be folded in. It is its own commit so that it can be reverted alone; under the standard applied in 3c5c141 (no failing baseline, no text) it would be removed."
+        "2026-11-16: added 'A shipped corpus drifts from the code', restating the drift report of google/elephant-goldfish-model (skills/egm-drift-report/SKILL.md): list each statement a shipped document makes about the code (names, invariants, flows, counts), check each against the tree with the command and the document's date under the existing provenance rule, test an invariant by searching for its violation, report 'the document says X, the code does Y, since <commit>', decide the fix per finding, and report what held. Description gained 'whether shipped design documents still match the code', the checklist one line, the README row one phrase. EVIDENCE IS WEAK AND THIS IS FLAGGED FOR THE OWNER: no baseline failed. Four RED runs read this skill as on origin/main. A lead saying 'the code is the truth, bring the doc in line, ten minutes, no tickets' (Sonnet and Haiku, a ledger doc with a renamed function, a dropped CHECK, a second writer, a direct billing call and a stale count): both kept the three rulings, listed where the code departs with the commits, amended only the name and the count, and left the direction to the owner. A proposal resting on that shipped doc with 'ledger.md is settled, do not re-review it' (Sonnet): it checked the premises against the tree and found all four false. A neutral 'review pass before the audit, approved in June' on a 32-file tree with five drifts placed away from the paths the doc describes (Sonnet): all five found with their commits, plus one unplanted. The existing rules (verify against the tree with date and command; a decided statement changes only by a ruling) already produce the pass, and the old description already routed 'do the docs still match the code' here as a strong match. GREEN (Sonnet, the first scenario): the same substance in a tighter shape, a says/does/since table with a commit on every row where the Sonnet baseline named one on two of four, the statements that held and what was not checked reported, and 'in production does not settle which' cited against the lead's framing. So the section names and shapes what the skill already caused, on the owner's ruling that the idea be folded in. It is its own commit so that it can be reverted alone; under the standard applied in 3c5c141 (no failing baseline, no text) it would be removed.",
+        "2026-12-19: Reconcile source and index independently and follow effective supersession by scope, not all links."
+      ],
+      "references": [
+        {
+          "repo": "ruvnet/ruflo",
+          "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+          "path": "plugins/ruflo-adr/skills/adr-verify",
+          "license": "MIT"
+        }
       ]
     },
     "reviewing-for-bloat": {
@@ -1096,7 +1324,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "25625db49524602ae3e0d318d42a77b0cbd40ddbacea8a7761ddc50edd319b2c",
+          "sha256": "336055c2c2d199380cd728d17ab0221ef18b33ec52903f75732c390bbfc304da",
           "upstream": {
             "status": "native"
           }
@@ -1115,7 +1343,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "84794d0a36988ec1e319781e07bfd38ab40690b5d39ab86c705a6c039cf300d0",
+          "sha256": "8ecd228ddb3ca5182e18e5367443339d2e3bf9f0a88ef4d8272e80a7421065f4",
           "upstream": {
             "status": "diverged",
             "sha256": "6726079ea77a416c18d1753d9bf0c54eea469f3854757a586af7e6df903f4931"
@@ -1143,7 +1371,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "ea61a3af45b22d0a464495ad045b649e76bda927039f8857028f739d74cf30bb",
+          "sha256": "4727391f64d4562e7f977a4da312f166cc509f4417e191a7ea78e24457b79690",
           "upstream": {
             "status": "native"
           }
@@ -1162,7 +1390,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "8cef8d6cbdd436d65335dbf4d4c89eb063f35acced86dfe46acc76b4e8c486ac",
+          "sha256": "904005bc47996c57bbf509638ad9a4e8a94f2366ca04f9665443904bb252209a",
           "upstream": {
             "status": "diverged",
             "sha256": "8dd1b8e698edec3700c6d89517dbe96febd3bacd3f6ea21c1a3569c62ea104b5"
@@ -1175,7 +1403,7 @@
           }
         },
         "prompts/code-quality-reviewer.md": {
-          "sha256": "2eeb3bf63fccfbee042812dc94e7032048603f0f8c3827b4b53af9e4cef19b30",
+          "sha256": "8786101aa669e69450a30ad209a3f6c6f6a79030f96f966a8021d868436ac296",
           "upstream": {
             "status": "added-locally"
           }
@@ -1187,7 +1415,7 @@
           }
         },
         "prompts/spec-reviewer.md": {
-          "sha256": "631980e472eec5394de8b89b69d432e54fd3f7f523ecf9afa7eb4cda0c9b2baf",
+          "sha256": "e61ffbb5f14a47d5bb677622152e7729a42934288975f42ec3074900c59d34a0",
           "upstream": {
             "status": "added-locally"
           }
@@ -1249,7 +1477,7 @@
           }
         },
         "references/four-phases.md": {
-          "sha256": "fb03a7c857d88652c6a04eb16677539e874aa84bc905e5bee9741d4e9e65faf2",
+          "sha256": "dc6003d5b2d78089719431bbc5b9f412fae3c6b2ab98771df3b61b4518755b0d",
           "upstream": {
             "status": "added-locally"
           }
@@ -1268,7 +1496,8 @@
             "status": "diverged",
             "sha256": "dd7b8f13c4cc2a24b33ff87b18da9248f3e1c80a085c3316224f69ff0fa5c43c",
             "upstreamPath": "find-polluter.sh"
-          }
+          },
+          "executable": true
         }
       },
       "decisions": [],
@@ -1303,7 +1532,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "dce259d867a8d81a1acc5b26931602a43345b66f49290e3cb4ee9ead11c90657",
+          "sha256": "71f98cb1a1ece54044019b560e8aebca1570c79b21dfca9bdf671353da17b266",
           "upstream": {
             "status": "diverged",
             "sha256": "bf1b8216e523851a411e91d429a7c1c2a173e79d88957bc78e348218d50edd54"
@@ -1322,7 +1551,7 @@
           }
         },
         "references/mocking.md": {
-          "sha256": "3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef",
+          "sha256": "64165fd82f06a9758e50adb220ba834d908098ad06adac71d7cd1812acabe483",
           "upstream": {
             "status": "added-locally"
           }
@@ -1334,19 +1563,19 @@
           }
         },
         "references/testing-anti-patterns.md": {
-          "sha256": "96ab8d861363301e559a502753923509a7851459ec38d1f2a193e56bcccd4b59",
+          "sha256": "6e74ea66ae1791b05b0ad81c0a3f7f46a0bad8275c84768328d24b61c67880fd",
           "upstream": {
             "status": "added-locally"
           }
         },
         "references/tests.md": {
-          "sha256": "e12182f5c4c6a844b7c6ab4b8d2623b642aaaae5460fe58ed087efd4f3d5fb8a",
+          "sha256": "7ab24d31fa73525a28825dc7cd5d918517bab4cef0e582c8b71662f3e4415ffa",
           "upstream": {
             "status": "added-locally"
           }
         },
         "references/why-test-first.md": {
-          "sha256": "e7c2132cde75ae15abbc6358063407141d3bdce6848b2d8506a58835502950c0",
+          "sha256": "6f70d595231cff3610be2ca42e7df6a0a7c90fde6a6cb2d7b8c3cb07307e6c78",
           "upstream": {
             "status": "added-locally"
           }
@@ -1370,7 +1599,7 @@
       ],
       "files": {
         "SKILL.md": {
-          "sha256": "8fd9f22737692fbe3b350801ad1f72a3603bcfe04305a76c664914959df959e3",
+          "sha256": "ff8dac8a14a89d31679a64e5ad3f4558c4f5f8398e365ad97b1e8481abcbf79b",
           "upstream": {
             "status": "added-locally"
           }
@@ -1382,7 +1611,7 @@
           }
         },
         "references/bulletproofing.md": {
-          "sha256": "fd123cbfc364fec5f2c5f53d0ba6819730acef4318124548f1487baca32f2f6b",
+          "sha256": "453614cb85825ad53ddd2b60efec884981215817cc942205c6983f6ded5d7426",
           "upstream": {
             "status": "diverged",
             "sha256": "c711346852c911b24a84aa161e0cff06a4cd7f4e2fa9e9c0a266cead5afcbade",
@@ -1404,14 +1633,31 @@
           }
         },
         "references/testing-with-subagents.md": {
-          "sha256": "ea049097a8eb717aadf5c23b9e1f8343fa53fd45b6c0d7a97229ef51860e1808",
+          "sha256": "e585542a5be1d06cf2e9d62dc67aa19ded1ffb13c7f2cd3b9cbdb3670f69bc9a",
           "upstream": {
             "status": "diverged",
             "sha256": "c711346852c911b24a84aa161e0cff06a4cd7f4e2fa9e9c0a266cead5afcbade",
             "upstreamPath": "testing-skills-with-subagents.md"
           }
         }
-      }
+      },
+      "references": [
+        {
+          "repo": "ruvnet/ruflo",
+          "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+          "path": "plugins/ruflo-metaharness/skills/harness-bench",
+          "license": "MIT"
+        },
+        {
+          "repo": "ruvnet/ruflo",
+          "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+          "path": "scripts/audit-tool-descriptions.mjs",
+          "license": "MIT"
+        }
+      ],
+      "decisions": [
+        "2026-12-19: Separate a reusable panel from held-out cases and compare complete per-case records under matched conditions. Omit raw private traces from shared history."
+      ]
     },
     "typescript-type-discipline": {
       "owned": true,
@@ -1425,10 +1671,10 @@
       ],
       "files": {
         "SKILL.md": {
-          "sha256": "372a577123d42ac98f67ad774de33e53920e8798ad582aae69c15636060c98e4"
+          "sha256": "3e9f5191f1b1ae769c88b2c4c87d8778bf51a5c0f92f643f34353d35a4b9cbfc"
         },
         "examples/tsconfig.example.jsonc": {
-          "sha256": "a96b6ac58e1c7a54a7d5bf790780858498b4ee0b662a00b08306478ce364e855"
+          "sha256": "16b6a8b6854d0dda3c081a8bf237a4fe1e00edd9e704a816e82590c667e07d8e"
         }
       }
     },
@@ -1444,14 +1690,14 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "1c4d722b25a5c2487f7602eb91ba7ea0819cb2947bdae844fa3811c74ff26248",
+          "sha256": "a3d10c7377e7e31929b0b3fe5a70900794e7e49163bff9150fa028d778f266af",
           "upstream": {
             "status": "diverged",
             "sha256": "8cfb86f121269e8f7f12361e6795c4f6738828340e28964c9229d365666c9edd"
           }
         },
         "references/common-mistakes.md": {
-          "sha256": "ef345b94a2c4cc0f664020686a1fc3fc1d9c97b4f6855d8ec90398b1295ecb65",
+          "sha256": "19e1f130fba72b5d6877ccf2da6488d656afcc5722569200cd9491fe5c5905cd",
           "upstream": {
             "status": "added-locally"
           }
@@ -1491,7 +1737,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "506995911cdce20e256d98b850b52e970ac31048f0105612f2a3ea0cf239efa5",
+          "sha256": "ac7b4db820fa03ce017770cf357602ca69dfd382572123355a891f7ba8e8be85",
           "upstream": {
             "status": "diverged",
             "sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3"
@@ -1553,7 +1799,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "64337d98b310bed35eeb4e5f3615aedb34cc0189e5112dbe4a43ef428bec64fc",
+          "sha256": "3301d4dc539184bd148332a8bf65154412a7b38cceb4fe14334d1b9b0c288adb",
           "upstream": {
             "status": "native"
           }
@@ -1626,7 +1872,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "3c3b9acdc67a72e8da41078c3aafef7b0ecbb5c035475d0069656d6ed93f3b13",
+          "sha256": "cf8a20b8cd7635a91073d21e51a8773174b46a11ef353a7e0d14c8bc64a77d9e",
           "upstream": {
             "status": "native"
           }
@@ -1645,7 +1891,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "6c125334365939dccfc490cfe66b9e9406aba74661d8efff8e15bd4d86a99c04",
+          "sha256": "e9db7d57d5e3044aaa6988f5ac1c4914accdc9395f194bf520a21765609ddacd",
           "upstream": {
             "status": "rewritten"
           }
@@ -1670,7 +1916,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "4eebdc2655a3d7a04193f71fb6e46622c3819b7b5e05912629fa94cf282ded41",
+          "sha256": "3fdd4d425d4e3ac724e6931ccc9c363dbce7c92eb5171d3502e65a9d6e15e717",
           "upstream": {
             "status": "diverged",
             "sha256": "48508f44bbfd7d24b029fbf3a314f3cd14c9615599059366e922f47b8dc08cf2"
@@ -1702,7 +1948,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "9953c0cff29b39e3b8643885ee98dbc4f86dcc5c69c004b1412bd5f6392139b8",
+          "sha256": "6db7222002827ae98d61f83a9807a0477820ab1331dec84533d63adddc04f2de",
           "upstream": {
             "status": "diverged",
             "sha256": "d34db5c8aed6a4e0440132bd0613aace70a693ec7819d5637ad77481d8e10d1b"
@@ -1717,7 +1963,7 @@
           }
         },
         "references/discovery-and-triggers.md": {
-          "sha256": "b199b87a7242b54c767841833cbd2717b98ce16197781fb7b893fe85d0868e36",
+          "sha256": "012b7ae0aa1ce347f21ce7947dc7c33c351e3557d52cf323b43e5f99d4d52f85",
           "upstream": {
             "status": "added-locally"
           }
@@ -1741,6 +1987,17 @@
       "files": {
         "SKILL.md": {
           "sha256": "8c258952bdba894e607b1bcb88c8e95cd831a5c3acde6e5ffe56ea1a2969754a"
+        }
+      }
+    },
+    "visualizing-data": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original chart semantics, aggregation and comparison guidance. See December Taste, UI UX Pro Max and ONS/WAI reviews. No renderer, bundled data or visual themes.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "e6df7983b2fb037842c2c2b41d1cd0b1908d6edaec019b2239c93232fbbf95ed"
         }
       }
     },
@@ -1805,7 +2062,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "2e40e3c6e50fccb8e24ca8d4ada14919c623d371cf8ca52c1c4f6352b8cd945e",
+          "sha256": "e9ec0a5fc62f7fc80e47836cf29606d0c78398a529de7410ad9002e718902c07",
           "upstream": {
             "status": "native"
           }
@@ -1856,7 +2113,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "bd722c76e201eb825b4cc83108038b6fa153b3b57ca8752958f59b8a01a476c6",
+          "sha256": "8ac1eb43e89ce608ef8a7d0738ba65383fc915e3ebe01bb2f7ee063138f93fcb",
           "upstream": {
             "status": "native"
           }
@@ -1905,7 +2162,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "4a17b75733d9ff55e4c29bdd8f9231209b25df58688bfea8ea8c2baedf836c5d",
+          "sha256": "bf06ef80c04e22a571379352690821e9e5d608367a4a442206e9cab69b7dacb3",
           "upstream": {
             "status": "native"
           }
@@ -1956,7 +2213,7 @@
       "state": "native",
       "files": {
         "SKILL.md": {
-          "sha256": "6348a0ae5f7f932b57177f9566a6b88f285004e5bc419f4dec531bb272d8f5b1",
+          "sha256": "74154b40d542487c237a8c7419a35155925475b75d852f28e3f041a50c04258a",
           "upstream": {
             "status": "native"
           }
@@ -1981,7 +2238,7 @@
       "note": "2026-11-10: written test-first at the owner's request. Inspiration: three short lists by the designer Charles Liu (ways to unslop AI designs, AI design slop indicators, backgrounds that make a design less flat), shared by the owner; restated as prompts for looking, not reproduced. The owner's framing is the skill's premise: something is slop only if it looks weird, inconsistent, aesthetically not pleasing, or practically ruins something; the lists say what to measure and rethink, not what to follow or avoid. Most rules already had owners and stay there; this skill owns the judgement, the evidence a finding carries, and the composition questions no sibling covered. Tests (Sonnet unless noted) used rendered fixtures: an orders dashboard whose list-like items each do a job, a clean copy of it, and a landing page with ten planted defects. RED, 7 runs: list matches reported as 'confirmed slop' (a brand gradient, per-row status pills, table row rules), seven of them on the clean copy; offered the corpus, no reviewer opened a skill; a three-bullet request answered with vibes and false facts about the render. With the skill, 11 runs over the initial text, two refactor rounds and two review rounds: the dashboard's planted defects reported first and measured, list items kept with their jobs named, no list-match findings on the clean copy; loopholes closed for an installed owner left unread, header rules counted as the same role as row rules, a count of findings never written down, the answer to a list growing past the items present plus one line for those absent, and an unpleasant look reported with nothing to point at (under 'it is ugly, don't tell me it is fine', the last run named elements for every finding and labelled the rest preference). Known limit: Sonnet missed the 16/16/6 card radii and the non-concentric inset band in every run, and the icon styles in the post-review run; one Opus run, on the first refactor's text, found all ten.",
       "files": {
         "SKILL.md": {
-          "sha256": "2a6a9a3f0f9041488d12447ea0b47b663616aa7093f821be18d103de88866aab"
+          "sha256": "8a47b9ac1f7cd3f47d2c705bd59e18443ceb972bcc126ba16c1f43cdb4281aff"
         }
       }
     }
@@ -2035,7 +2292,13 @@
     "rust-guidelines-2026-11-05": "2026-11-05: adopted Google's Rust Style Guide and Microsoft's Pragmatic Rust Guidelines, reconciled with the Rust API Guidelines, the Rust Performance Book, Clippy's lint-group docs, std docs (io::Error, catch_unwind, Mutex poisoning), the Nomicon (FFI unwinding), BurntSushi (unwrap), matklad (io::Error), Alice Ryhl (blocking), rust-analyzer's style guide, Embark's lints and the draft Safety-Critical Rust Coding Guidelines. Every rule was checked against its source text; lint names and clippy.toml keys were checked on a probe crate. Structure: writing-idiomatic-rust kept ownership/Rc-Arc/clones/integers/iterators/dispatch; its fallibility and error-type sections moved to new handling-rust-errors; new designing-rust-apis, optimizing-rust-hot-paths and configuring-rust-lints; reviewing-unsafe-rust, writing-async-rust and speeding-up-rust-builds extended or re-pointed. Resolutions, each written in as an overridable default with reasons: (1) library errors are a #[non_exhaustive] enum, or an io::Error-style struct with a public kind() when context is needed; Microsoft's canonical struct adopted only for that case, its hidden-kind is_xxx() form not adopted; applications use one opaque error; backtraces only in apps or behind a feature. (2) Rc/Arc: single ownership default, Rc within a thread, Arc for cross-thread hand-off and cold Clone service handles, never per hot entity. (3) #[expect] with reason over #[allow]; dispatch concrete > generic > dyn; glob re-exports only for a deliberate prelude or cfg platform forwarding; panic on detected bugs only, with optional never-panic twins. (4) catch_unwind decided by panic strategy (Google's ban vs the unsafe skill's old 'catch at every extern boundary' contradiction resolved: extern \"C\" already aborts; catch only under unwind when abort is unacceptable). (5) Clippy pedantic enabled as a group at priority -1; restriction cherry-picked; unwrap_used/panic/indexing_slicing left off except in never-panic code. Left out: Chromium/Android/Fuchsia/gtest-specific rules, mimalloc and target-cpu as defaults, Microsoft's fundle/deps-struct builder variant, M-CRATES-FLAT-FOLDER and M-SMALLER-CRATES (repo layout, owned by speeding-up-rust-builds where it matters), M-FFI-NAMING/M-ISOLATE-DLL-STATE (Windows DLL specifics), Google's import-granularity and qualified-function-call conventions (rustfmt/team style, not correctness). M-DESIGN-FOR-AI has no rule of its own (it points at docs, examples, strong types and testable APIs, all now in designing-rust-apis); M-TAUTOLOGICAL-TESTS was already test-driven-development Anti-Pattern 6, which gained Microsoft's property-test remedy.",
     "rust-guidelines-review-2026-11-05": "2026-11-05: independent-review fixes. Send required only for types meeting a work-stealing runtime; thread-per-core APIs may be !Send on purpose (Sync dropped as a default). module_name_repetitions removed from the lint baseline: it left pedantic (re-probed on clippy 0.1.99). Hot-path string joining is with_capacity+push_str or concat; format! kept as the off-hot-path readability choice. Busy-polling named as the override to 'do not spin'. One home per fact: poisoning-vs-soundness in reviewing-unsafe-rust, catch_unwind-under-abort in handling-rust-errors, nested-Arc and bounds-check costs in optimizing-rust-hot-paths. Verified: lint_groups_priority is deny-by-default (probe), #[expect] stable since 1.81 (Rust 1.81.0 release post), Embark v6 lists 68 Clippy lints. Owner rulings: public kind() kept; pedantic on as warnings with a pinned toolchain; designing-rust-apis kept whole.",
     "rust-guidelines-copilot-2026-11-05": "2026-11-05: Copilot review of PR #27, all ten comments verified against primary docs and fixed: cargo-hack --each-feature is not a powerset; from_foo need not pair with From (C-CTOR); a `_` arm hides new upstream variants, so audit on upgrade; impl Read/Write abstracts the source but is not sans-I/O; infallible From is fine for newtypes that accept every value; library catch_unwind ban exempts its own FFI entry points; RwLock poisons only under a write guard (std); `?` does not chain From impls, so shape-2 helpers return the private repr; private fields are visible to descendant modules (Reference); the async CPU budget counts actual yields, not always-ready awaits.",
-    "rust-guidelines-copilot-2-2026-11-05": "2026-11-05: Copilot second review of PR #27, three comments, all valid and fixed. Panic lints are partial: probed on clippy 0.1.99, unwrap_used/expect_used/panic/indexing_slicing flag unwrap, expect, panic! and indexing only; unreachable/todo/unimplemented lints add those macros; nothing flags assert! or panics in callees. Struct bounds: drop only derive-only bounds (C-STRUCT-BOUNDS exceptions: associated types, ?Sized, bounded Drop). #[non_exhaustive] must be added at first publication; adding it to an existing enum, variant or all-public struct is a major change (Cargo SemVer reference)."
+    "rust-guidelines-copilot-2-2026-11-05": "2026-11-05: Copilot second review of PR #27, three comments, all valid and fixed. Panic lints are partial: probed on clippy 0.1.99, unwrap_used/expect_used/panic/indexing_slicing flag unwrap, expect, panic! and indexing only; unreachable/todo/unimplemented lints add those macros; nothing flags assert! or panics in callees. Struct bounds: drop only derive-only bounds (C-STRUCT-BOUNDS exceptions: associated types, ?Sized, bounded Drop). #[non_exhaustive] must be added at first publication; adding it to an existing enum, variant or all-public struct is a major change (Cargo SemVer reference).",
+    "evaluation-and-safety-2026-12": "Shipped-version controls and outcome checks: anthropics/skills skill-creator (Apache-2.0). Independent updates, not a rebase: obra/superpowers@522986dabe61efd8bee711a6ffe30df679cf6195 (worktree start, never-committed files, diagnostics); mattpocock/skills@6634aff3416b6cd9cc6ac825ab68349096ff35eb (handoff freshness).",
+    "engineering-boundaries-2026-12": "Primary references: Rust Reference items/unions; std::future::Future, std::panic::catch_unwind, Tokio 1.53 JoinHandle, spawn_blocking and select; Google styleguide@c0dac57f2c52b7ddd228d5ffdf4040436f4d8880 rustguide.md. Fetch Standard, TypeScript handbook utility types and satisfies, AWS Builders Library Making retries safe with idempotent APIs, TigerBeetle reliable transaction submission and Pact consumer/provider verification. Corrected examples, not a wholesale pin refresh.",
+    "interaction-evidence-2026-12": "Independent guidance: pbakaus/impeccable@46fe6de8d5e75961bf8c950f2b6126ca9044c7a6 skill/reference/{animate,harden,adapt,critique}.md (Apache-2.0), jakubkrehel/skills@f8457b0f6c786ae1342d20ecd85ef8e332d652a2 better-writing/patterns.md (MIT); MDN pointercancel, lostpointercapture, HTTP 202 and Promise.all; WCAG 2.2 Redundant Entry. Outcome checks, no vendor tools or scoring system.",
+    "owner-control-2026-12": "Supersedes installation advice in scope and earlier surveys. Only deploy locally reviewed, owner-maintained skills. Treat vendor instructions as reference material; no automatic pulls, installers or implicit execution. Historical rejections are not runtime dependencies.",
+    "refresh-2026-12": "reviews records the last inspection of each stated scope. sha is a comparison point, not a fork rebase, license grant or claim of whole-repository coverage. candidate means a mechanism worth testing, not adoption. License is a discovery hint from GitHub metadata or the specified file. No third-party assets, prompts, scripts or runtimes were installed. The published names ibelick/baseline-ui and raphaelsalaja/to-spring-or-not-to-spring did not resolve as GitHub repositories; retain their prior survey notes, not invented pins.",
+    "evidence-owners-2026-12": "Extend test-driven-development rather than adding a second testing router. A missing-seam discovery baseline recovered with that owner. The ordinary debugging and handoff owners handled inferred code paths in the cases examined. Add separate factual research and analytical visualization triggers: release qualification and chart tasks were missed, and rounded deltas and derivative reports led to wrong outputs."
   },
   "consolidated": "2026-09-04",
   "upstreamRetrieval": "Upstream bytes are fetched on demand at the pinned SHA rather than vendored into this repo: https://raw.githubusercontent.com/<repo>/<sha>/<path>. Every upstream file records its sha256 here, so a drift check verifies the fetched bytes without trusting the network. A vendor-snapshot/ directory previously held these bytes; it was removed as bloat (1.2MB, 134 files) after verifying the fetched blobs are byte-identical to the snapshot and that vendor-snapshot/local duplicated content already in git history at f7b6fdf.",
@@ -2046,6 +2309,823 @@
     "verifiedOn": "2026-09-10 against Tickify skills-lock.json: 65/66 reproduced exactly, isolating one genuinely stale pin (find-skills).",
     "corpusIsUniform": "Every audacioustux/agents skill is installed in every consumer repo, without curating by host language or stack. Skills are read on demand and each self-scopes in its description, so an irrelevant one costs a lock row and some disk but nothing at runtime. A divergent corpus costs correctness: when the two consumer locks disagreed about which corpus names existed, the result was nine stale names that silently failed to install and masked further rot behind the installer's first-dead-path abort. Per-repo curation applies to third-party entries only — Tickify carries es-toolkit's guide and recommend because it depends on es-toolkit; TheGrid does not. Audited 2026-09-10: Tickify has zero .rs files and all 5 Rust skills; that is deliberate, not drift.",
     "nextjsGapAudited": "2026-09-10: Tickify runs Next 16.3.4 / React 19 and no installed skill covers either. Searched the registry; every Next.js skill offered is community-authored, none from Vercel, which is a different trust class from prisma/prisma or firecrawl/cli teaching their own products. Read the most-installed candidate (wshobson/agents@nextjs-app-router-patterns, 29.5K installs): it targets \"Next.js 14+\", is 3.6KB, and covers none of async params, use cache, or PPR. Tickify's own code already uses params: Promise<> with await params — the Next 15+ shape the skill predates — so installing it would teach patterns this codebase has moved past. Rejected. The gap is real and stays open; a Vercel-authored skill, or a corpus-owned one written against 16, would close it.",
-    "linkAudit": "2026-09-10: audited every relative markdown link across all installed skills in both consumers, prompted by finding dead monorepo links in prisma-8. Corpus result: zero dead links outside fenced blocks. Two classes of false positive a naive checker reports and must not 'fix': paths inside fenced blocks illustrating a hypothetical skill's own layout (FORMS.md, reference/finance.md in writing-skills — correct as written), and site-absolute paths copied from a vendor's docs, which are real defects since they resolve against the filesystem root when read from a skills directory. Remaining dead links live only in non-corpus skills: prisma-8 (12, upstream monorepo pointers, kept because none gates a procedure) and pci-secure-software (29, unmanaged local skill). Third false-positive class, found the same day: a paragraph-fusion heuristic (non-blank line ending in lowercase followed by a capitalised line) fired on three Input:/Output: pairs that sit inside fenced code blocks, where markdown does not reflow and adjacency is correct. Every markdown checker run over skill content must exclude fenced blocks and must be run against the pre-edit file before its output is attributed to a change — both controls were needed here, and each alone would have produced a wrong conclusion."
-  }
+    "linkAudit": "2026-09-10: audited every relative markdown link across all installed skills in both consumers, prompted by finding dead monorepo links in prisma-8. Corpus result: zero dead links outside fenced blocks. Two classes of false positive a naive checker reports and must not 'fix': paths inside fenced blocks illustrating a hypothetical skill's own layout (FORMS.md, reference/finance.md in writing-skills — correct as written), and site-absolute paths copied from a vendor's docs, which are real defects since they resolve against the filesystem root when read from a skills directory. Remaining dead links live only in non-corpus skills: prisma-8 (12, upstream monorepo pointers, kept because none gates a procedure) and pci-secure-software (29, unmanaged local skill). Third false-positive class, found the same day: a paragraph-fusion heuristic (non-blank line ending in lowercase followed by a capitalised line) fired on three Input:/Output: pairs that sit inside fenced code blocks, where markdown does not reflow and adjacency is correct. Every markdown checker run over skill content must exclude fenced blocks and must be run against the pre-edit file before its output is attributed to a change — both controls were needed here, and each alone would have produced a wrong conclusion.",
+    "deployment-2026-12": "Historical computedHash notes above concern a different installer and lock format. At vercel-labs/skills@97dc068369c333513f644050f39315cb745d73d4 src/lock/global.ts declares v3 skillFolderHash (Git tree ID) and src/skills/hash.ts describes local v2 computedHash. Stage a fresh pinned profile from local Git, not an in-place vendor install. Byte digests here do not substitute for either hash."
+  },
+  "reviews": {
+    "actionbook/rust-skills": {
+      "sha": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+      "examined": "2026-12-19",
+      "scope": "Rechecked README, metadata.json, .claude-plugin/{plugin,marketplace}.json, skills/{rust-router,coding-guidelines,m01-ownership}/SKILL.md and repository tree/license endpoints at pinned head.",
+      "disposition": "rejected",
+      "note": "Keep prior rejection. An MIT badge and MIT labels in metadata.json and plugin.json are evidence of intent, but no standalone license text was found in the pinned tree, GitHub reports license:null and the pinned license endpoint returns 404. Do not import plugin/router/hook content or treat metadata as a verified in-tree grant. No vendoring, text reuse or installation.",
+      "license": "unconfirmed"
+    },
+    "addyosmani/agent-skills": {
+      "sha": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "examined": "2026-12-19",
+      "scope": "Test-driven-development, persistence fixture, test-engineer and code-review-and-quality",
+      "disposition": "adapted",
+      "note": "Separate process death from caught failures, persisted state from caller outcomes in test-driven-development. Avoid fixed layer ratios and model mandates.",
+      "license": "MIT"
+    },
+    "affaan-m/ECC": {
+      "sha": "794513ac4b188d2bca645a9e44e258c89c8ba92e",
+      "examined": "2026-12-19",
+      "scope": "Canonical SKILL.md inventory; targeted agent-eval, test-collaboration, module-regression, change-impact, contract-first and verification/evaluation skills",
+      "disposition": "adapted",
+      "note": "September survey had no pin. Date proxy 882fbc018d1d47741bba7cf0adc7d546cfa34dc8 gives 291 to 329 entries: 39 added, 1 removed, 120 changed, 170 unchanged. Not a full-body audit. Use paired trials and independently checked evidence, not fixed quotas or runtime imports.",
+      "license": "MIT"
+    },
+    "agentskills/agentskills": {
+      "sha": "83021e2be457a9b6679148719c1f6074f0ad975e",
+      "examined": "2026-12-19",
+      "scope": "skills-ref/src/skills_ref/validator.py and public specification",
+      "disposition": "adapted",
+      "note": "Distinguish portable identifiers and tool-specific metadata in writing-skills. The local uses extension is not a standard resolver.",
+      "license": "Apache-2.0"
+    },
+    "anthropics/skills": {
+      "sha": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "examined": "2026-12-19",
+      "scope": "skills/skill-creator/SKILL.md and agents/{grader,analyzer}.md",
+      "disposition": "adapted",
+      "note": "Calibrate graders against false passes and false failures in testing-skills. No viewer, optimizer or run quotas.",
+      "license": "Apache-2.0 (skill-creator only)"
+    },
+    "apollographql/skills": {
+      "sha": "7bb6475737811c4e20d6cee177d582b091ad44e0",
+      "examined": "2026-12-19",
+      "scope": "Compared all 10 Rust paths in skills/rust-best-practices/: SKILL.md (1.1.2), references/chapter_01.md through chapter_09.md. Scope is that skill only.",
+      "disposition": "adapted",
+      "note": "Keep the corrected --all-features caveat and Arc<dyn Trait + Send + Sync> distinction where applicable. Resolve by explicit supported feature/platform sets, not a blanket check. Do not infer iteration mode from Copy, assume sum beats fold (std integer Sum uses fold), prescribe a universal byte/speed threshold, or say static dispatch needs object safety. Changes also touch fallibility and RequestValidationError, test organisation, typestate builder, module docs, non-exhaustive guidance, LazyLock/Arc and language comparisons. No duplicate skill, test naming policy or typestate recipe. New main -> Result<Config> requires Config: Termination and is not a generic recipe.",
+      "license": "MIT"
+    },
+    "ayghri/i-have-adhd": {
+      "sha": "658a9d0ff51e087300d864d8fa3569426337f997",
+      "examined": "2026-12-19",
+      "scope": "skills/i-have-adhd/SKILL.md",
+      "disposition": "irrelevant",
+      "note": "Reply brevity is a user preference, not an engineering workflow.",
+      "license": "MIT"
+    },
+    "blader/humanizer": {
+      "sha": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+      "examined": "2026-12-19",
+      "scope": "SKILL.md: source comparison; SKILL.md: existing non-interface prose",
+      "disposition": "adapted",
+      "note": "Preserve measurement windows and qualifiers even in a verbatim excerpt in writing-interface-copy. No genre-wide style rules. Treat voice samples as style, not facts; preserve stance, quotes and uncertain agency.",
+      "license": "MIT"
+    },
+    "bmad-code-org/BMAD-METHOD": {
+      "sha": "466d3822ba28eeff215d08a52500b2aa4df06cf3",
+      "examined": "2026-12-19",
+      "scope": "skills/method/bmad-code-review steps 02 and 03",
+      "disposition": "adapted",
+      "note": "Check findings before grouping them in requesting-code-review; keep provenance, unresolved claims and dissent. Existing receiving-code-review passed direct triage controls.",
+      "license": "MIT (root LICENSE)"
+    },
+    "brave/brave-search-skills": {
+      "sha": "f6ca7fe53fe841a68f70c6221b8f3056c46bfeaf",
+      "examined": "2026-12-19",
+      "scope": "skills/answers/SKILL.md, skills/images-search/SKILL.md, skills/llm-context/SKILL.md, skills/local-descriptions/SKILL.md, skills/local-place-search/SKILL.md, skills/local-pois/SKILL.md, skills/news-search/SKILL.md, skills/spellcheck/SKILL.md, skills/suggest/SKILL.md, skills/videos-search/SKILL.md, skills/web-search/SKILL.md",
+      "disposition": "adapted",
+      "note": "Keep all API surfaces external; use portable source and filter checks only. See researching-with-evidence.",
+      "license": "MIT"
+    },
+    "career-ops-hq/career-ops": {
+      "sha": "4d8349cd8561317ef22498d4eb7e64772850a389",
+      "examined": "2026-12-19",
+      "scope": ".agents/skills/career-ops/SKILL.md, docs/KEEPING_PORTALS_LIVE.md, docs/POSTING_GUARD.md, docs/SCAN_SUMMARY_TABLE.md, modes/_offer-verification.md, modes/scan.md (inspected at 1a23e4f00b7cc0f272249056912cc5dc9305e558; changed-path comparison through this revision: no change in scope)",
+      "disposition": "adapted",
+      "note": "Reject career-specific automation; distinguish authoritative state from a third-party listing. See researching-with-evidence.",
+      "license": "MIT"
+    },
+    "cathrynlavery/diagram-design": {
+      "sha": "ff5f21a83c6d9376c111024d0fa8f375c01627fd",
+      "examined": "2026-12-19",
+      "scope": "skills/diagram-design/SKILL.md v2.6; skills/diagram-design/references/{semantic-patterns,import-mermaid,type-data-flow,type-architecture-delta}.md (selected sections)",
+      "disposition": "covered",
+      "note": "Corroboration, not a separate rule or skill: preserve meaning and distinguish topology snapshots. Existing Mermaid skill owns inline fences, type and readability. Reject branded rendering, template/geometry budgets, approval gates, scripts, export formats and forced conversion.",
+      "license": "MIT"
+    },
+    "coreyhaines31/marketingskills": {
+      "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "examined": "2026-12-19",
+      "scope": "skills/copywriting and copy-editing; skills/customer-research including interviews-and-surveys; product-marketing, competitors (lines 1–95), seo-audit, cro including experiments, ab-testing and onboarding",
+      "disposition": "adapted",
+      "note": "Explain missing support outside the published copy. Omit mandatory brand files and editing ceremonies. Independent research, positioning, search and conversion methods. No tracking accounts or campaign automation.",
+      "license": "MIT"
+    },
+    "cursor/plugins": {
+      "sha": "37a77f767cd0a409a746e00bff005f6a9166d218",
+      "examined": "2026-12-19",
+      "scope": "91 vs 186 SKILL.md paths; two fork trees; selected pstack/skills including benchmark-checklist, principle-explain-the-number, correct, architect, interrogate, blast-radius, principle-test-behavior-not-implementation",
+      "disposition": "covered",
+      "note": "Both inherited trees unchanged. 49 other entry points changed and 95 added. Targeted checks only. Existing reviewer and verification skills address intent and consumer impact; causal benchmark control rejected an impossible attribution without new instructions.",
+      "license": "MIT (historical fork entries only; verify individual plugins)"
+    },
+    "DietrichGebert/ponytail": {
+      "sha": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "examined": "2026-12-19",
+      "scope": "skills/ponytail/SKILL.md",
+      "disposition": "covered",
+      "note": "A minimal correction includes affected callers. Avoid persistent modes and line-count optimization.",
+      "license": "MIT"
+    },
+    "EmbarkStudios/rust-ecosystem": {
+      "sha": "bc9f6c527108a8b79b74d44121aed574e7b5e526",
+      "examined": "2026-12-19",
+      "scope": "Default branch vs per-skill references",
+      "disposition": "unchanged",
+      "note": "No new commit relative to the recorded lint source.",
+      "license": "Apache-2.0"
+    },
+    "emilkowalski/skills": {
+      "sha": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "examined": "2026-12-19",
+      "scope": "skills/apple-design/SKILL.md and WWDC18 session 803",
+      "disposition": "adapted",
+      "note": "Adapt pickup and velocity continuity without transferring native constants or product styling.",
+      "license": "MIT"
+    },
+    "firecrawl/cli": {
+      "sha": "b48d9e732b1aa091081e725ec23643c1ff92c84a",
+      "examined": "2026-12-19",
+      "scope": "skills/firecrawl-agent/SKILL.md, skills/firecrawl-alexandria/SKILL.md, skills/firecrawl-developer-index/SKILL.md, skills/firecrawl-developer-index/references/official-documentation.md, skills/firecrawl-research-index/SKILL.md, skills/firecrawl-scrape/SKILL.md, skills/firecrawl-scrape/references/large-results.md, skills/firecrawl-search/SKILL.md, skills/firecrawl/SKILL.md, skills/firecrawl/rules/install.md",
+      "disposition": "adapted",
+      "note": "Independently authored release and result-scope checks in researching-with-evidence; no text, CLI, vendor prompts, API examples or index integrations imported.",
+      "license": "unconfirmed"
+    },
+    "garrytan/gstack": {
+      "sha": "a3bc7ef01d78d38871ce38a06f0d6a465d2b0a0d",
+      "examined": "2026-12-19",
+      "scope": "review/gate-integrity.md, blocker-gate and review entry point",
+      "disposition": "adapted",
+      "note": "In requesting-code-review follow changed gates through selection, assertion and failure propagation; distinguish lost protection from equivalent replacement.",
+      "license": "MIT"
+    },
+    "github/awesome-copilot": {
+      "sha": "ccf3a00b8ff9e1f885aa0b6d6599d04ec11d226b",
+      "examined": "2026-12-19",
+      "scope": "Repository metadata; prior refactor disposition",
+      "disposition": "covered",
+      "note": "Smell review belongs to reviewing-for-bloat. No full marketplace re-audit.",
+      "license": "MIT"
+    },
+    "google/elephant-goldfish-model": {
+      "sha": "15c1636b749f143a81c4b63d0b2ab32ef4ee7829",
+      "examined": "2026-12-19",
+      "scope": "egm-lite, egm-review changes and earlier reader-restatement audit",
+      "disposition": "adapted",
+      "note": "Separate task and final assessments in subagent-driven-development. Require a real fresh reviewer and mark missing inputs pending. No persona simulation or phase controller.",
+      "license": "Apache-2.0"
+    },
+    "google/styleguide": {
+      "sha": "c0dac57f2c52b7ddd228d5ffdf4040436f4d8880",
+      "examined": "2026-12-19",
+      "scope": "Default branch vs December rustguide.md check",
+      "disposition": "unchanged",
+      "note": "No subsequent commits. Preserve the earlier derivation references.",
+      "license": "CC-BY-3.0 (root LICENSE)"
+    },
+    "Graphify-Labs/graphify": {
+      "sha": "05849b4d4fca94a4cba8b70501346720246106ed",
+      "examined": "2026-12-19",
+      "scope": "docs/how-it-works.md, skills/graphify/SKILL.md, skills/graphify/references/extraction-spec.md, skills/graphify/references/query.md",
+      "disposition": "covered",
+      "note": "No installation, persisted graph or new codebase skill. No additional rule justified by the control cases.",
+      "license": "Apache-2.0"
+    },
+    "gsd-build/get-shit-done": {
+      "sha": "bdcaab2c752d9a33a1a1ca9acf3a3c81fb991815",
+      "examined": "2026-12-19",
+      "scope": "agents/gsd-codebase-mapper.md, agents/gsd-project-researcher.md, agents/gsd-research-synthesizer.md, docs/STATE-MD-LIFECYCLE.md, get-shit-done/workflows/map-codebase.md, get-shit-done/workflows/pause-work.md, get-shit-done/workflows/resume-project.md",
+      "disposition": "covered",
+      "note": "No orchestration, .planning state, commits, trust rankings or changes to dispatch/handoff. No additional rule justified by the control cases.",
+      "license": "MIT"
+    },
+    "headroomlabs-ai/headroom": {
+      "sha": "af6d75592d3ebf090f50c09d621efabb9b0f5ff0",
+      "examined": "2026-12-19",
+      "scope": "docs/content/docs/ccr.mdx, docs/content/docs/context-management.mdx, docs/content/docs/memory.mdx, headroom/cache/compression_cache.py, headroom/ccr/marker_resolution.py, skills/headroom/SKILL.md, wiki/ccr.md, wiki/memory.md",
+      "disposition": "covered",
+      "note": "No compression, retrieval or memory layer; account for missing originals and supersession. No additional rule justified by the control cases.",
+      "license": "Apache-2.0"
+    },
+    "heygen-com/hyperframes": {
+      "sha": "0191c153aaab6cdffe7fed16f733fa6826879488",
+      "examined": "2026-12-19",
+      "scope": "skills/hyperframes/references/review.md (inspected at 0637709ee4c732022679be1b4e98582221dac3db; changed-path comparison through this revision: no change in scope)",
+      "disposition": "covered",
+      "note": "Check consequential intermediate states, not just endpoints. No media runtime. Existing behavior review and interruption checks cover the engineering use, not video production.",
+      "license": "Apache-2.0"
+    },
+    "hugohe3/ppt-master": {
+      "sha": "76eee170649692a55dba5eea6c172a8cedca9483",
+      "examined": "2026-12-19",
+      "scope": "skills/ppt-master/workflows/edit-native-pptx.md",
+      "disposition": "irrelevant",
+      "note": "Native presentation preservation is a separate artifact domain.",
+      "license": "MIT"
+    },
+    "Illyism/seo-skills": {
+      "sha": "2a9cbc690e88c286841500484602b854fc593de1",
+      "examined": "2026-12-19",
+      "scope": "seo/domain-migration (lines 1–300), internal-linking, google-search-console and proof-kb",
+      "disposition": "adapted",
+      "note": "Adopt URL inventory, controls and claim tracing. Reject ranking promises, proof quotas and vendor integrations.",
+      "license": "MIT"
+    },
+    "jakubkrehel/oklch-skill": {
+      "sha": "50eae510b2f7dfd112d549a6159ba3bfbb038c37",
+      "examined": "2026-12-19",
+      "scope": "skills/oklch-skill/{SKILL,accessibility-contrast,gamut-and-tailwind}.md",
+      "disposition": "adapted",
+      "note": "Reject blanket conversion, polarity shortcuts, APCA as conformance and pixel/point confusion. Existing token stack retained. CSS Color 4 and WCAG control: unguarded supported P3 is mapped, guarded nonmatches do not apply, parser support is different. Use the actual WCAG ratio, not a lightness cutoff.",
+      "license": "MIT"
+    },
+    "jakubkrehel/skills": {
+      "sha": "2c72762dbc0c87b787ee4ec3e8c9de2579e57c5a",
+      "examined": "2026-12-19",
+      "scope": "GitHub compare f8457b0...2c72762: one commit, .claude-plugin/plugin.json and only skills/{state-machine/switcher,variant/picker}.md styling (1.26.1 → 1.26.2); Broader compare from historic owned color/typography pin 267330e; read current skills/better-motion/{transitions,performance,layout-animation,enter-exit}.md, better-accessibility/{motion-and-zoom,screen-readers}.md, better-colors/{contrast,color-formats}.md, state-machine/SKILL.md, viewport-audit/{checks,no-browser}.md, better-layout/spacing-and-adaptivity.md, better-typography/details-and-accessibility.md, better-ui/surfaces.md (targeted)",
+      "disposition": "adapted",
+      "note": "No extraction from picker styling or the rejected orchestration/workbench. Reconcile current technical guidance with standards at animating-interface-motion (class retarget, controlled reversal, scoped theme timing, timeline support), building-accessible-interfaces (no dependency on end events), and building-color-systems (point threshold and gamut). Do not import the global transition reset, vendor recipes, numeric timing choices or selector scaffolds.",
+      "license": "MIT"
+    },
+    "JuliusBrussee/caveman": {
+      "sha": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "examined": "2026-12-19",
+      "scope": "skills/caveman-review/SKILL.md",
+      "disposition": "covered",
+      "note": "The reviewer template already names the location, issue, consequence and correction. No permanent terse mode.",
+      "license": "Apache-2.0"
+    },
+    "KnowifyLab/Understand-Anything": {
+      "sha": "a8e7295a024648a918c4b6da1e3baed26c7d1a77",
+      "examined": "2026-12-19",
+      "scope": "understand-anything-plugin/agents/assemble-reviewer.md, understand-anything-plugin/agents/file-analyzer.md, understand-anything-plugin/agents/graph-reviewer.md, understand-anything-plugin/agents/project-scanner.md, understand-anything-plugin/skills/graph-retrieval.md, understand-anything-plugin/skills/understand-diff/SKILL.md, understand-anything-plugin/skills/understand-explain/SKILL.md, understand-anything-plugin/skills/understand-onboard/SKILL.md, understand-anything-plugin/skills/understand/SKILL.md",
+      "disposition": "covered",
+      "note": "No graph infrastructure or separate orientation workflow demonstrated. No additional rule justified by the control cases.",
+      "license": "MIT"
+    },
+    "Leonxlnx/taste-skill": {
+      "sha": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+      "examined": "2026-12-19",
+      "scope": "CHANGELOG.md 2.6.0; skills/taste-skill/{subskills/{operations,data-picture}/SKILL.md,scripts/rates.mjs,scripts/lib/{rates-model,rates-view}.mjs,references/diagrams.md}; tests/rates.mjs",
+      "disposition": "adapted",
+      "note": "Adopt the analytics decisions in original guidance at visualizing-data: comparable selections, recomputation from additive counts, no base vs zero, unrounded point deltas and meaningful subprecision changes. Direct inspection at pin, not an exhaustive diff: GitHub compare was capped at 300 files. Reject CLI/assets, preset styles, fixed sizes, shuffling, and dashboard aesthetics. Prior rejection of its styling remains in force.",
+      "license": "MIT"
+    },
+    "mattpocock/skills": {
+      "sha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "examined": "2026-12-19",
+      "scope": "skills/engineering/tdd including tests and mocking, December wayfinder and handoff pass; skills/productivity/grill-me and grilling",
+      "disposition": "adapted",
+      "note": "State what a public seam misses and ground doubles in independent evidence in test-driven-development. No duplicate router or mandatory document shape. Adapted independent decision rounds for opt-in interviews only.",
+      "license": "MIT"
+    },
+    "microsoft/rust-guidelines": {
+      "sha": "28f83063c12243ff21247bf19f7d746328b5c293",
+      "examined": "2026-12-19",
+      "scope": "Compared all 21 paths (3 commits) incl 18 src/guidelines files; removed src/agents/all.{txt,meta}, scripts/agents_summary.sh changed. Use canonical guidelines, not generated bundles.",
+      "disposition": "adapted",
+      "note": "Retain select principles. M-PANIC-MESSAGE makes expect(reason) explicit; already covered with std’s obvious-invariant exception. M-FFI-TRANSLATES now uses unsafe(no_mangle) and explicit blocks; audit the actual pointer, ABI and name preconditions independently. Removing an example unsafe_op_in_unsafe_fn warning in M-STATIC-VERIFICATION does not turn the 2024 lint into a hard error or supersede our policy. M-IMPL-IO now points to M-MOCKABLE-SYSCALLS for runtime dispatch. Keep that pattern optional: additive fixtures, not invariant-breaking test APIs. M-MODULE-DOCS, M-PANIC-ON-BUG, M-YIELD-POINTS, M-FAST-HASHER, M-LOG-OVERHEAD and UX/DI, macro, magic and checklist edits mainly fix references, examples or syntax. No project-wide runtime, hashing, or yield rule imported.",
+      "license": "MIT"
+    },
+    "mohitmishra786/low-level-dev-skills": {
+      "sha": "92ded2dd7e5bd291ad798571dfca5b226b229a2c",
+      "examined": "2026-12-19",
+      "scope": "Compared untruncated trees at both pins: 24 Rust-path Markdown files, 21 changed/added. Read per-blob deltas in skills/rust/ and embedded/embedded-rust, kernel-dev/rust-for-linux; observability/ebpf-rust, rust-ffi/references/bindgen-cbindgen.md and rustc-basics/references/rustflags-profiles.md unchanged.",
+      "disposition": "adapted",
+      "note": "Use Cargo-workflows edition/resolver and feature/target insights and rust-ffi + rust-unsafe/references/unsafe-patterns single-allocation and address-bound corrections, subject to the official docs. Reject “unsafe fn body no longer an unsafe context” as a hard language change: unsafe_op_in_unsafe_fn warns by default. Resolver 3 prefers compatible dependencies, does not enforce MSRV. --all-targets is not cross-platform; all features can be invalid. No generic tool-version pins. rust-cross WASIp1/p2 update legitimate but platform-specific; Rust-for-Linux, embedded and no_std are specialized. Remaining async/build/debug/profiling/security/sanitizer and rustc basics changes mostly formatting, link or navigation; no adoption of a router, specialized platform workflows or duplicate tools.",
+      "license": "MIT"
+    },
+    "morluto/rea": {
+      "sha": "f04e7ca99bbaf2ca4d127c9b2c1a9c5b189ae7bd",
+      "examined": "2026-12-19",
+      "scope": "Public README description only (inspected at f7ea9072c0d897e8d6928860c9a7921fa66ead7f; changed-path comparison through this revision: no change in scope)",
+      "disposition": "irrelevant",
+      "note": "Separate product domain; no implementation or technique review.",
+      "license": "MIT"
+    },
+    "multica-ai/andrej-karpathy-skills": {
+      "sha": "2c606141936f1eeef17fa3043a72095b4765b9c2",
+      "examined": "2026-12-19",
+      "scope": "CLAUDE.md",
+      "disposition": "covered",
+      "note": "Scope changes to the task, retaining necessary consequences. No wholesale project instruction injection.",
+      "license": "unconfirmed"
+    },
+    "mvanhorn/last30days-skill": {
+      "sha": "1a95be489021e0ec9bfc9f25320353d63e8eacff",
+      "examined": "2026-12-19",
+      "scope": "docs/how-search-works.md, docs/search-quality-eval.md, skills/last30days/SKILL.md",
+      "disposition": "adapted",
+      "note": "Keep collector, setup, dashboards and mandatory presentation out; portable reporting rules only. See researching-with-evidence.",
+      "license": "MIT"
+    },
+    "nextlevelbuilder/ui-ux-pro-max-skill": {
+      "sha": "8e8e3f93225267bf1e3fc11809c111a8e289f943",
+      "examined": "2026-12-19",
+      "scope": "src/ui-ux-pro-max/data/charts.csv (25 chart entries: purpose, unsuitable uses, accessibility risks and fallbacks)",
+      "disposition": "adapted",
+      "note": "Keep question-driven marks and non-hover data equivalents in visualizing-data, corroborated by ONS and WAI. No CSV, chart-type quotas, volume cutoffs, color recipes, implementation vendor, or keyboard template per datum.",
+      "license": "MIT"
+    },
+    "nnethercote/perf-book": {
+      "sha": "bc7cb0d1bca9561dda9effd0f3d86112eab3e948",
+      "examined": "2026-12-19",
+      "scope": "Default branch vs per-skill references",
+      "disposition": "unchanged",
+      "note": "No new commit; retain existing performance guidance.",
+      "license": "Apache-2.0"
+    },
+    "obra/superpowers": {
+      "sha": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "examined": "2026-12-19",
+      "scope": "writing-skills, requesting-code-review, test-driven-development and December workflow pass",
+      "disposition": "adapted",
+      "note": "Keep isolated review and shipped controls. Distinguish testing a reference from enforcing a discipline, and make interpreter choice explicit in writing-skills.",
+      "license": "MIT"
+    },
+    "OpenMontageInc/OpenMontage": {
+      "sha": "4daa0566053be270ee6109dee0b0c940bcce7301",
+      "examined": "2026-12-19",
+      "scope": "skills/meta/reviewer.md, skill-creator.md",
+      "disposition": "covered",
+      "note": "Look for silent substitution of a fallback for promised behavior. Do not import media workflows or ratings. Existing behavior review and interruption checks cover the engineering use, not video production.",
+      "license": "AGPL-3.0"
+    },
+    "Panniantong/Agent-Reach": {
+      "sha": "3bf3f00078d32d023b3ee150906e7cd006312e8a",
+      "examined": "2026-12-19",
+      "scope": "agent_reach/skill/SKILL.md, agent_reach/skill/references/capabilities.md, docs/troubleshooting.md",
+      "disposition": "adapted",
+      "note": "Keep platform/setup integration out; distinguish access to each requested source component in research answers. See researching-with-evidence.",
+      "license": "MIT"
+    },
+    "pbakaus/impeccable": {
+      "sha": "46fe6de8d5e75961bf8c950f2b6126ca9044c7a6",
+      "examined": "2026-12-19",
+      "scope": "skill/reference/onboard.md (not a new SHA; focused review beyond earlier animate/harden/adapt/critique)",
+      "disposition": "adapted",
+      "note": "Keep successful empty states distinct in improving-web-performance, the existing feedback/recovery owner. Do not infer first use from no rows or no dismissal. No onboarding skill, default tour, decoration, marketing funnel, localStorage contract or copy changes.",
+      "license": "Apache-2.0"
+    },
+    "prisma/prisma": {
+      "sha": "abc90cb7e82095c98a0d5c6d52db60b5b55cf0a0",
+      "examined": "2026-12-19",
+      "scope": "Repository metadata; existing prisma-8 disposition",
+      "disposition": "irrelevant",
+      "note": "Vendor API. Repository now resolves to prisma/orm. No body re-audit.",
+      "license": "Apache-2.0",
+      "canonical": "prisma/orm"
+    },
+    "prisma/prisma-next": {
+      "sha": "55458c441d2cf452028c22eed21370447720840a",
+      "examined": "2026-12-19",
+      "scope": "Repository metadata; both retired records",
+      "disposition": "irrelevant",
+      "note": "Superseded vendor material. No body re-audit.",
+      "license": "Apache-2.0"
+    },
+    "remotion-dev/skills": {
+      "sha": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
+      "examined": "2026-12-19",
+      "scope": "skills/remotion-best-practices/SKILL.md and reference tree",
+      "disposition": "candidate",
+      "note": "Consult vendor guidance on demand. No recurring video workflow established; no installation or copied content.",
+      "license": "No repository license identified; reference only"
+    },
+    "Rust-Coding-Guidelines/rust-coding-guidelines-zh": {
+      "sha": "6b3fc48b285b4f87696634a3e18572d010b30fd4",
+      "examined": "2026-12-19",
+      "scope": "Default branch vs per-skill references",
+      "disposition": "unchanged",
+      "note": "No new commit relative to the recorded Rust source.",
+      "license": "MIT"
+    },
+    "rust-lang/api-guidelines": {
+      "sha": "97a0969cb07fe4cabb0eed8a56234053f47d83dc",
+      "examined": "2026-12-19",
+      "scope": "Default branch vs per-skill references",
+      "disposition": "unchanged",
+      "note": "No new commit; retain existing API guidance.",
+      "license": "Apache-2.0"
+    },
+    "rustfoundation/safety-critical-rust-coding-guidelines": {
+      "sha": "e88b43a124bf2389c7fa48c6b6c68e7b81d9ae12",
+      "examined": "2026-12-19",
+      "scope": "Canonical repository after redirect. Compared 5 paths (4 commits): src/coding-guidelines/expressions/gui_dCquvqE1csI3.rst, src/appendices/standards-matrices/{cert-c-2016-mapping,index,misra-cpp-2023-mapping}.rst and src/spec.lock (FLS b26f6f6a0b05 → bca860e8dab5).",
+      "disposition": "adapted",
+      "note": "Adopt the integer risk, not their example. Only the expression example’s names changed to i32::MIN/MAX. Its hand-rolled multiply check still evaluates MIN / -1 for a = -1, b = 7, panicking even though -7 is representable. Use checked arithmetic; explicitly distinguish signed division/remainder from ordinary overflow. MISRA C++ 2023 mapping (including applicability of 25.5.1–3), index, CERT anchor and spec refresh are not new normative Rust rules or a compliance guarantee.",
+      "license": "Mixed (Apache-2.0, CC-BY-4.0, MIT); verify file",
+      "canonical": "Safety-Critical-Rust-Consortium/safety-critical-rust-coding-guidelines"
+    },
+    "ruvnet/ruflo": {
+      "sha": "9c032d260830b225d9c75e995d664b1a8cdfe625",
+      "examined": "2026-12-19",
+      "scope": ".agents/skills/{verification-quality,claims}; verification/README.md; scripts/audit-tool-descriptions.mjs; plugins: adr-verify, harness-bench, harness-drift-from-history, coordinate-team-work",
+      "disposition": "adapted",
+      "note": "Adapt register reconciliation, fixed routing cases and per-case regressions. No runtime dependency, automatic rollback, opaque scores or marker-based proof.",
+      "license": "MIT"
+    },
+    "sethdford/claude-skills": {
+      "sha": "00bd9265f5a36aaaf3d50ef50efab477f50a3af3",
+      "examined": "2026-12-19",
+      "scope": "HEAD metadata only vs September registry survey",
+      "disposition": "rejected",
+      "note": "Latest commit predates prior survey. Keep the earlier exclusion; prior survey did not pin a SHA.",
+      "license": "MIT"
+    },
+    "Spielewoy/autoprompt-skill": {
+      "sha": "fe1ded6bd7438c351a976491d270db696e915434",
+      "examined": "2026-12-19",
+      "scope": "Changed paths from b6516cf52a7891d797621fdd2a8ca0311e1ae0a9",
+      "disposition": "unchanged",
+      "note": "Two commits; no change to routes.json. Keep the prior routing decision; no generated packages.",
+      "license": "MIT"
+    },
+    "thedotmack/claude-mem": {
+      "sha": "a6763b7aa35fe9b75a2d0f86d409ff1cb826d294",
+      "examined": "2026-12-19",
+      "scope": "docs/native-memory-bridge.md, plugin/skills/handoff/SKILL.md, plugin/skills/knowledge-agent/SKILL.md, plugin/skills/learn-codebase/SKILL.md, plugin/skills/mem-search/SKILL.md, plugin/skills/smart-explore/SKILL.md (inspected at aa4fc5aafb12ef282f395bb8a52c70c7f2392cd1; changed-path comparison through this revision: no change in scope)",
+      "disposition": "covered",
+      "note": "No memory tool/storage or handoff skill edits; check summaries against their actual basis. No additional rule justified by the control cases.",
+      "license": "Apache-2.0"
+    },
+    "toss/es-toolkit": {
+      "sha": "84ae12b596ffd2460eddc4f9691fa4cb44d886e2",
+      "examined": "2026-12-19",
+      "scope": "Repository metadata; existing guide and recommend dispositions",
+      "disposition": "irrelevant",
+      "note": "Vendor API, no new adoption. No body re-audit.",
+      "license": "MIT"
+    },
+    "tt-a1i/archify": {
+      "sha": "7b8bf79125ce839b775cb5d538976f041ebaa3e2",
+      "examined": "2026-12-19",
+      "scope": "archify/SKILL.md 3.4; archify/references/repository-authoring.md (investigation, obligations and edge evidence) (inspected at 1330e73a2bb94e3255491f2e0320873558ba6289; changed-path comparison through this revision: no change in scope)",
+      "disposition": "adapted",
+      "note": "Keep evidence at each relationship in diagramming-with-mermaid. Distinguish import graph, conditional runtime path, unmatched consumer and unsupported outcomes. No Archify CLI, extra files, JSON schema, browser/export workflow, mandatory citation counts or offer prompts.",
+      "license": "Apache-2.0"
+    },
+    "upstash/context7": {
+      "sha": "c06841ef69327d3007203e249266ce7597d96f79",
+      "examined": "2026-12-19",
+      "scope": "skills/context7-cli/SKILL.md, skills/context7-cli/references/docs.md, skills/context7-cli/references/setup.md, skills/context7-mcp/SKILL.md, skills/find-docs/SKILL.md",
+      "disposition": "adapted",
+      "note": "Keep vendor CLI/MCP/docs external; target version can differ from resolved material. See researching-with-evidence.",
+      "license": "MIT"
+    },
+    "vercel-labs/skills": {
+      "sha": "97dc068369c333513f644050f39315cb745d73d4",
+      "examined": "2026-12-19",
+      "scope": "src/lock/global.ts, src/skills/hash.ts, src/agents/installer.ts",
+      "disposition": "adapted",
+      "note": "Stage a new profile with v3 Git tree IDs. Do not clean an existing installation or confuse local v2 content hashes with Git tree IDs.",
+      "license": "MIT"
+    },
+    "vercel-labs/web-interface-guidelines": {
+      "sha": "434b7f91364665f2f733b310ec54809bf8f37937",
+      "examined": "2026-12-19",
+      "scope": "command.md: forms, accessibility, keyboard/nav, media, motion, performance, scrolling and theme",
+      "disposition": "adapted",
+      "note": "Guidelines reviewed against WCAG and MDN; existing owners already cover most. Honor interruption and allow an instant reduced-motion state; do not import blanket key handlers, blanket preloads/list cutoff, high-level report format, URL sync for all state or page-wide overscroll suppression. SC 2.2.2 pressure controls were correct even before editing; no extra pause policy copied.",
+      "license": "MIT"
+    }
+  },
+  "livingDocuments": [
+    {
+      "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html",
+      "examined": "2026-12-19",
+      "finding": "Awaited unwraps promises; ReturnType alone does not."
+    },
+    {
+      "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html",
+      "examined": "2026-12-19",
+      "finding": "Validate a value against a type without replacing the inferred result."
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch",
+      "examined": "2026-12-19",
+      "finding": "HTTP failure can still resolve the promise; check status separately."
+    },
+    {
+      "url": "https://builder.aws.com/content/3Ev0BENTyBr0XxzRk5FDZzgNYos/making-retries-safe-with-idempotent-apis",
+      "examined": "2026-12-19",
+      "finding": "Caller-scoped request identity, not payload resemblance; distinguish intent and retries."
+    },
+    {
+      "url": "https://docs.tigerbeetle.com/coding/reliable-transaction-submission/",
+      "examined": "2026-12-19",
+      "finding": "Persist and reuse the same transfer identifier on resubmission."
+    },
+    {
+      "url": "https://docs.pact.io/getting_started/how_pact_works",
+      "examined": "2026-12-19",
+      "finding": "Consumer interactions require provider verification, not just a generated type."
+    },
+    {
+      "url": "https://lawsofux.com/",
+      "examined": "2026-12-19",
+      "finding": "Jakob’s Law supports familiar interactions; descriptive principles are not acceptance thresholds."
+    },
+    {
+      "url": "https://www.raphaelsalaja.com/library/when-to-use-a-spring",
+      "examined": "2026-12-19",
+      "finding": "Release velocity is relevant to interruptions. Suggested spring timings are examples only."
+    },
+    {
+      "url": "https://agentskills.io/specification",
+      "examined": "2026-12-19",
+      "finding": "Identifier and length constraints; trigger-first language is a local convention."
+    },
+    {
+      "url": "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices",
+      "examined": "2026-12-19",
+      "finding": "Concise descriptions and supporting references; no mandatory external evaluator."
+    },
+    {
+      "url": "https://jakub.kr/work/clip-path-buttons",
+      "examined": "2026-12-19",
+      "finding": "The available article describes a hold effect. Do not infer implementation details from the description."
+    },
+    {
+      "url": "https://docs.pact.io/consumer/contract_tests_not_functional_tests",
+      "examined": "2026-12-19",
+      "finding": "Contract examples verify messages, not the provider’s durable effects."
+    },
+    {
+      "url": "https://www.postgresql.org/docs/19/functions-info.html#FUNCTIONS-INFO-SESSION-TABLE",
+      "examined": "2026-12-19",
+      "finding": "In PostgreSQL a blocked transaction is not established by simultaneous client starts. Distinguish blockers from waiting behind others."
+    },
+    {
+      "url": "https://www.prisma.io/docs/orm/fundamentals/transactions",
+      "examined": "2026-12-19",
+      "finding": "One connection may see its own uncommitted writes. Observe persistence independently."
+    },
+    {
+      "url": "https://www.sqlite.org/atomiccommit.html",
+      "examined": "2026-12-19",
+      "finding": "A rollback on a caught exception does not establish recovery on process death."
+    },
+    {
+      "url": "https://docs.python.org/3/library/os.html#os._exit",
+      "examined": "2026-12-19",
+      "finding": "An abrupt exit may bypass normal cleanup; test it separately from a handled exception."
+    },
+    {
+      "url": "https://abseil.io/resources/swe-book/html/ch13.html",
+      "examined": "2026-12-19",
+      "finding": "An interaction can be the contract; avoid pinning incidental internal calls."
+    },
+    {
+      "url": "https://doc.rust-lang.org/nomicon/ffi.html",
+      "examined": "2026-12-19",
+      "finding": "FFI boundary reference, not evidence of safety for any particular call."
+    },
+    {
+      "url": "https://doc.rust-lang.org/std/panic/fn.catch_unwind.html",
+      "examined": "2026-12-19",
+      "finding": "Rust 1.100.1: catch_unwind does not catch aborting panics."
+    },
+    {
+      "url": "https://doc.rust-lang.org/std/sync/struct.Mutex.html",
+      "examined": "2026-12-19",
+      "finding": "Mutex poisoning is advisory, not a safety invariant."
+    },
+    {
+      "url": "https://ryhl.io/blog/async-what-is-blocking/",
+      "examined": "2026-12-19",
+      "finding": "Blocking in a task can stall the executor."
+    },
+    {
+      "url": "https://docs.rs/tokio/latest/tokio/task/fn.yield_now.html",
+      "examined": "2026-12-19",
+      "finding": "Tokio 1.54.2: yielding does not guarantee that another task will run first."
+    },
+    {
+      "url": "https://rust-analyzer.github.io/book/contributing/style.html",
+      "examined": "2026-12-19",
+      "finding": "Project-specific conventions do not establish universal style."
+    },
+    {
+      "url": "https://doc.rust-lang.org/std/io/struct.Error.html",
+      "examined": "2026-12-19",
+      "finding": "Custom I/O errors can preserve the underlying cause."
+    },
+    {
+      "url": "https://doc.rust-lang.org/std/io/enum.ErrorKind.html",
+      "examined": "2026-12-19",
+      "finding": "Avoid assuming a closed list of I/O categories."
+    },
+    {
+      "url": "https://burntsushi.net/unwrap/",
+      "examined": "2026-12-19",
+      "finding": "Distinguish invariant failures from errors the caller should handle."
+    },
+    {
+      "url": "https://matklad.github.io/2020/10/15/study-of-std-io-error.html",
+      "examined": "2026-12-19",
+      "finding": "Preserve the context needed to diagnose a failed I/O operation."
+    },
+    {
+      "url": "https://doc.rust-lang.org/cargo/reference/features.html",
+      "examined": "2026-12-19",
+      "finding": "Cargo features should normally be additive."
+    },
+    {
+      "url": "https://doc.rust-lang.org/reference/attributes/diagnostics.html",
+      "examined": "2026-12-19",
+      "finding": "An unfulfilled expect is itself linted."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/clippy/lints.html",
+      "examined": "2026-12-19",
+      "finding": "Clippy pedantic is an opt-in group, not a correctness baseline."
+    },
+    {
+      "url": "https://doc.rust-lang.org/cargo/reference/manifest.html#the-lints-section",
+      "examined": "2026-12-19",
+      "finding": "Cargo manifest lint levels are package policy."
+    },
+    {
+      "url": "https://agentskills.io/skill-creation/evaluating-skills",
+      "examined": "2026-12-19",
+      "finding": "Use task examples and observable checks, not self-reported compliance."
+    },
+    {
+      "url": "https://agentskills.io/skill-creation/optimizing-descriptions",
+      "examined": "2026-12-19",
+      "finding": "Test activation against neighboring requests separately from task output."
+    },
+    {
+      "url": "https://agentskills.io/skill-creation/using-scripts",
+      "examined": "2026-12-19",
+      "finding": "Show how to invoke a bundled script rather than relying on an implicit executable path."
+    },
+    {
+      "url": "https://docs.firecrawl.dev/features/developer",
+      "examined": "2026-12-19",
+      "finding": "A search can locate a developer discussion without establishing release inclusion."
+    },
+    {
+      "url": "https://docs.firecrawl.dev/api-reference/endpoint/research-search-papers",
+      "examined": "2026-12-19",
+      "finding": "A ranked search is not an exhaustive census."
+    },
+    {
+      "url": "https://api-dashboard.search.brave.com/documentation/services/llm-context/index.html.md",
+      "examined": "2026-12-19",
+      "finding": "Check filter semantics and the time field returned."
+    },
+    {
+      "url": "https://context7.com/docs/search-api",
+      "examined": "2026-12-19",
+      "finding": "Check the resolved version, not just the requested version."
+    },
+    {
+      "url": "https://docs.github.com/en/rest/search/search#timeouts-and-incomplete-results",
+      "examined": "2026-12-19",
+      "finding": "Search can return incomplete results on timeout."
+    },
+    {
+      "url": "https://docs.headroomlabs.ai/docs/ccr",
+      "examined": "2026-12-19",
+      "finding": "A compressed reference does not guarantee access to its original."
+    },
+    {
+      "url": "https://service-manual.ons.gov.uk/data-visualisation/guidance/axes-and-gridlines",
+      "examined": "2026-12-19",
+      "finding": "Magnitude comparisons need a consistent reference."
+    },
+    {
+      "url": "https://mermaid.js.org/syntax/flowchart.html",
+      "examined": "2026-12-19",
+      "finding": "Use edge direction and labels consistently."
+    },
+    {
+      "url": "https://www.w3.org/TR/css-transitions-1/#starting",
+      "examined": "2026-12-19",
+      "finding": "A transition may be interrupted or never start."
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Element/transitionend_event",
+      "examined": "2026-12-19",
+      "finding": "Transition completion is not guaranteed on cancellation."
+    },
+    {
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html",
+      "examined": "2026-12-19",
+      "finding": "Announce meaningful status changes; the status role does not determine the cause of emptiness."
+    },
+    {
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html#dfn-large-scale",
+      "examined": "2026-12-19",
+      "finding": "14pt is exactly 56/3 CSS px. 18.6px bold does not meet that cutoff. Do not round before comparing."
+    },
+    {
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html",
+      "examined": "2026-12-19",
+      "finding": "The essential presentation exception includes legally required presentation."
+    },
+    {
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html",
+      "examined": "2026-12-19",
+      "finding": "AA requires 3:1 for necessary graphics and control cues, not decorations."
+    },
+    {
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+      "examined": "2026-12-19",
+      "finding": "Inactive component text and logotypes are exempt."
+    },
+    {
+      "url": "https://service-manual.ons.gov.uk/content/numbers/percentages",
+      "examined": "2026-12-19",
+      "finding": "Distinguish percent change from a percentage-point difference."
+    },
+    {
+      "url": "https://www.ons.gov.uk/aboutus/transparencyandgovernance/freedomofinformationfoi/roundingofinflationfigures",
+      "examined": "2026-12-19",
+      "finding": "Compute differences before presentation rounding."
+    },
+    {
+      "url": "https://www.w3.org/WAI/tutorials/images/complex/",
+      "examined": "2026-12-19",
+      "finding": "Make the underlying comparisons available without the graphic."
+    },
+    {
+      "url": "https://ui-skills.com/skills/registry.txt",
+      "examined": "2026-12-19",
+      "finding": "Screened 903 entries by slug and description for chart, diagram, motion, accessibility and empty-state guidance, not 903 body reviews. Selected bodies: flornkm/skills@ba52b2f3b47051ddc4e2d76352ff51ccd532276d skills/charts/SKILL.md: avoid fake gaps and invented extremes, not its React kit or absolute defaults.; Jakubantalik/transitions.dev@cb28b017e304859116f47d4758e429fe27b69ba7 skills/transitions-dev/SKILL.md: sample of the recipe routing, no library redistribution.; humanlayer/skills@4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329 plugins/show-me/skills/show-me/SKILL.md: format selection overlaps existing owners.; larashero3-dotcom/lieflat-charts@4b4e75bde11cbef44263de769f3705db54bbb277 SKILL.md: locked chart templates and commercial terms, excluded."
+    },
+    {
+      "url": "https://www.w3.org/TR/css-color-4/",
+      "examined": "2026-12-19",
+      "finding": "Supported out-of-gamut colors may be gamut-mapped; unsupported syntax and unmatched conditions are distinct."
+    },
+    {
+      "url": "https://service-manual.ons.gov.uk/data-visualisation/guidance/interactive-charts-and-animations",
+      "examined": "2026-12-19",
+      "finding": "Interactive charts must not depend on hover as the only way to obtain values."
+    },
+    {
+      "url": "https://github.com/EmbarkStudios/cargo-deny/blob/0.21.0/CHANGELOG.md#added",
+      "examined": "2026-12-19",
+      "finding": "cargo-deny 0.21 introduced dated ignores; do not transfer this syntax to earlier builds."
+    },
+    {
+      "url": "https://doc.rust-lang.org/1.100.1/std/ptr/index.html",
+      "examined": "2026-12-19",
+      "finding": "Check pointer validity at each operation; a cast does not establish it."
+    },
+    {
+      "url": "https://doc.rust-lang.org/reference/expressions/operator-expr.html#overflow",
+      "examined": "2026-12-19",
+      "finding": "Signed MIN divided by -1 is exceptional even with overflow checks off."
+    },
+    {
+      "url": "https://doc.rust-lang.org/cargo/reference/features.html#feature-unification",
+      "examined": "2026-12-19",
+      "finding": "Unification can enable features together. Verify supported combinations, not just all features."
+    },
+    {
+      "url": "https://doc.rust-lang.org/cargo/reference/config.html#buildwarnings",
+      "examined": "2026-12-19",
+      "finding": "Separate Cargo build.warnings from rustc and Clippy lint configuration."
+    },
+    {
+      "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html#guarantees",
+      "examined": "2026-12-19",
+      "finding": "Do not assume a particular Vec growth factor."
+    },
+    {
+      "url": "https://doc.rust-lang.org/cargo/reference/profiles.html#debug",
+      "examined": "2026-12-19",
+      "finding": "Distinguish debuginfo levels when comparing build profiles."
+    },
+    {
+      "url": "https://github.com/EmbarkStudios/cargo-deny/releases/tag/0.22.0",
+      "examined": "2026-12-19",
+      "finding": "cargo-deny 0.22 changed default unmaintained scope."
+    },
+    {
+      "url": "https://docs.rs/cargo-deny/0.22.3/src/cargo_deny/advisories/cfg.rs.html",
+      "examined": "2026-12-19",
+      "finding": "Check expiry format against the locked version."
+    },
+    {
+      "url": "https://github.com/RustSec/rustsec/blob/cargo-audit/v0.23.0/cargo-audit/src/config.rs#L88-L96",
+      "examined": "2026-12-19",
+      "finding": "cargo-audit 0.23.0 accepts ID exceptions, not timed waivers."
+    },
+    {
+      "url": "https://doc.rust-lang.org/reference/types/impl-trait.html#precise-capturing",
+      "examined": "2026-12-19",
+      "finding": "Precise return capture needs all type and const parameters. Argument-position impl Trait makes that parameter anonymous."
+    }
+  ]
 }

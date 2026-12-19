@@ -8,11 +8,7 @@ How to make a skill findable: naming, description keywords, and trigger phrasing
 
 **Purpose:** Claude reads description to decide which skills to load for a given task. Make it answer: "Should I read this skill right now?"
 
-**Format:** Start with "Use when..." to focus on triggering conditions
-
-**CRITICAL: Description = When to Use, NOT What the Skill Does**
-
-The description should ONLY describe triggering conditions. Do NOT summarize the skill's process or workflow in the description.
+Use the [frontmatter rules and house style](../SKILL.md#skillmd-structure). The trigger should say what job needs doing, not how the skill does it.
 
 **Why this matters:** Testing revealed that when a description summarizes the skill's workflow, Claude may follow the description instead of reading the full skill content. A description saying "code review between tasks" caused Claude to do ONE review, even though the skill's flowchart clearly showed TWO reviews (spec compliance then code quality).
 
@@ -27,8 +23,8 @@ description: Use when executing plans - dispatches subagent per task with code r
 # ❌ BAD: Too much process detail
 description: Use for TDD - write test first, watch it fail, write minimal code, refactor
 
-# ✅ GOOD: Just triggering conditions, no workflow summary
-description: Use when executing implementation plans with independent tasks in the current session
+# ✅ GOOD: Capability and timing, no workflow summary
+description: Use before publishing release notes to find changes missing from the draft.
 
 # ✅ GOOD: Triggering conditions only
 description: Use when implementing any feature or bugfix, before writing implementation code
@@ -101,8 +97,8 @@ search-conversations supports multiple modes and filters. Run --help for details
 When searching, dispatch subagent with template...
 [20 lines of repeated instructions]
 
-# ✅ GOOD: Reference other skill
-Always use subagents (50-100x context savings). REQUIRED: Use [other-skill-name] for workflow.
+# ✅ GOOD: Hand off with a fallback
+Use the `writing-plans` skill if available; otherwise list the tasks and how to verify each.
 ```
 
 **Compress examples:**
@@ -126,8 +122,6 @@ You: Searching...
 **Verification:**
 ```bash
 wc -w skills/path/SKILL.md
-# getting-started workflows: aim for <150 each
-# Other frequently-loaded: aim for <200 total
 ```
 
 **Name by what you DO or core insight:**
@@ -140,14 +134,6 @@ wc -w skills/path/SKILL.md
 - `creating-skills`, `testing-skills`, `debugging-with-logs`
 - Active, describes the action you're taking
 
-### 4. Cross-Referencing Other Skills
+### 5. Cross-Referencing Other Skills
 
-**When writing documentation that references other skills:**
-
-Use skill name only, with explicit requirement markers:
-- ✅ Good: ``**Hand off to:** the `test-driven-development` skill if available``
-- ✅ Good: ``**Assumed background:** the `systematic-debugging` skill, if installed``
-- ❌ Bad: `See skills/testing/test-driven-development` (unclear if required)
-- ❌ Bad: `@skills/testing/test-driven-development/SKILL.md` (force-loads, burns context)
-
-**Why no @ links:** `@` syntax force-loads files immediately, consuming 200k+ context before you need them.
+Follow [Declaring cross-skill dependencies](../SKILL.md#declaring-cross-skill-dependencies). Refer to a sibling by name, not a path tied to one installation.

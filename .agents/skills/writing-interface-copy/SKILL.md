@@ -55,6 +55,8 @@ Two prompts show what a reading of one page cannot, and each raises a question r
 
 ## Specifics are true or absent
 
+A voice sample is not a source of facts. Compare the edit to the original: who qualifies, over what period, with what limit or exception? A target release isn't a promise. Even an exact excerpt can mislead: “saved three hours” drops the measurement window from “Over six months we saved three hours.” If a quote won't fit with its meaning intact, use a shorter attributed paraphrase outside quotation marks. If the format requires a direct quote and there's no honest fit, flag the conflict instead of submitting overlong or misleading copy. If a requested claim lacks support, tell the requester what would substantiate it; don't imply it in softer language.
+
 A figure, a quote, a rating, a customer name or logo, a date, a price or an address comes from the source material or it is not on the page. Generated copy fills the gaps with plausible specifics, and that is the slop that looks like good copy: a review count, a batch number, a percentage nobody measured. Where the material lacks a fact, write around it ("Price on request") or leave the element out. An unconfirmed specific (an opening time the brief omitted) may stand only in a draft that visibly shows itself as a draft, and the hand-off names it; before publishing it is confirmed or removed. A placeholder, a bracketed note or a "sample" label never ships. A contact detail that is not the client's is never printed in a real format: a plausible phone number or street number points at a stranger's door.
 
 ## Verb-first buttons
@@ -93,6 +95,10 @@ An error is an instruction, not a diagnosis, and it belongs beside the field tha
 
 No blame, no "oops". Phrase hints positively ("Use only letters", not "Don't use numbers or symbols") and show them before the mistake happens where possible, not only after. A repeatedly firing error means the interaction needs redesigning, not rewording.
 
+## Partial success counts both outcomes
+
+“7 files uploaded. 2 failed.” Name the retryable subset on the button: `Retry both failed uploads`. If one file needs replacing, explain why and name the other on the button: `Retry agenda.pdf`. Never promise a selective retry if the action resends everything.
+
 ## Empty states point forward
 
 An empty state says what this place is, how to fill it, and offers one clear next action. A search or filter empty state names the query and offers an exit: "No results for 'quarterly'. Clear filters." Never park persistent information in an empty state; it disappears once content exists.
@@ -115,3 +121,4 @@ A placeholder shows the expected format: `name@example.com`, `DD/MM/YYYY`. It va
 | A headline and the copy under it that together leave a first-time reader unsure what this product does (a line true of every product in the category is the usual sign) | Rewrite it to name the job, or add a line beside it that does |
 | The same device in section after section: every heading in two fragments, every paragraph closing on a quip, "X, not Y" in each block | Keep the one that lands hardest; rewrite the rest from the facts, and check that no new device took the old one's place |
 | A figure, quote, review, customer name or price that appears nowhere in the source material | Remove it or replace it with a fact; an unconfirmed specific survives only in a visible draft, named in the hand-off, and is confirmed or removed before publishing |
+| A sourced number lost its time window or exception, or a target became a promise | Restore the qualification, paraphrase with attribution outside quotation marks, or remove the claim |

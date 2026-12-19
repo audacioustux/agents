@@ -1,6 +1,11 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code
+description: Use when implementing a feature or bug fix, before changing code. Also when designing a test strategy, adding tests for existing behavior, assessing whether assertions or mocks can catch regressions, or choosing between unit, integration, contract and end-to-end tests.
+uses:
+  - name: evolving-shared-contracts
+    source: audacioustux/agents
+  - name: verifying-before-completion
+    source: audacioustux/agents
 ---
 
 # Test-Driven Development (TDD)
@@ -15,11 +20,9 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 ## When to use
 
-**Always:**
-- New features
-- Bug fixes
-- Refactoring
-- Behavior changes
+- **New or changed behavior, including a bug fix:** use the full cycle below.
+- **Test design, review or existing behavior:** start with `references/tests.md`. A characterization test can pass immediately. To demonstrate sensitivity, run that unchanged test against a known broken revision or introduce the specific fault in an isolated, disposable copy. Confirm it fails for the intended reason. That's a control, not reproduction of a reported bug. Never break the working checkout to manufacture RED. If you can't run the control, report the gap.
+- **Refactoring only:** start at REFACTOR once the preserved behavior has green coverage. For new characterization tests, establish sensitivity as above.
 
 **Exceptions (ask your human partner):**
 - Throwaway prototypes
@@ -31,10 +34,10 @@ Thinking "skip TDD just this once"? Stop. That's rationalization.
 ## The Iron Law
 
 ```
-NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST
+NO BEHAVIOR CHANGE WITHOUT A FAILING TEST FIRST
 ```
 
-Write code before the test? Delete it. Start over.
+Wrote the behavior change before its test? Discard your premature implementation and start over. Preserve existing work; if the changes are intertwined, start from an isolated pre-change copy.
 
 **No exceptions:**
 - Don't keep it as "reference"
@@ -44,7 +47,7 @@ Write code before the test? Delete it. Start over.
 
 Implement fresh from tests. Period.
 
-Tests written after code pass immediately, which proves nothing — full argument: `references/why-test-first.md`.
+A test that only ran after the fix hasn't shown it would catch the bug. See `references/why-test-first.md`.
 
 ## Red-Green-Refactor
 
@@ -66,14 +69,18 @@ flowchart LR
 
 ### RED - Write Failing Test
 
-Write one minimal test showing what should happen.
+Name the regression, the public boundary (seam) where a caller would notice it, and what this check will miss. Confirm the seam before writing the test. For a choice of test level, doubles, persistence or concurrency, read `references/tests.md`.
+
+Write one test for that behavior. Finish its cycle before writing the next, rather than committing to a whole suite against an imagined interface.
+
+Example: the previous cycle already established the three-attempt limit and propagation of the last error. Its test rejects attempts one through three with distinct errors, expects the third error by identity and checks exactly three calls. Now the defect is that success after two failures loses its return value.
 
 <Good>
 
 ```typescript
-test('retries failed operations 3 times', async () => {
+test('returns the third attempt’s result after two failures', async () => {
   let attempts = 0;
-  const operation = () => {
+  const operation = async () => {
     attempts++;
     if (attempts < 3) throw new Error('fail');
     return 'success';
@@ -101,7 +108,7 @@ test('retry works', async () => {
   expect(mock).toHaveBeenCalledTimes(3);
 });
 ```
-Vague name, tests mock not code
+Counting attempts alone would miss a retry that drops the successful result.
 
 </Bad>
 
@@ -112,18 +119,14 @@ Vague name, tests mock not code
 
 ### Verify RED - Watch It Fail
 
-**MANDATORY. Never skip.**
-
-```bash
-npm test path/to/test.test.ts
-```
+**MANDATORY. Never skip.** Use the repository's focused test command. Check that the intended case actually ran.
 
 Confirm:
 - Test fails (not errors)
 - Failure message is expected
 - Fails because feature missing (not typos)
 
-**Test passes?** You're testing existing behavior. Fix test.
+**Test passes?** Stop. Check the input, boundary and expectation against the report. An easier case that already works is not a reproduction.
 
 **Test errors?** Fix error, re-run until it fails correctly.
 
@@ -145,7 +148,7 @@ async function retryOperation<T>(fn: () => Promise<T>): Promise<T> {
   throw new Error('unreachable');
 }
 ```
-Just enough to pass
+`return await fn()` preserves the result and keeps an asynchronous rejection inside the `try`. The success case alone cannot establish the retry limit or final error.
 
 </Good>
 
@@ -171,20 +174,9 @@ Don't add features, refactor other code, or "improve" beyond the test.
 
 ### Verify GREEN - Watch It Pass
 
-**MANDATORY.**
+**MANDATORY.** Rerun the same case. If it still fails, fix the implementation, not the expectation. Check affected callers and required project gates within the authorized scope. Investigate failures, including ones outside the new test; don't hide them or silently expand the change.
 
-```bash
-npm test path/to/test.test.ts
-```
-
-Confirm:
-- Test passes
-- Other tests still pass
-- Output pristine (no errors, warnings)
-
-**Test fails?** Fix code, not test.
-
-**Other tests fail?** Fix now.
+For completion claims use `verifying-before-completion` if available; otherwise report exactly what ran, failed, was skipped or remains unverified. A focused pass isn't a suite pass.
 
 ### REFACTOR - Clean Up
 
@@ -203,21 +195,11 @@ Next failing test for next feature.
 
 | Quality | Good | Bad |
 |---------|------|-----|
-| **Minimal** | One thing. "and" in name? Split it. | `test('validates email and domain and whitespace')` |
+| **Minimal** | One outcome, including its required side effects | `test('validates email and domain and whitespace')` |
 | **Clear** | Name describes behavior | `test('test1')` |
 | **Shows intent** | Demonstrates desired API | Obscures what code should do |
 
-### Agree the seams before writing tests
-
-A seam is the public boundary you observe behavior through, without reaching
-inside. Tests attach at seams; a test that reaches past one is pinned to an
-implementation and will break on a refactor that changed nothing observable.
-
-Name the seams under test and confirm them before the first test, not after.
-You cannot test everything, and the choice of where to attach is what decides
-whether the effort lands on critical paths or spreads evenly across edge cases
-that no one will regress. Making that choice explicit also surfaces the case
-where no good seam exists yet — which is a design signal, not a testing one.
+If the change alters a shared interface, use `evolving-shared-contracts` if installed; otherwise check compatibility between the writers and readers that can actually meet.
 
 ### Deeper references
 
@@ -236,7 +218,7 @@ The loop above is the law; these cover the judgement it does not encode.
 | Excuse | Reality |
 |--------|---------|
 | "Too simple to test" | Simple code breaks. Test takes 30 seconds. |
-| "I'll test after" | Tests passing immediately prove nothing. |
+| "I'll test after" | An immediate pass after a change hasn't shown the test detects it. For existing behavior, use the characterization control above. |
 | "Tests after achieve same goals" | Tests-after = "what does this do?" Tests-first = "what should this do?" |
 | "Already manually tested" | Ad-hoc ≠ systematic. No record, can't re-run. |
 | "Deleting X hours is wasteful" | Sunk cost fallacy. Keeping unverified code is technical debt. |
@@ -252,17 +234,17 @@ The loop above is the law; these cover the judgement it does not encode.
 These are observable states, not excuses. The excuses and their rebuttals live in
 Common Rationalizations above.
 
-- Code written before its test
-- A test that passes the first time it runs
+- A behavior change implemented before its test
+- A purported reproduction that passes against the unfixed code
 - Can't explain why the test failed
 - Tests deferred to "later"
 - Reaching for an exception for this one case
 
-**All of these mean: Delete code. Start over with TDD.**
+**Stop the behavior change. Discard any premature implementation as above and return to RED.**
 
 ## Example: Bug Fix
 
-**Bug:** Empty email accepted
+**Bug:** Empty email accepted. The existing `submitForm` forwards every input to `sendForm`, which returns `{ error: undefined }` even for an empty email. Preserve that dispatch for valid input.
 
 **RED**
 ```typescript
@@ -274,23 +256,23 @@ test('rejects empty email', async () => {
 
 **Verify RED**
 ```bash
-$ npm test
+$ npm test -- form.test.ts -t 'rejects empty email'
 FAIL: expected 'Email required', got undefined
 ```
 
 **GREEN**
 ```typescript
-function submitForm(data: FormData) {
-  if (!data.email?.trim()) {
+function submitForm(data: { email: string }) {
+  if (!data.email) {
     return { error: 'Email required' };
   }
-  // ...
+  return sendForm(data);
 }
 ```
 
 **Verify GREEN**
 ```bash
-$ npm test
+$ npm test -- form.test.ts -t 'rejects empty email'
 PASS
 ```
 
@@ -301,16 +283,11 @@ Extract validation for multiple fields if needed.
 
 Before marking work complete:
 
-- [ ] Every new function/method has a test
-- [ ] Watched each test fail before implementing
-- [ ] Each test failed for expected reason (feature missing, not typo)
-- [ ] Wrote minimal code to pass each test
-- [ ] All tests pass
-- [ ] Output pristine (no errors, warnings)
-- [ ] Tests use real code (mocks only if unavoidable)
-- [ ] Edge cases and errors covered
-
-Can't check all boxes? You skipped TDD. Start over.
+- [ ] Each changed behavior has a test, not one test per helper
+- [ ] Saw each intended failure before implementing that change
+- [ ] Wrote the minimal fix and saw the same case pass
+- [ ] The checks exercise the real behavior, including material failure paths
+- [ ] Reported results and gaps at the scope actually verified
 
 ## When Stuck
 
@@ -337,7 +314,7 @@ When adding mocks or test utilities, read `references/testing-anti-patterns.md` 
 ## Final Rule
 
 ```
-Production code → test exists and failed first
+Changed behavior → test exists and failed first
 Otherwise → not TDD
 ```
 

@@ -4,13 +4,13 @@ The argument against writing tests after code, and the rationalizations that lea
 
 **"I'll write tests after to verify it works"**
 
-Tests written after code pass immediately. Passing immediately proves nothing:
+A test run only against the fix might pass immediately without ever detecting the original bug:
 - Might test wrong thing
 - Might test implementation, not behavior
 - Might miss edge cases you forgot
 - You never saw it catch the bug
 
-Test-first forces you to see the test fail, proving it actually tests something.
+The useful evidence is the same check failing for the reported reason before the change and passing after it. A passing characterization of existing behavior has a different purpose: protecting it from a future regression.
 
 **"I already manually tested all the edge cases"**
 

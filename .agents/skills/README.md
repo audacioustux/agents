@@ -34,12 +34,12 @@ across projects and stacks, and that several upstream sources each state slightl
 differently. Consolidating them removes that redundancy and gives one consistent
 voice, one home per rule, and one place to correct a mistake.
 
-**Vendor tool skills do not belong here.** A skill describing a vendor's own tool,
-framework, or API is that vendor's to maintain, and it changes when their product
-changes. Install those from the vendor and let them own the truth. Forking one into
-this repository buys a maintenance burden and guarantees staleness.
+**Only reviewed, repository-owned skills are deployed.** External skills are
+research inputs, not dependencies or automatic updates. For a necessary vendor
+integration, maintain the narrow local procedure and refer to the applicable
+version of the vendor's documentation. Don't mirror an entire changing API.
 
-| Belongs here | Install from the vendor |
+| Belongs here | Consult at the source |
 | --- | --- |
 | Accessibility, layout, typography, color, copy | Framework and library skills |
 | Review, planning, debugging, testing workflow | Design-tool and IDE integrations |
@@ -72,7 +72,9 @@ Current UI ownership boundaries:
 | `designing-component-systems` | Component APIs, composition, state ownership, token consumption |
 | `animating-interface-motion` | Whether to animate, continuity, entrance and exit shaping, technique choice |
 | `following-repo-ui-conventions` | Repository convention precedence, theme safety, styling discipline |
-| `improving-web-performance` | Loading, runtime responsiveness, visual stability, resilience |
+| `designing-visual-direction` | Original visual concepts, references, focal points and composition when the existing style is not the answer |
+| `improving-web-performance` | Loading, runtime responsiveness, visual stability, distinguishing empty and unavailable states |
+| `visualizing-data` | Chart choice, aggregation, comparison populations and agreement between rendered values and alternatives |
 | `reviewing-ux-in-browser` | Browser verification procedure |
 | `critiquing-visual-design` | Visual judgement: defect or taste, the evidence a finding carries, decoration doing no work, the main thing shown largest, emphasis, icon families |
 
@@ -95,8 +97,10 @@ flowchart TD
   browser["reviewing-ux-in-browser<br/>verification"]
   critique["critiquing-visual-design<br/>visual judgement"]
 
-  conv --> a11y & layout & type & color & copy & critique
-  critique --> comp & color & a11y & type & copy & layout & motion & perf & browser
+  direction["designing-visual-direction<br/>original concepts"]
+  conv --> a11y & layout & type & color & copy & critique & direction
+  direction --> comp & critique
+  critique --> comp & color & a11y & type & copy & layout & motion & perf & browser & direction
   a11y --> color & type & copy & layout & motion
   layout --> type & a11y & perf
   type --> a11y & color & copy & perf & layout
@@ -105,15 +109,17 @@ flowchart TD
   comp --> color & type
   motion --> a11y
   perf --> layout
+  data["visualizing-data<br/>quantitative comparisons"] --> a11y
 
+  terminal["verifying-terminal-interfaces<br/>terminal QA"]
+  browser --> a11y & terminal
   browser -.->|verifies| conv
 ```
 
 `following-repo-ui-conventions` is the entry point and takes no inbound deferral on
-purpose: repository conventions outrank every sibling rule, so no skill hands its
-rules upward. `reviewing-ux-in-browser` is a procedure rather than a domain, so it
-verifies the others rather than owning rules they defer to it, which is why its one
-outbound arrow is dashed; the solid arrow into it hands over the capture of rendered
+purpose: it sets the local style, not exceptions to usability or accessibility.
+`reviewing-ux-in-browser` verifies the others, so its verification arrow is dashed;
+the solid arrow into it hands over the capture of rendered
 states, not a rule. `critiquing-visual-design` is a judgement rather than a layer: it
 decides whether what a reviewer sees is a defect or taste and what evidence a finding
 carries, then hands each defect's rule to the layer that owns it. That is why it points
@@ -176,6 +182,7 @@ Design and domain ownership boundaries:
 | `evolving-shared-contracts` | Changing a shape more than one party depends on |
 | `weighing-quality-dimensions` | The 26 quality dimensions: what a decision moves, the reviewer's sweep, gates for measurable claims |
 | `challenging-assumptions` | One second opinion on a decision: what could reverse it, inline or with a fresh reader |
+| `mapping-complex-decisions` | Dependencies, owners and unresolved choices across sessions, before an implementation plan is ready |
 | `running-design-salons` | Exploring an open design with several agent sessions: lenses, rounds, the fresh adversary, recording as proposed |
 | `reviewing-a-design-corpus` | Reviewing design documents rather than code: a context-free restatement, numbers first, consistency, drift from the code |
 
@@ -195,8 +202,12 @@ flowchart TD
   domains --> inv & idem & contracts
   inv & idem & contracts --> domains
   contracts --> inv
-  brain --> domains & plans
-  plans --> quality & brain
+  mapping["mapping-complex-decisions<br/>unresolved choices"]
+  handoff["handing-off-work"]
+  brain --> domains & plans & mapping
+  mapping --> handoff & plans
+  handoff --> mapping
+  plans --> quality & brain & mapping
   reviews --> quality
   quality --> plans & idem
   salon --> reviews & quality & brain
@@ -211,12 +222,39 @@ review skills defer the dimension check to it, and it owns no rule they restate.
 until a review and the owner settle it, so it defers verification to the review
 skills and shaping with the owner to `brainstorming`.
 
+For factual questions that depend on source scope, release identity or
+corroboration, use `researching-with-evidence`. It owns the difference between
+an unsupported inference and a documented fact. `systematic-debugging` owns
+local failure diagnosis; `verifying-before-completion` owns completion claims.
+
+When choosing a test boundary, use `test-driven-development`. Its testing
+references cover what a double can establish, durable outcomes and observed
+contention. `testing-skills` evaluates the agent's behavior, not the application.
+
+## Customer, search and editorial work
+
+| Skill | Decision it owns |
+| --- | --- |
+| `researching-customers` | Who to interview, what to ask and what the sample supports. |
+| `positioning-products` | Who has a reason to switch, from what, and which claims can be sustained across pages. |
+| `auditing-search-visibility` | Why pages aren't found, which URLs should be indexed and how to check a move. `improving-web-performance` keeps basic metadata and loading checks. |
+| `optimizing-conversions` | Where visitors drop out after arrival and whether an intervention improves the intended outcome. |
+| `writing-interface-copy` | Words in the product and on its landing pages once the offer is clear. |
+| `editing-prose` | Revising existing correspondence, articles and technical prose without changing the account or the writer's voice. |
+
+These are separate tasks. A question about customer evidence doesn't commission a campaign. A search diagnosis doesn't authorize connecting an account or publishing redirects.
+
 ## Upstream tracking
 
-`provenance.json` at the repository root records, for every skill, where it came
-from and the exact upstream commit it was taken at. Each file carries a SHA-256 of
-its current bytes plus the upstream status: `identical`, `diverged`, `added-locally`,
-`rewritten`, or `native`.
+`provenance.json` separates derivation (`upstreams`, per-skill `upstream` and
+`references`) from later inspections (`reviews`). Never advance a fork pin just
+because a source was checked. For a GitHub review record the exact commit, the
+paths or evidence examined, license information, disposition and rationale. A
+review covers **only** its stated scope, not every file at that commit. A missing
+or ambiguous license is not permission to copy. The living-document records
+identify the claims checked; revisit these manually when the technology changes.
+Each owned file has a SHA-256 of its current bytes. Where available, upstream
+status distinguishes `identical`, `diverged`, `added-locally`, `rewritten` and `native`.
 
 Upstream bytes are not vendored into this repository. They are fetched on demand at
 the pinned commit, and the recorded hash verifies what comes back, so a drift check
@@ -237,6 +275,81 @@ Skills marked `owned: false` are absent from this tree by decision, and the reco
 says which decision: left to its publisher, merged into a sibling, or retired. The
 entry survives so a later pass finds the reasoning instead of re-adopting the skill.
 
+## Check and stage a release
+
+From a trusted checkout, using Bun 1.4.4 and Git:
+
+```sh
+bun .github/scripts/skills.ts check
+bun test ./.github/scripts/skills.test.ts
+bun .github/scripts/skills.ts watch
+```
+
+`check` is offline. It enforces ownership, file hashes, source records, skill
+metadata, declared handoffs and ordinary relative Markdown links. `watch` uses
+an authenticated `gh` to report GitHub default-branch changes. A missing result
+is an error, not an unchanged source. The scheduled job runs weekly. Triage
+changes monthly, revisit discovery quarterly and review major releases or
+observed failures immediately. Review diffs against the last inspected scope;
+for newly selected paths start from the original pin or inspect them in full.
+Neither command writes the catalog. These checks don't establish that a skill
+works; use the behavioral evaluation procedure too.
+
+For a release, set `approved_commit` to the owner-approved full local commit ID
+and `new_profile` to a **nonexistent**, private destination outside the active
+profile. Only use a commit containing the reviewed manifest and validation rules.
+
+```sh
+bun .github/scripts/skills.ts compare "${approved_commit:?}" "${HOME:?}/.agents"
+bun .github/scripts/skills.ts stage "${approved_commit:?}" "${new_profile:?}"
+bun .github/scripts/skills.ts compare "$approved_commit" "$new_profile"
+```
+
+`compare` reports differences from the selected revision (1 for drift, 2 for
+errors). Differences can be either local edits or release changes. Compare with
+the previously deployed revision too, and reconcile unknown files or edits before
+switching. Legacy locks without a commit pin report drift. `stage` reads committed
+Git blobs only, writes `skills/` and a new v3 `.skill-lock.json` and checks them.
+Only skill directories ship, not this catalog README. File records default to
+non-executable; scripts requiring execute permission declare `executable: true`.
+Never activate a partial or failed stage. Retry in a fresh directory; no command
+switches a running session or deletes an existing destination.
+
+Test discovery with a fresh isolated home pointing to the new `.agents` profile.
+For a manual cutover, stop writers, back up **both** current entries together,
+retain unrelated profile contents and preferences, then put both staged entries
+in their place and compare again. Restore both backups on failure. If the host
+uses a separate lock location such as `XDG_STATE_HOME/skills`, resolve that
+before switching. Never run a vendor sync over an owned installation.
+
+## Compare routing across releases
+
+[The fixed panel](../../.github/skill-routes/) contains synthetic requests, stable IDs and expected sets of skill names. Keep a positive request per skill, near misses, unrelated requests (`[]`) and explicit multi-part work. Keep unseen transfer cases separate. CI runs the offline coverage check and grader tests, **not inference**.
+
+```sh
+route() { bun .github/scripts/skills-routing.ts "$@"; }
+route check
+run=$(mktemp -d)
+route prepare "${old_profile:?}/skills" > "$run/old-prompts.json"
+route prepare > "$run/new-prompts.json"
+```
+
+Send each string in `prompts` alone to a fresh, tool-free session under matched settings. Don't send the answer key, load other skills or fill in missing replies. Save each trial's returned arrays as an array of batches. Supply the resolved `model` and the same `settings` label for matching runner versions, budgets and options.
+
+A batch shares context. Check close calls again as single requests. `score` grades only the batch. Retain each single-request probe with its release comparison. If the **candidate** misses one, record that miss and hold the release even if `score` exits 0. Don't overwrite observations to make them agree.
+
+```sh
+for label in old new; do
+  jq --arg model "${model:?}" --arg settings "${settings:?}" --slurpfile replies "$run/$label-responses.json" \
+    '{suite,catalog,model:$model,settings:$settings,answers:($replies[0] | add)}' "$run/$label-prompts.json" > "$run/$label.json"
+done
+route score "$run/new.json" "$run/old.json" > "$run/comparison.json"
+```
+
+Retain the files, revisions, date and comparison privately under a fresh run ID, including failed trials. The hashes identify the panel/protocol and visible names and descriptions, not skill bodies or the model that produced the replies. `score` checks the candidate hash against this checkout and regrades both runs. Verify the supplied prior hash against the intended release yourself. `sameCatalog: true` compares identical triggers, useful for repeatability but not for crediting a routing improvement.
+
+Exit 1 means a wrong route, even when the overall score rose. Exit 2 means invalid or incomplete evidence. Re-run both catalogs on the same panel after a case changes. Use `testing-skills` for matched repeats, uncertainty and execution tests; a correct selection doesn't prove that the skill works.
+
 ## Adding or changing a skill
 
 1. Check whether an existing skill already owns the rule. Extending beats adding.
@@ -246,3 +359,4 @@ entry survives so a later pass finds the reasoning instead of re-adopting the sk
    pointer must move with it; see `writing-skills/references/corpus-defect-patterns.md`.
 4. Never assume a sibling skill is installed. Imperative hand-offs need a fallback.
 5. Record provenance for anything derived from an upstream source.
+6. Add a realistic routing case for a new skill and preserve cases for its nearest neighbors.

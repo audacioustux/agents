@@ -1,6 +1,6 @@
 ---
 name: typescript-type-discipline
-description: Use when designing or reviewing TypeScript types — handler maps, discriminated unions, branded primitives, route or event string templates, or a tsconfig posture — and the choice between `satisfies`, `assertNever`, exhaustive `switch`, branded types, template literal types, or strict tsconfig flags will change what the compiler accepts. Maps TS expressions to corpus-owned rules; the rule itself lives at the owner. Not for vendor framework APIs, not for runtime validation (types are erased), not for syntax reference.
+description: Use when designing or reviewing TypeScript types — `satisfies` on a handler map with misspelled keys, argument tuples or resolved async results, `assertNever` in a switch over a discriminated union, branded primitives, route or event template literals, or strict tsconfig settings. Not for vendor framework APIs, runtime validation, or syntax reference.
 uses:
   - name: modelling-domain-invariants
     source: audacioustux/agents
@@ -25,46 +25,38 @@ owns Zod, Valibot, or hand-rolled guards.
 | `type Brand<T, B extends string> = T & { readonly __brand: B }` for two primitives that share a runtime representation but represent different facts, with the `as Brand` cast living in one validator function | `modelling-domain-invariants` § "One fact, one home"; § "Put the invariant where it cannot be bypassed" |
 | Discriminated union with a `kind` / `type` literal field | `evolving-shared-contracts` § "Change the contract first, then the implementations" |
 | `type Route<T extends string> = \`/api/${T}\`` for pattern strings the codebase produces | `evolving-shared-contracts` § "Change the contract first, then the implementations" |
-| `Parameters<typeof fn>` / `ReturnType<typeof fn>` to derive a consumer shape from a single source of truth | `evolving-shared-contracts` § "Change the contract first, then the implementations" |
+| `Parameters<typeof fn>` for arguments, `ReturnType<typeof fn>` for the return type, `Awaited<ReturnType<typeof fn>>` for the resolved result | `evolving-shared-contracts` § "Change the contract first, then the implementations" |
 | Strict tsconfig flags (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`) | `modelling-domain-invariants` § "Put the invariant where it cannot be bypassed" |
 | `incremental` + `tsBuildInfoFile` for the edit-check loop; `skipLibCheck` to stop re-checking `.d.ts` in `node_modules` | No corpus owner. Measure the incremental case before changing flags — the clean build and the edit-check loop have different bottlenecks, and the second is the one developers feel |
 | `tsc --build` with project references for a monorepo, at boundaries that already own their dependency direction | `evolving-shared-contracts` § "Do not let storage shape the contract" |
 | `isolatedModules: true` so every file parses without cross-file type information | `evolving-shared-contracts` § "Change the contract first, then the implementations" |
 
-Read the owner for the principle. Read this skill to recognise the TS form and
-choose the right one for a case at hand.
+Consult the named owner if available. Otherwise start from the allowed domain
+values and the contract the consumer relies on.
 
 ## Worked forms
 
-The forms below illustrate each row. The principle behind each one is at the
-owner named in the table; this section only shows the shape.
-
-### `satisfies` for shape-checked, narrowly-typed values
+### `satisfies` for a fixed set of keys
 
 ```ts
-// WIDENED — keys become string, literal types erased
-const handlers: Record<string, Handler> = {
-  login: handleLogin,
-  logout: handleLogout,
-};
+type Action = "login" | "logout";
+type Handler = (user: string) => string;
 
-// PRESERVED — keys remain the literals "login" | "logout",
-// the declared shape is still checked
 const handlers = {
-  login: handleLogin,
-  logout: handleLogout,
-} satisfies Record<string, Handler>;
+  login: user => `Welcome, ${user}`,
+  logout: () => "Signed out",
+} satisfies Record<Action, Handler>;
+
+handlers.logout(); // No argument required.
 ```
 
-A type annotation forces the variable to the declared shape and erases the
-narrower literal type. A trailing `satisfies` checks the declared shape while
-keeping the inferred type, so the compiler still narrows on the literal keys
-or the literal property values. The TS expression of "the model should reflect
-what is true": when the literal matters, the type should carry it.
+Define `Action` independently of the map. On a fresh object literal this
+catches a missing `logout` or an extra `loguot`. Excess property checks do
+not rule out extra keys introduced by a spread or an intermediate variable.
 
-**Do not combine a type annotation with `satisfies` on the same declaration.**
-The annotation wins; the value still gets widened. Use the trailing `satisfies`
-alone.
+`satisfies Record<string, Handler>` checks values but preserves the keys as
+written, typos included. An annotation `: Record<Action, Handler>` checks keys
+but widens `logout` to `Handler`, so the call above would need an argument.
 
 ### `assertNever` and exhaustive switches
 
@@ -122,22 +114,27 @@ should not be confused become types the compiler distinguishes, and the cast
 that crosses the trust boundary lives in one validator function. Code downstream
 of the validator cannot mint a `UserId` from arbitrary strings.
 
-### Template literal types and discriminated unions
+### Template literal routes and async results
 
 ```ts
-type PlanId    = string & { readonly __brand: "PlanId" };
+type PlanId = string & { readonly __brand: "PlanId" };
 type PlanRoute = `/api/plans/${PlanId}`;
 
-function fetchPlan(id: PlanId): Promise<Plan> {
+function fetchPlan(id: PlanId): Promise<Response> {
   return fetch(`/api/plans/${id}` satisfies PlanRoute);
 }
 
-// fetchPlan("/api/plans/abc") — compile error, not a PlanRoute literal
+type PlanArgs = Parameters<typeof fetchPlan>; // [id: PlanId]
+type PlanResponse = Awaited<ReturnType<typeof fetchPlan>>; // Response
 ```
 
-`Parameters<typeof fn>` covers the case where the shape is derived from a
-canonical function rather than written twice. Both are TS expressions of
-"change the contract first, then the implementations."
+`fetchPlan("/api/plans/abc")` fails because the argument is not a branded
+`PlanId`. `satisfies PlanRoute` checks the path built inside the function.
+
+Native `fetch` resolves to a `Response`, even for HTTP errors. To return a
+`Plan`, check `response.ok`, read the JSON as `unknown` and pass it to the
+application's runtime decoder. Derive the view's type from that wrapper,
+not from the raw fetch or a cast.
 
 ### tsconfig posture
 
@@ -180,11 +177,11 @@ intent explicit.
 
 | Symptom | Fix |
 | --- | --- |
-| `const handlers: Record<string, Handler> = { login: ..., logout: ... }` — autocomplete shows every string, typos in keys compile | Drop the type annotation; keep a trailing `satisfies Record<string, Handler>` so the literal keys are preserved |
+| A hand-written handler map accepts `loguot` alongside `logout` | Check the literal with `satisfies Record<Action, Handler>` where `Action` is a finite union of allowed keys |
 | A `switch` whose `default` returns a fallback string | Replace with `assertNever`; the next variant becomes a compile error |
 | Two primitives aliased to the same `string` / `number` and passed interchangeably | Brand each one; the next swap fails to compile |
-| Route string `"/api/plans/" + id` typed as `string` | Template-literal-type the route; the concatenation now produces a typed value |
-| A duplicated shape — `type UserResponse` defined in two modules, drifting apart | Derive both from one source with `Parameters<typeof fetchUser>`; see `evolving-shared-contracts` |
+| `"/api/plans/" + id` widens to `string` | Use a template literal checked with `satisfies PlanRoute` where the path is built |
+| Two definitions of a decoded `UserResponse` drift apart | If `fetchUser` decodes the body, derive `type UserResponse = Awaited<ReturnType<typeof fetchUser>>`; `Parameters` gives the argument tuple |
 | `tsconfig.json` with `"strict": true` but no `noUncheckedIndexedAccess`, and `arr[i]` used without an undefined check | Add the flag; treat the resulting compile errors as a migration |
 | `tsconfig.json` with every strict flag on regardless of project shape | Strip the unused flags back; each flag earns its place by catching a real class of bug |
 | A strict flag commented out or set to `false` with a `// TODO fix later` next to it | The flag was adopted to catch a class of bug; turning it off to silence CI undoes the discipline. Either fix the call sites or revert the flag |

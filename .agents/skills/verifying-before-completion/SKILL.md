@@ -1,6 +1,6 @@
 ---
 name: verifying-before-completion
-description: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
+description: Use before claiming work is complete, fixed, or passing, before committing or creating a PR, or when deciding whether earlier checks still cover the result.
 ---
 
 # Verification Before Completion
@@ -19,16 +19,16 @@ Claiming work is complete without verification is dishonesty, not efficiency.
 NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 ```
 
-If you haven't run the verification command in this message, you cannot claim it passes.
+Fresh means **for this candidate and these inputs**, not “run again in this message.” A previous result can prove the claim; a new run on the wrong code cannot.
 
 ## The Gate Function
 
 ```
 BEFORE claiming any status or expressing satisfaction:
 
-1. IDENTIFY: What command proves this claim?
-2. RUN: Execute the FULL command (fresh, complete)
-3. READ: Full output, check exit code, count failures
+1. IDENTIFY: What is required, and what is the smallest check that proves the claim?
+2. COVER: Reuse matching evidence; run only uncovered checks, in full.
+3. READ: Inspect the actual output, exit status, failures, skips and tests executed.
 4. VERIFY: Does output confirm the claim?
    - If NO: State actual status with evidence
    - If YES: State claim WITH evidence
@@ -37,6 +37,14 @@ BEFORE claiming any status or expressing satisfaction:
 
 Skip any step = lying, not verifying
 ```
+
+### When a result counts
+
+- **Candidate:** Identify exactly what ran: the commit plus the contents of any staged, unstaged or untracked changes. Matching branch names, `HEAD` or lists of dirty paths alone don't prove this. After integration, check the joined result; separate passes on its parts don't prove they work together.
+- **Inputs:** Match the command, options, test selection, toolchain, dependencies, configuration, environment and data that affect the result, including ignored inputs. If the candidate or inputs changed during the run, or identity is unknown, don't transfer the result.
+- **Coverage:** Inspect the original log or report, not a badge or someone's verdict. Confirm the intended behavior actually ran. A broader run can cover a narrower claim. Cite the source, candidate, scope and outcome; don't say you ran someone else's check.
+
+Keep mandatory gates, including any explicit fresh-run requirement. Otherwise don't repeat a covered check. For a gap, exercise the changed behavior and affected callers together; widen only as the risk or claim requires. If you can't run a needed check, name the gap and limit the claim.
 
 A run can fail to answer the question rather than answering it either way. No valid
 baseline, a probe that cannot observe the thing claimed, a confound between the two
@@ -76,12 +84,12 @@ down as one.
 
 | Claim | Requires | Not Sufficient |
 |-------|----------|----------------|
-| Tests pass | Test command output: 0 failures | Previous run, "should pass" |
+| Tests pass | Intended tests ran and passed on this candidate | Zero failures with zero tests collected |
 | Linter clean | Linter output: 0 errors | Partial check, extrapolation |
 | Build succeeds | Build command: exit 0 | Linter passing, logs look good |
 | Bug fixed | Test original symptom: passes | Code changed, assumed fixed |
 | Regression test works | Red-green cycle verified | Test passes once |
-| Agent completed | VCS diff shows changes | Agent reports "success" |
+| Agent completed | Actual changes and matching evidence for the requested behavior | A diff alone or an agent's verdict |
 | Requirements met | Line-by-line checklist | Tests passing |
 | Safe for code outside the diff | The one fact its safety rests on, checked by running the real code | A grep of callers; reasoning that reads convincingly |
 | Fetched content is what you asked for | The body actually contains the thing sought | HTTP 200; a file exists at the output path |
@@ -105,7 +113,7 @@ Rationalization Prevention below.
 - Using "should", "probably", "seems to"
 - Expressing satisfaction before verification ("Great!", "Perfect!", "Done!", etc.)
 - About to commit/push/PR without verification
-- **ANY wording implying success without having run verification**
+- **Any wording implying success beyond the evidence for this candidate**
 
 ## Rationalization Prevention
 
@@ -115,22 +123,22 @@ Rationalization Prevention below.
 | "I'm confident" | Confidence ≠ evidence |
 | "Just this once" | No exceptions |
 | "Linter passed" | Linter ≠ compiler |
-| "Agent said success" | Verify independently |
+| "Agent said success" | Inspect the underlying results yourself |
 | "I'm tired" | Exhaustion ≠ excuse |
-| "Partial check is enough" | Partial proves nothing |
+| "Partial check is enough" | Claim only the scope it covered |
 | "Different words so rule doesn't apply" | Spirit over letter |
 
 ## Key Patterns
 
 **Tests:**
 ```
-✅ [Run test command] [See: 34/34 pass] "All tests pass"
+✅ [Match revision and inputs] [See: 34/34 pass] "All 34 parser tests passed in CI run <link> on <full SHA>. The clean checkout matches that revision."
 ❌ "Should pass now" / "Looks correct"
 ```
 
 **Regression tests (TDD Red-Green):**
 ```
-✅ Write → Run (pass) → Revert fix → Run (MUST FAIL) → Restore → Run (pass)
+✅ Observe expected failure before fix → same test passes after fix. Keep both results.
 ❌ "I've written a regression test" (without red-green verification)
 ```
 
@@ -179,6 +187,6 @@ claim and fail a check.
 
 **No shortcuts for verification.**
 
-Run the command. Read the output. THEN claim the result.
+Check the evidence against the claim. Run what's missing. THEN report the result.
 
 This is non-negotiable.

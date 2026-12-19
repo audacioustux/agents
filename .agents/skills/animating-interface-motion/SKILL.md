@@ -1,6 +1,6 @@
 ---
 name: animating-interface-motion
-description: Use when adding, tuning, or reviewing interface motion — entrances, exits, transitions between states, and whether an interaction should animate at all. Covers continuity, staging, and technique choice. Stack-agnostic.
+description: Use when adding, tuning, or reviewing interface motion — entrances, exits, transitions between states, how a drag tracks and settles, and whether an interaction should animate at all. Stack-agnostic.
 uses:
   - name: building-accessible-interfaces
     source: audacioustux/agents
@@ -12,10 +12,10 @@ uses:
 
 Decide whether motion earns its place, and shape the motion that does.
 
-`building-accessible-interfaces` owns what motion must satisfy: reduced-motion
-preferences, interruptibility, pause controls, and the rule that motion is never the
-only way a state change is communicated. Those are constraints, and they outrank
-everything here. This skill covers the choices left once they are met.
+`building-accessible-interfaces` owns gesture cancellation, action thresholds,
+reduced motion, interruptibility, pause controls and non-motion cues. Those
+constraints take priority here. Even without that skill, abort cancelled input
+without committing and keep the result clear when nonessential motion is removed.
 
 ## When to use
 
@@ -81,49 +81,65 @@ vendor scale or declare your own, state it once as tokens, and scale with the di
 travelled rather than deriving a number from perception research that measured
 something else.
 
+## Dragging and settling
+
+**Decide what release means before choosing a curve.** A throw can choose
+where a floating panel lands. It must never decide whether a swipe archives a
+message. For an action, set the distance threshold before the drag and
+commit only on release at or beyond it. A short flick returns to rest,
+however fast it was. For precise placement such
+as scrubbing to a frame, stop at the selected value.
+
+When a drag takes over, read the position on screen before stopping the old
+animation. Hold it there and start fresh tracking. In one coordinate system,
+add pointer displacement since pickup to that position. Within bounds, follow
+the pointer directly, without easing each update.
+
+For example, catch a panel heading for 300 when its left edge is at 140 and
+the pointer is at 175. The edge stays at 140. Move the pointer to 155 and
+the edge follows to 120, still 35 from the pointer. For a throwable panel,
+use recent signed travel over time to estimate where it would coast. Choose
+the nearest allowed dock to that estimate. Start the spring **at 120**, not
+at the estimate, with the panel's release velocity in the spring's units.
+
+| Symptom | Remedy |
+| --- | --- |
+| A flick still launches after a stationary hold | Age the samples through release. Treat a pause as zero velocity. |
+| The panel speeds up as the finger lifts past a soft edge | Resist only the excess travel. Return to a valid stop using the displayed position and signed velocity, not the finger's. |
+| Catching that return moves the panel before the pointer moves | Undo the resistance mapping to recover the drag origin before applying it again. |
+| A slider bounces past a strict limit | Clamp throughout and discard outward velocity at the limit. |
+
 ## Technique
 
-Interruptibility is a property of the technique, not of care taken. A transition
-interpolates toward whatever the current target is, so a new intent mid-flight
-retargets it. A keyframe sequence runs a fixed timeline and cannot change course once
-started. Drive interactive state changes with transitions, and reserve keyframes for
-staged sequences that run once.
+Reverse the interaction halfway through. The element should head towards the new
+state from where it is, without waiting, jumping or restarting. CSS transitions
+retarget automatically. A class toggle works: it's the change in computed values
+that matters. If a property snaps, check that the same element survived, that
+its values can interpolate and that the transition still applies in that direction.
+A one-shot keyframe sequence won't retarget by itself, but a controlled animation
+can reverse playback from its current position.
 
-Retargeting is continuous in position but not in velocity. A duration-based curve
-restarts its easing from the new target, so an interruption mid-flight resets the speed
-and the element visibly stutters at the seam. A spring carries the current velocity into
-the new target instead, which is why motion the user can interrupt — and gesture-driven
-motion especially, where a drag or flick hands over real input energy — should be sprung
-rather than timed. Keep durations for system-driven motion, where the start and end are
-the point and nothing is competing with them, and linear for anything representing
-elapsed time.
+A timed transition can preserve position but change speed abruptly. Keep
+linear motion for something representing elapsed time.
 
-Animate a property the engine can interpolate rather than swapping the class or rule
-that sets it. A swap flips to the end value immediately while the rest of the
-transition still runs, so corners and colours snap mid-flight even though the movement
-itself is smooth.
+If a theme change sets every colour, border and shadow transitioning at once,
+suppress just the palette transitions. Give them separate timing, zero both
+**duration and delay** for the swap and restore them once the new styles have
+taken effect. A global `transition: none` cancels unrelated transitions. Finishing
+them all early also causes a jump. Switch themes halfway through opening a drawer:
+the palette should switch immediately and the drawer should keep moving.
 
-A theme flip is the one case where the right amount of transition is none. It changes
-colour, background, border and shadow on nearly every element at once, so every
-transition on those properties fires together and the switch smears instead of snapping.
-Suppress them for the swap: inject `*, *::before, *::after { transition: none !important }`,
-force a reflow so the new values commit un-animated, then remove the rule on the next
-frame. The reflow is the step that is easy to omit and the one that makes it work —
-without it the injection and its removal coalesce into a single frame and the
-transitions run regardless.
+Keep the hover target still. Resizing a card reflows its neighbours, but even a
+transform that leaves layout alone can move the link out from under the pointer:
+hover ends, the link returns, and the cycle repeats. Deepen the shadow or lift a
+child inside the stationary link. Clip the moving surface or keep purely decorative
+layers out of hit testing so they cannot steal a neighbour's clicks.
 
-A hover effect must not change the element's layout box. Growing a card by width or
-height reflows its neighbours under the cursor; a transform scale avoids that but
-overlaps whatever sits next to it and resamples text mid-flight. Either way the
-cheapest correct move is to leave the box alone — lift the whole card, deepen its
-shadow, scale an image inside a clipped frame — so nothing around it has to respond.
-
-Motion tied to scroll position belongs on a scroll timeline rather than a scroll
-listener. `animation-timeline: scroll()` drives an animation from a scroller's
-progress and `view()` from an element's passage through the viewport, both off the
-main thread, where the hand-rolled equivalent measures geometry on every scroll event.
-Firefox ships neither outside preview, so put them behind `@supports` and make the
-un-animated state the readable one. That holds for every reveal, scroll-driven or
+For motion tied to scrolling, `animation-timeline: scroll()` tracks a scroller's
+progress and `view()` tracks an element's passage through the viewport. Neither
+requires a script to measure every scroll, nor guarantees off-main-thread work.
+Gate the effect with `@supports` for the timeline used, not a browser name. Make
+the un-animated state the readable one. That holds for every reveal, scroll-driven or
 not: an element whose base styles hide it, waiting for an entrance to show it, stays
 hidden whenever the trigger does not fire. The base styles carry the visible resting
 state, which is also the fallback, and the entrance animates from a temporary hidden
@@ -138,9 +154,10 @@ decoration is exactly the non-essential motion WCAG names, parallax included.
 - Does a persisting element move, rather than vanishing and returning?
 - Is any element running a continuity move and an entrance at once?
 - Can every interactive animation be interrupted by a new intent?
-- Does any value snap mid-transition because it is set by a class swap?
+- Does each property interpolate in both directions, including during an interruption?
 - Does an entrance decelerate and its exit accelerate, or do both share one curve?
-- Does any hover state resize the element, reflowing or overlapping what sits beside it?
+- Park the pointer just inside the edge the lift moves away from. Does hover hold,
+  does a click still land, and do the neighbours keep their space and hit areas?
 - Is scroll-linked motion driven by a scroll timeline, and readable where unsupported?
 
 ## Anti-patterns
@@ -148,7 +165,7 @@ decoration is exactly the non-essential motion WCAG names, parallax included.
 - Animating a menu, tooltip, or toggle that opens hundreds of times a day.
 - Two elements claiming the same continuity identity in one state.
 - An exit that mirrors its entrance at full strength.
-- Keyframes driving an interactive state change, so a second click waits out the first.
+- A second click that waits out the first animation or replays it from the start.
 - A duration justified by the hundred-millisecond response-time limit, which measures
   when the system starts responding rather than how long the motion runs.
 - Growing a card's width or height on hover, reflowing its neighbours under the cursor.

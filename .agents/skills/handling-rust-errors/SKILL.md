@@ -115,11 +115,14 @@ kills the process.
 `catch_unwind` catches only unwinding panics. Std documents it as not a general
 try/catch, and as not guaranteed to catch every panic.
 
-**Default, overridable — `catch_unwind` only at an isolation boundary, chosen by
-panic strategy.** Google bans it in first-party code, except as defence in depth
-that is never relied upon, because its products ship with `panic = "abort"`.
-Microsoft permits it per request in a server, followed by a controlled restart. Both
-positions hold, under different strategies:
+[Google’s Rust Style Guide](https://github.com/google/styleguide/blob/c0dac57f2c52/rustguide.md#catch-unwind)
+prohibits `catch_unwind` in first-party Rust, with no defence-in-depth exception.
+It names Chrome, Android and Fuchsia as requiring `panic = "abort"` and leaves the
+strategy for production binaries generally undecided. Microsoft permits a per-request
+catch in a server followed by a controlled restart.
+
+**Default here, where project policy allows it — reserve `catch_unwind` for an
+isolation boundary.** Check the final binary’s panic strategy:
 
 | Panic strategy | Rule |
 | --- | --- |

@@ -78,25 +78,21 @@ assertion the system checks, not as a comment.
 
 - The sum of allocated components equals the rounded total.
 - Gross minus fees minus refunds equals the payout.
-- For every credit there is an equal and opposite debit.
+- For each journal entry, total debits equal total credits per currency.
 
-The last one is double-entry. Use it in any system that moves money between
-parties. Its value is not bookkeeping tradition: it is that
-a single-entry ledger can be wrong in a way no query detects, while a double-entry
-ledger that does not balance is detectably wrong by a query you can run on a
-schedule.
+Use double entry for transfers between parties. Check the totals when posting
+and again on a sweep. A missing credit breaks the invariant. **Posting both
+legs twice does not.** Post a USD 12 settlement twice and the books still
+balance at USD 24 on each side.
 
-Check the invariant where it can fail, which is the write path, and check it again
-on a sweep. A reconciliation sweep that runs nightly and asserts the books balance
-converts a class of silent corruption into an alert.
+Reconcile against the expected settlements by source and settlement reference.
+For that settlement, expect one USD 12 entry. Count entries, not their debit
+and credit lines; flag missing, duplicate or unexpected entries and compare
+amount and currency. Another USD 12 settlement has its own reference.
 
-**The most common way a ledger goes wrong is not arithmetic — it is the same
-event applied twice.** A payment confirmation redelivered, a refund submitted on a
-double-click, a payout job re-run after a timeout: each produces a second entry
-that is individually correct and collectively wrong. No rounding rule protects
-against it, and the invariant above will report the imbalance without explaining
-it. Every handler that moves money needs a deduplication key it did not mint
-itself — see `designing-idempotent-boundaries`.
+To prevent a repeat, use `designing-idempotent-boundaries` if installed;
+otherwise, in this example, enforce a unique settlement reference per source
+on the journal entry and commit it with its lines.
 
 ## Reconciling against a system you do not control
 
@@ -135,5 +131,5 @@ that adds a currency later.
 - When an external record disagrees, is the resolution rule written down?
 - Is every amount stored with its currency, and is the minor-unit scale derived
   rather than assumed?
-- Can any money-moving handler be invoked twice for the same event, and what stops
-  the second invocation from writing a second entry?
+- Would the sweep detect a repeated balanced entry? What prevents a second
+  posting for the same event?

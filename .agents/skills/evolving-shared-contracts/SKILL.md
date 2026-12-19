@@ -38,12 +38,26 @@ Order the change so the agreement precedes the code:
    reviewable unit; the implementation diff is consequence.
 4. Regenerate whatever is generated from it.
 5. Change provider and consumers.
-6. Verify from both sides.
+6. Verify both implementations against the agreement.
 
 If the contract has no canonical artifact, that is the first defect to fix.
 Interfaces described in a wiki page, a README example, a mock fixture, and three
 hand-written types will diverge, and each consumer will be coded against whichever
 one its author happened to read.
+
+### Verify what crosses the wire
+
+For a request, response or event, exercise the writer's real mapper and
+serializer. Check the emitted payload against the contract and feed it to
+the consumer's actual decoder. Assert the values the consumer relies on, not
+just successful parsing. If absent `autoRenew` means true, dropping an
+explicit `false` changes behaviour even when the schema allows omission.
+
+Test each version pair that can meet during rollout, rollback or replay.
+Besides the new pair, that can mean new writer with deployed readers and
+new reader with deployed writers. The sides can run separately using output
+captured from the writer under test. Generated types or hand-written fixtures
+alone cannot prove what it sends.
 
 ## Additive is not automatically safe
 
@@ -114,7 +128,8 @@ everything, and write down what makes the old version retirable.
 - Is there one canonical artifact both sides derive from, or several
   descriptions that can drift?
 - Did the contract change land before the implementation?
-- Can every deployed reader and writer handle the new shape unchanged?
+- Can deployed readers and writers stay unchanged? For wire formats, which
+  version pairs were checked with actual serialized payloads?
 - Does any change repurpose an existing field rather than adding one?
 - For a removal: is there evidence nothing reads it, and over what window?
 - Does the response shape follow storage layout, or a deliberate mapping?

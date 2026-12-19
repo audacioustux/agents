@@ -152,7 +152,7 @@ impl Account for PukuSession {
         let field = |k: &str| user.and_then(|u| u.get(k)).and_then(Value::as_str).filter(|s| !s.is_empty());
         let Some(id) = field("id") else { return SignIn::Out };
         // A refresh keeps `createdAt`; a new login sets it.
-        let created = file.as_ref().and_then(|v| v.get("createdAt")).map(Value::to_string).unwrap_or_default();
+        let created = file.as_ref().and_then(|v| v.get("createdAt")).map_or_default(Value::to_string);
         let stamp = digest(&[id, field("provider").unwrap_or(""), &created].join("\n"));
         SignIn::As(Identity { plan: String::new(), id: digest(id)[..6].to_owned(), stamp: stamp[..12].to_owned() })
     }

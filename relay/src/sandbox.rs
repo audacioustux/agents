@@ -307,7 +307,7 @@ pub fn session_env(ctx: &Ctx, inv: &crate::harness::Invocation) -> Vec<(OsString
     }
     // Last, so no layer above (`session.env`, a development shell) can put another interpreter first.
     if !inv.path_first.is_empty() {
-        let rest = env.iter().find(|(k, _)| k == "PATH").map(|(_, v)| v.clone()).unwrap_or_default();
+        let rest = env.iter().find(|(k, _)| k == "PATH").map_or_default(|(_, v)| v.clone());
         let dirs = inv.path_first.iter().cloned().chain(std::env::split_paths(&rest));
         env.retain(|(name, _)| name != "PATH");
         env.push(("PATH".into(), crate::host::path_of(dirs)));

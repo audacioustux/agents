@@ -1060,7 +1060,7 @@ fn read_file<E: Owned>(file: &Path, from: Option<&Origin>, seen: Mark, out: &mut
 
 /// Every event on the bus, oldest first.
 pub fn read_all(bus: &Path) -> Result<Vec<Stamped>> {
-    Ok(read_since(bus, &Offsets::new())?.map(|(events, _)| events).unwrap_or_default())
+    Ok(read_since(bus, &Offsets::new())?.map_or_default(|(events, _)| events))
 }
 
 /// The events written since `offsets` were taken, oldest first, with the

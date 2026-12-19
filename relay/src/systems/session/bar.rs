@@ -446,7 +446,7 @@ fn exec(ctx: &Ctx, home: &Home, command: &str, tree: &Path, phase: Phase, place:
             Ok(status) => status,
             Err(never) => match never {},
         };
-        let text = place.inbox.read("check.out").map(|f| tail_text(f, 2 * TAIL as u64)).unwrap_or_default();
+        let text = place.inbox.read("check.out").map_or_default(|f| tail_text(f, 2 * TAIL as u64));
         let code = status.code();
         let declared = &ctx.cfg.hooks.check_could_not_run_exit_codes;
         let said = said(code, declared);

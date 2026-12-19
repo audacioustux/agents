@@ -447,7 +447,7 @@ fn enter(
         Err(e) => return Err(fail(format!("waiting for {program}: {e}"), String::new(), false)),
     };
     let stdout = reader.join().unwrap_or_default();
-    let tail = std::fs::File::open(stderr).map(|f| tail_of(f, TAIL_BYTES)).unwrap_or_default();
+    let tail = std::fs::File::open(stderr).map_or_default(|f| tail_of(f, TAIL_BYTES));
     if timed_out(status, started.elapsed(), limit) {
         return Err(fail(format!("timed out after {limit} s"), tail, true));
     }

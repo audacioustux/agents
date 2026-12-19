@@ -276,7 +276,7 @@ pub fn run(json: bool, args: &Args) -> Result<()> {
             None => fail!(Usage, "--since {s}: a duration such as 30m, 12h, 7d or 2w"),
         },
     };
-    let prices = Policy::load()?.map(|(p, _)| p.prices().clone()).unwrap_or_default();
+    let prices = Policy::load()?.map_or_default(|(p, _)| p.prices().clone());
     let (index, refreshed) = refresh(Sweep::Full, None)?;
     let tz = TimeZone::system();
     let now = jiff::Timestamp::now();

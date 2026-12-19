@@ -277,7 +277,7 @@ enum Outcome {
 fn record(port: &crate::bus::Port<QuotaEvent>, home: &Home, run: Run, now_s: i64) -> Result<Outcome> {
     let h = harness_of(home);
     let text = run.text.as_ref();
-    let meters = text.map(|(t, zone)| h.parse_quota(t, now_s, zone)).unwrap_or_default();
+    let meters = text.map_or_default(|(t, zone)| h.parse_quota(t, now_s, zone));
     let account = home.key();
     let sign_in = match accounts::sign_in(home) {
         SignIn::As(id) => Some(id.stamp),
@@ -857,7 +857,7 @@ fn machine_wide(room: &Room, now: u64) -> AccountsView {
             whole: true,
             ..Shown::default()
         };
-        let all: Vec<String> = st.map(|s| s.meters.keys().cloned().collect()).unwrap_or_default();
+        let all: Vec<String> = st.map_or_default(|s| s.meters.keys().cloned().collect());
         shown.extend(meter_rows(&main, &row.account, st, None, (tightest, &all), now));
         rows.push(row);
     }
@@ -1105,7 +1105,7 @@ mod tests {
     }
 
     fn queued(name: &str, model: Option<&str>) -> Job {
-        let models = model.map(|m| BTreeMap::from([("omp".to_owned(), m.to_owned())])).unwrap_or_default();
+        let models = model.map_or_default(|m| BTreeMap::from([("omp".to_owned(), m.to_owned())]));
         Job { name: name.into(), status: Status::Queued, models, ..Job::default() }
     }
 

@@ -60,7 +60,7 @@ pub fn list(cfg: &Config, json: bool) -> Result<()> {
                 p.harness.clone().unwrap_or_else(|| "-".into()),
                 p.model.clone().unwrap_or_else(|| "-".into()),
                 p.effort.clone().unwrap_or_default(),
-                p.budget.map(|b| format!("${b}")).unwrap_or_default(),
+                p.budget.map_or_default(|b| format!("${b}")),
                 match p.readonly {
                     Some(true) => "read-only".into(),
                     Some(false) => "build".into(),

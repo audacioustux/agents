@@ -357,7 +357,7 @@ impl Ctx {
         let gz = self.job_file(job, &format!("{ext}.gz"));
         if gz.exists() {
             let out = Command::new("gzip").arg("-dc").arg(&gz).stderr(Stdio::null()).output();
-            text.extend(out.ok().filter(|o| o.status.success()).map(|o| o.stdout).unwrap_or_default());
+            text.extend(out.ok().filter(|o| o.status.success()).map_or_default(|o| o.stdout));
         }
         text.extend(std::fs::read(self.job_file(job, ext)).unwrap_or_default());
         String::from_utf8_lossy(&text).into_owned()
@@ -556,8 +556,7 @@ impl Ctx {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .stderr(Stdio::null())
             .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-            .unwrap_or_default();
+            .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned());
         for key in names.split('\0').filter(|k| !k.is_empty()) {
             let off = if key.ends_with(".required") { "false" } else { "" };
             c.arg("-c").arg(format!("{key}={off}"));

@@ -55,7 +55,7 @@ fn never_done_red(ended: Ended, check: Option<&CheckRun>) -> Ended {
 fn ask(ctx: &Ctx, job: &Job, run: &Ran<'_>, ended: &Ended, check: Option<&CheckRun>) -> Result<Request> {
     let (mut req, _) = request(ctx, job, run, Point::Ended)?;
     let how = if ended.0 == Outcome::Done { "done" } else { "failed" };
-    req.situation = format!("The run ended {how}{}.", ended.1.as_deref().map(|r| format!(": {r}")).unwrap_or_default());
+    req.situation = format!("The run ended {how}{}.", ended.1.as_deref().map_or_default(|r| format!(": {r}")));
     if let Some(dir) = run.dir {
         let now = checkpoint::point(dir, &run.inbox.join("checkpoint.index"));
         req.evidence = checkpoint::evidence(dir, &checkpoint::base(dir, &[]), &now);

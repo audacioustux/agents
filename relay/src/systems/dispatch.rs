@@ -516,7 +516,7 @@ fn session_job(worker: &Job, harness: &str, model: Option<&str>, since: u64) -> 
         name: format!("{}.check", worker.name),
         kind: crate::bus::Kind::Read,
         harnesses: vec![harness.to_owned()],
-        models: model.map(|m| [(harness.to_owned(), m.to_owned())].into()).unwrap_or_default(),
+        models: model.map_or_default(|m| [(harness.to_owned(), m.to_owned())].into()),
         queued_at: since,
         ..Job::default()
     }

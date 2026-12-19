@@ -29,7 +29,7 @@ Linux only. It replaces `lanes`, the Deno runner that was here before. See
   (`~/.omp/profiles/<name>`), `puku-cli` per config dir and sign-in
   (`PUKU_CONFIG_DIR=~/.puku-cli.work APP_NAME=pukucode.work puku-cli auth login`). puku also
   needs `node`, which it runs on anyway, for its quota (found as a program is, below).
-- Rust 1.99 to build it (the toolchain file pins it).
+- A nightly Rust to build it (rust-toolchain.toml pins the date).
 
 ```sh
 cargo install --path relay --locked      # puts `relay` in ~/.cargo/bin (--root ~/.local: ~/.local/bin)
@@ -1586,7 +1586,7 @@ what was recorded:
   when it was taken: every `PATH` directory, and every store path (`/nix/store/<name>`,
   `/gnu/store/<name>`) any of its variables names. Before the record admits a job, or `relay devshell
   warm` calls it `warm`, each is looked at (a stat); while one is gone, as after `nix-store --gc`
-  collected it, the board says `dev shell needs warming again: /nix/store/…-cargo-1.99 is gone` and a
+  collected it, the board says `dev shell needs warming again: /nix/store/…-cargo-<version> is gone` and a
   warm-up enters it again, under the same key.
 - **Held, not failed.** Until the record holds the current key, every job (read-only ones too,
   since a brief may run the shell's tools) stays queued with the reason on the board:

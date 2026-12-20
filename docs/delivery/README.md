@@ -13,9 +13,13 @@ At [d289f6e](https://github.com/audacioustux/agents/tree/d289f6ea8ee96570cc7a767
 
 [Relay](../../relay/README.md) still offers a sandboxed unattended queue. A separate working directory and restricted model tools are not equivalent to a sandbox. Keep untrusted code out of the supervised runner, including its verification commands. Do not copy the [historical dispatcher](../plans/relay-dispatch-cost.md) merely to reproduce its queue interface.
 
+## Where to run an assignment
+
+Keep ordinary agents, incremental builds, language servers and tests together on one trusted host. Compare against offload using verified results/hour, cold and warm caches, queue time and replay cost. Delegate a whole independent change to a second host when useful; exchange commits rather than synchronize mutable workspaces. Neither local execution nor an agent's own test report bypasses independent review or required repository checks. See the [companion host design](https://github.com/audacioustux/tux.bd/pull/3).
+
 ## H: test the failure boundary first
 
-**Documented, not demonstrated after host loss:** installed OMP help `omp://session-operations-export-share-fork-resume.md`, section “CLI --restore”, distinguishes reopening a transcript (`--resume`) from continuing an interrupted interactive turn (`--restore`). Eligible non-isolated persisted children may revive first. An entirely interrupted tool batch may run again. A process, shell, in-memory evaluation or open connection does not come back with its transcript.
+[Local PTY trials](recovery-trials.md) recovered interrupted read-only sessions but also demonstrated a repeated effect. **Documented, not demonstrated after host loss:** installed OMP help `omp://session-operations-export-share-fork-resume.md`, section “CLI --restore”, distinguishes reopening a transcript (`--resume`) from continuing an interrupted interactive turn (`--restore`). Eligible non-isolated persisted children may revive first. An entirely interrupted tool batch may run again. A process, shell, in-memory evaluation or open connection does not come back with its transcript.
 
 For **managed delivery**, never use `--restore` or `/restart` to replay the operator. Inspect `delivery status`, private refs, the Git common directory's SQLite database, retained workspaces, session files and completion seals together. Preserve paths and identities across recovery. Inspect remote jobs before retry. Reuse an identical manifest only after reconciliation; a missing seal, changed digest, ambiguous claim or orphan ref requires inspection, not expiry. A second clone has no knowledge of the first clone's claims.
 

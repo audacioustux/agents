@@ -1,56 +1,21 @@
 ---
 name: reviewer-gate-around-commits
-description: "Require a reviewer-agent pass before major task execution and after every commit"
-condition:
-  # `git commit` carrying a message: -m, -F, --message, --file.
-  # `git` and `commit` are often separated (`git -c user.name=x commit`), as are
-  # `commit` and the flag (`git commit -q -F -`); both gaps must be tolerated.
-  - 'git\s[^\n|;&]*\bcommit\b[^\n|;&]*\s(-F|-m|--file|--message)\b'
-  # `git commit` with an explicit pathspec: the `-- <paths>` form
-  - 'git\s[^\n|;&]*\bcommit\b[^\n]*--\s'
-scope: "tool:bash"
+description: Review the change being delivered, including native selective commits.
+alwaysApply: true
 ---
 
-## Read every deleted line before committing
+Before committing, inspect the selected diff, including every deletion. Use the
+native commit draft or the staged diff, whichever will actually be committed.
 
-```bash
-git diff --cached | grep '^-'
-```
+Follow stricter project rules first. For routine, reversible edits, run the
+relevant checks. Don't request another review just because a commit was made.
 
-Confirm you meant to remove each one. An `Edit` whose line range is wider
-than its replacement body deletes the excess silently — a lead-in, a fence,
-the tail of a sentence — and every repo gate stays green.
+For a feature, a substantial refactor or a change to shared configuration or
+policy, get a fresh independent review of the complete change before publishing
+or merging. For credentials, authorization, money, inventory, migrations or
+production changes, also challenge the design independently before implementing.
 
-This is the whole structural check. Git knows exactly what was removed;
-nothing needs to infer it from the result.
-
-## Reviewer agent is a gate, not an option
-
-Major task = multi-file edit, new section, mechanism replacement, schema
-addition, or landing agent findings.
-
-**Before:** state what changes and why, **read** the reply, answer the
-objections, then edit. One dispatch with no reply round is not a
-conversation. Zero pushback usually means the brief was too vague.
-
-**After:** dispatch over the committed diff (`git show <sha>`), not your
-summary of it.
-
-Ask reviewers for judgement — wrong claims, missing registrations, bad
-design. Do not ask them to re-verify a measurement you can run yourself;
-that is slower and less reliable than running it.
-
-## A green gate is not a review
-
-Whatever this project's checks are — linters, type checks, link checkers,
-schema validators, test suites — they answer "is it well-formed?", never
-"is it right?". They stay green on a deleted heading, an inverted fence
-pair, a duplicated paragraph, and a correct-looking claim that is false.
-
-Run them because a red one is cheap information. Never read a green one as
-a review having happened.
-
-## If a commit already landed unreviewed
-
-Review it now; land the correction as a follow-up. Do not carry the debt
-into the next task.
+Give the reviewer the requirements, exact base and tip (or frozen patch) and
+check results. Resolve blocking findings before proceeding. Recheck changed
+behavior and review material corrections, not unchanged work. An advisor note,
+green CI or an unavailable reviewer does not satisfy a required review.

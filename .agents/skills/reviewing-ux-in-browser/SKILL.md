@@ -54,6 +54,15 @@ Check:
 - success/completion state,
 - authenticated/unauthenticated state where relevant.
 
+**For a visual cleanup, capture what must survive before editing.** Reviewing
+an existing patch? Use the original build or prior traces and tests. For each
+changed control and distinct state, note the item, action and result: where a
+link goes, which field and value a form sends, or what changes. Include
+secondary actions and menus. Try apparent decoration too: a parent can handle
+clicks on a badge, or the badge can supply a link's accessible name.
+Use safe test data and isolated integrations for side effects. If that's not
+possible, mark the action unverified rather than sending a real message or order.
+
 ### 3. Inspect visual and responsive behavior
 
 At minimum, inspect:
@@ -92,6 +101,13 @@ Address controls by role and accessible name or stable test id, never by
 position or generated class. After a reorder or redraw, find the item again
 by a distinguishing detail such as its order number, then locate the action
 inside it. Every row can legitimately say “Archive”. Stop on ambiguity.
+
+After a visual cleanup, replay the actions from step 2 under matching conditions.
+For repeated controls, try two different items: both “Preview” buttons can be
+present yet open the first row's record. Compare results and accessible names,
+not counts or handler names. Source changes suggest what to test, not what broke.
+Distinguish regressions from agreed changes and pre-existing defects. Without
+before evidence, report current behavior and leave preservation unverified.
 
 For a change meant to persist, verify a final response confirming the change
 for that item or read it back from the authoritative source. A toast, vanished
@@ -132,6 +148,7 @@ Do not mark UI work complete until:
 - no blocking console/runtime errors appear on the reviewed path,
 - primary path works with keyboard,
 - primary actions remain reachable at constrained widths,
+- visual cleanup preserves affected actions and their results except for agreed changes,
 - overlays remain stable under dynamic content,
 - light and dark themes both look intentional,
 - normal and muted text remain readable,
@@ -151,6 +168,7 @@ When browser tools are unavailable, provide this to the user:
 7. Open DevTools and check console errors plus failed network requests.
 8. For custom touch gestures, try scrolling, interrupt a drag and try again without reloading.
 9. Confirm loading, empty, error and success states, including whether saved changes persist on the intended item.
+10. For a visual cleanup, compare the affected actions with the original, including links and fields outside the main path.
 
 ## Anti-patterns
 

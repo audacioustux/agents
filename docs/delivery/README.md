@@ -55,4 +55,4 @@ flowchart TB
 
 ## Do we need another scheduler?
 
-Not for the measured workload. [Paired trials](benchmarks.md) found no consistent speed advantage over [Relay](../../relay/README.md), which still provides sandboxed queued execution. Use GitHub Actions for repository events. Consider a [cross-host queue](recovery-trials.md#when-to-test-a-queue) only if another machine must finish work after the submitting host disappears.
+Not for the measured workload. In [paired trials](benchmarks.md), neither OMP nor the retired Relay queue consistently finished first. Use OMP for supervised work and GitHub Actions for repository events. Consider a [cross-host queue](recovery-trials.md#when-to-test-a-queue) only if another machine must finish work after the submitting host disappears.

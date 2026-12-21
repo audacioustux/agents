@@ -4,8 +4,6 @@ description: Use when a hard, open design problem needs exploring rather than re
 uses:
   - name: challenging-assumptions
     source: audacioustux/agents
-  - name: relay
-    source: audacioustux/agents
   - name: reviewing-a-design-corpus
     source: audacioustux/agents
   - name: requesting-code-review
@@ -49,7 +47,7 @@ decided.
 flowchart TD
   seed["Seed: one shared brief<br/>ground rules, read list, subject"]
   r1["Round 1: each voice alone<br/>fresh sessions, in parallel"]
-  r2["Round 2: each voice forks its own session<br/>reads the others verbatim, plus the driver's notes"]
+  r2["Round 2: each voice revisits its answer<br/>with the others' text and the driver's notes"]
   adv["Round 3: a fresh adversary<br/>reads all rounds, breaks the convergence"]
   rec["Record: voices verbatim + README<br/>converged, broken, survives, owner question"]
   more{"Did the adversary break the core,<br/>and is there a new repair?"}
@@ -125,13 +123,12 @@ claims is needed, run the variant without that rule and report the step count to
 the failure. A model with no failing variant proves only that it checks nothing.
 The report states its scope (actors, moves, losses) and what it leaves out.
 
-### Round 2: fork each voice, paste the others verbatim
+### Round 2: return to each voice, paste the others verbatim
 
-- **Fork each voice's own session** (`relay queue add NAME --fork JOB --after JOB`).
-  Queue round 2 as soon as the last round-1 answer lands and the round-2 briefs
-  are written, while the prompt cache is warm; a late fork re-reads the whole
-  transcript at full price. It cannot go earlier: a fork needs its parent's
-  session, and the brief is fixed when queued, before the others' answers exist.
+- **Use the harness's own agents.** Once all answers are in, send each voice a
+  follow-up in its own session. If a session ended, start a fresh agent with
+  that voice's seed, lens and exact round-1 answer first. No queue or fork is
+  required. Never have two writers resume the same session.
 - **Paste the other voices' round-1 text verbatim.** A summary drops the detail
   that mattered and anchors every voice on your reading.
 - **Add a short driver section:** where they converged, the one disagreement that
@@ -199,12 +196,12 @@ broke, which ideas are new. Then ask the questions, each with its trade-off.
 | Every voice's position is a variant of the driver's recommendation | Move the driver's ideas into a "wild, from the driver" block; restate the subject as constraints only |
 | Two voices with the same lens, or lenses named "reviewer" | Re-pick lenses by the mechanisms each brings |
 | Round 2 brief says "the engineer proposed X" | Paste the engineer's file verbatim |
-| The adversary job was queued with `--fork` | Queue it fresh; give it the round files to read |
+| The adversary inherited a voice's session | Start fresh with neutral claims before sharing round files |
 | A voice reports a model that passes, with no broken variant | Ask for the variant without each rule and its step count to failure |
 | A cost is given per operation, but not per entity at rest or system-wide | Ask for all three grains at the target scale |
 | The README or spec says "the salon decided" | Change it to "proposed, not ruled"; take the question to the owner |
 | The owner question offers one option and a straw man | Use the adversary's rewrite, which names the trade-off |
-| Round 2 queued hours after round 1 | Write the round-2 briefs as soon as the last round-1 answer lands, and queue the forks then. Not earlier: a fork needs its parent's session, and its brief is fixed when queued |
+| A voice replies before the last answer is in | Wait for every round-1 answer before sending follow-ups |
 | The driver's lean is first written down after the voices answer | Write it before round 1; score it with the rest |
 | Voices agreed, so the claim is reported as settled | Survives only after the adversary tested it |
 | A voice's round-1 idea is the one a review already broke | Add a "dead, do not repair" block to the seed, with what killed each |
@@ -217,12 +214,6 @@ broke, which ideas are new. Then ask the questions, each with its trade-off.
 - Voices: 2-3 lenses chosen for their mechanisms; one prices at the target scale.
 - Return: position first; per idea, borrows, cost at three grains, forbids, kills it; evidence tags; questions; FINAL.
 - Models: stdin, bounded, a failing variant per needed rule.
-- Round 2: fork own session, others verbatim, driver's convergence, disagreement and questions.
+- Round 2: follow up or restore each voice's context, others verbatim, driver's convergence, disagreement and questions.
 - Round 3: fresh adversary, named targets, counterexamples, what survives, rewritten owner question.
 - Record: voices verbatim, README, proposed not ruled; owner told as a conversation.
-
-The `relay` skill owns the commands (`queue add`, `--fork`, `--after`, profiles,
-landing), and is the default runner. Round 2 needs a harness that can fork; relay
-refuses `--fork` on one that cannot (omp, for one). For such a voice, or with no
-relay at all, queue round 2 fresh and paste the voice's own round-1 output at the
-top of its round-2 brief.

@@ -105,5 +105,8 @@
   ["r106", "First synthesize the interview transcripts and biases in our sample. Then choose the buyer segment and defensible differentiation against their current alternatives.", ["researching-customers", "positioning-products"]],
   ["r107", "Two separate audits: why are our old URLs dropping out of Google after migration, and is our randomized checkout experiment a win on completed purchases?", ["auditing-search-visibility", "optimizing-conversions"]],
   ["r108", "Please edit my personal letter for voice, then separately write the empty state and error message for the upload form.", ["editing-prose", "writing-interface-copy"]],
-  ["r109", "Deslop this email to my board while keeping my voice and all quotations exactly as given.", ["editing-prose"]]
+  ["r109", "Deslop this email to my board while keeping my voice and all quotations exactly as given.", ["editing-prose"]],
+  ["r110", "Turn these service notes into a README that shows new engineers where requests go and how to get started.", ["writing-technical-documentation"]],
+  ["r111", "Restructure our recovery runbook so the on-call engineer can tell when to stop and how to confirm success.", ["writing-technical-documentation"]],
+  ["r112", "The selective commit leaves out two files from the reviewed patch. Does the review still cover what we intend to publish?", ["requesting-code-review"]]
 ]

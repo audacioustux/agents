@@ -233,6 +233,8 @@ contention. `testing-skills` evaluates the agent's behavior, not the application
 | `optimizing-conversions` | Where visitors drop out after arrival and whether an intervention improves the intended outcome. |
 | `writing-interface-copy` | Words in the product and on its landing pages once the offer is clear. |
 | `editing-prose` | Revising existing correspondence, articles and technical prose without changing the account or the writer's voice. |
+| `writing-technical-documentation` | Structuring READMEs, architecture guides, runbooks and references around the reader’s task. |
+| `diagramming-with-mermaid` | Choosing, writing and checking a diagram once a Mermaid view is needed. |
 
 These are separate tasks. A question about customer evidence doesn't commission a campaign. A search diagnosis doesn't authorize connecting an account or publishing redirects.
 

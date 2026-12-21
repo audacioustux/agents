@@ -1,6 +1,6 @@
 ---
 name: requesting-code-review
-description: Use when a completed task, feature or branch needs independent code review, including before merge. Not for responding to feedback already received.
+description: Use when arranging independent review of a task, feature, selective commit or branch before publication or merge, or checking whether prior review covers the selected changes. Not for responding to reviewer feedback.
 uses:
   - name: weighing-quality-dimensions
     source: audacioustux/agents
@@ -27,6 +27,22 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 - When stuck (fresh perspective)
 - Before refactoring (baseline check)
 - After fixing complex bug
+
+A routine, reversible edit doesn’t need a new review just because you committed
+it. Follow stricter project gates. For high-risk work, challenge the design
+independently **before implementation**. That does not review the finished patch.
+
+## What will actually ship?
+
+Inspect the exact commit selection, including deletions. Use the selective
+commit draft if that’s what will be committed, not the whole working tree or
+an unrelated staged diff. For example, if the draft drops a permission check
+but omits its replacement, stop. Reconcile intent with the owner rather than
+silently including someone else’s work. Check and review the resulting candidate.
+
+A running advisor’s notes, a passing check or an unavailable reviewer cannot
+stand in for a required fresh review. Hold publication until it happens and
+blocking findings are resolved.
 
 ## How to Request
 

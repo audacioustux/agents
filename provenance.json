@@ -475,7 +475,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "c003b142836a13dd54ae1f395dac9b2c1f90fb2af31563de0eeaa3a40495e5fc",
+          "sha256": "babea84a1936a0c6ff6a56b8ba3caea9d68abd5c534e9e4ba7435a9f5a0a79a2",
           "upstream": {
             "status": "diverged",
             "sha256": "ed2addbaba3b1bdf5013c6741640bd4e08c087e14026ed29bf16c427a39dd6ad"
@@ -1153,7 +1153,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "0fbefa823fcded247af7e3bccb0988bfa6ac7193095543eb39a9b168cb60f077",
+          "sha256": "d5f280ecdba6f2a9f1d54141b56f4cff2f4c992a618d2ca7d383bcccaa67a215",
           "upstream": {
             "status": "diverged",
             "sha256": "d71cc01ba56d2325cf8af5f7c11837819b63ecd57de0bfdb812f7f3ff7751df8"
@@ -1987,6 +1987,24 @@
       "owned": true,
       "note": "2026-09-12: three rules added after surveying wshobson/agents (94 plugins / 202 agents / 183 skills, HEAD 2026-09-01). The repo is predominantly persona prompts; its adoptable content was in its own CI-enforced authoring guide, docs/authoring.md. (1) The flat-namespace failure mode restates docs/authoring.md:81-85 vendor-neutrally. (2) The diagnostic blast-radius/false-positive rule generalises the authoring habit in plugins/dgx-spark-ops/skills/spark-training-gotchas/references/gotcha-checks.md, which is hardware-locked and was not adopted as content. (3) The caller-supplied-input rule derives from docs/authoring.md:89-115. It was rejected in the first pass on a zero-surface measurement that scanned only top-level SKILL.md files; a wider scan of all 241 installed markdown files found three unframed interpolations in the vendored guide and recommend skills, so it was adopted and stated as a consumption rule as well as an authoring one. It does not carry upstream's claim that values inside fenced code 'are not prompt text' (docs/authoring.md:110) - that is false; fenced text still reaches the model, and upstream's own clause is about what its gardener checks. The PostgreSQL NULL-vacuity gotcha was rejected as already owned by the managed skill schema-constraint-vacuity-audit."
     },
+    "writing-technical-documentation": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Replaces the project-only technical documentation rule. Owns structure and safe reading order, not editorial voice or diagram mechanics. External references are research inputs only.",
+      "references": [
+        { "repo": "github/awesome-copilot", "sha": "ff621dadd3b03a0494ee6cc1ed6a51972288839f", "path": "skills/documentation-writer/SKILL.md", "license": "MIT" },
+        { "repo": "softaworks/agent-toolkit", "sha": "3027f20f3181758385a1bb8c022d4041dfb4de84", "path": "skills/crafting-effective-readmes/SKILL.md", "license": "MIT" },
+        { "repo": "softaworks/agent-toolkit", "sha": "3027f20f3181758385a1bb8c022d4041dfb4de84", "path": "skills/c4-architecture/SKILL.md", "license": "MIT" },
+        { "repo": "riekelt/technical-writer", "sha": "d6c17be81adad54ee9b0fc90af54e3817846011d", "path": "plugins/technical-writer/skills/writing-runbooks/SKILL.md", "license": "MIT" },
+        { "repo": "anthropics/skills", "sha": "c82f95bc9d46711013adb11f692bcd915f559ce0", "path": "skills/doc-coauthoring/SKILL.md", "license": "No license identified for this skill; reference only" }
+      ],
+      "files": {
+        "SKILL.md": {
+          "sha256": "6bd7bf69f46cbf16f8aeb82012a1a8753be2324374271e3840a754a25ab3d3c2"
+        }
+      }
+    },
     "handling-secrets-and-credentials": {
       "owned": true,
       "presentInTree": true,
@@ -2352,11 +2370,11 @@
     },
     "anthropics/skills": {
       "sha": "c82f95bc9d46711013adb11f692bcd915f559ce0",
-      "examined": "2026-12-19",
-      "scope": "skills/skill-creator/SKILL.md and agents/{grader,analyzer}.md",
+      "examined": "2026-12-22",
+      "scope": "Reader Testing in skills/doc-coauthoring/SKILL.md; Dec 19: skills/skill-creator/SKILL.md and agents/{grader,analyzer}.md",
       "disposition": "adapted",
-      "note": "Calibrate graders against false passes and false failures in testing-skills. No viewer, optimizer or run quotas.",
-      "license": "Apache-2.0 (skill-creator only)"
+      "note": "Test important docs without conversation context. No copied text or required coauthoring workflow. Calibrate graders against false passes and false failures in testing-skills. No viewer, optimizer or run quotas.",
+      "license": "Apache-2.0 (skill-creator only); no specific license found for doc-coauthoring"
     },
     "apollographql/skills": {
       "sha": "7bb6475737811c4e20d6cee177d582b091ad44e0",
@@ -2479,11 +2497,11 @@
       "license": "MIT"
     },
     "github/awesome-copilot": {
-      "sha": "ccf3a00b8ff9e1f885aa0b6d6599d04ec11d226b",
-      "examined": "2026-12-19",
-      "scope": "Repository metadata; prior refactor disposition",
-      "disposition": "covered",
-      "note": "Smell review belongs to reviewing-for-bloat. No full marketplace re-audit.",
+      "sha": "ff621dadd3b03a0494ee6cc1ed6a51972288839f",
+      "examined": "2026-12-22",
+      "scope": "Diátaxis document types and audience in skills/documentation-writer/SKILL.md",
+      "disposition": "adapted",
+      "note": "Separate first use, procedures, lookup and explanation by reader need. No outline approval ritual. Earlier metadata review at ccf3a00b8ff9e1f885aa0b6d6599d04ec11d226b left smell review with reviewing-for-bloat.",
       "license": "MIT"
     },
     "google/elephant-goldfish-model": {
@@ -2711,6 +2729,14 @@
       "note": "Consult vendor guidance on demand. No recurring video workflow established; no installation or copied content.",
       "license": "No repository license identified; reference only"
     },
+    "riekelt/technical-writer": {
+      "sha": "d6c17be81adad54ee9b0fc90af54e3817846011d",
+      "examined": "2026-12-22",
+      "scope": "Rehearsal, rollback and verification in plugins/technical-writer/skills/writing-runbooks/SKILL.md",
+      "disposition": "adapted",
+      "note": "Mark untried variants at the branch and identify irreversible actions before execution. No mandatory per-step template.",
+      "license": "MIT"
+    },
     "Rust-Coding-Guidelines/rust-coding-guidelines-zh": {
       "sha": "6b3fc48b285b4f87696634a3e18572d010b30fd4",
       "examined": "2026-12-19",
@@ -2750,6 +2776,14 @@
       "scope": "HEAD metadata only vs September registry survey",
       "disposition": "rejected",
       "note": "Latest commit predates prior survey. Keep the earlier exclusion; prior survey did not pin a SHA.",
+      "license": "MIT"
+    },
+    "softaworks/agent-toolkit": {
+      "sha": "3027f20f3181758385a1bb8c022d4041dfb4de84",
+      "examined": "2026-12-22",
+      "scope": "Audience selection in skills/{crafting-effective-readmes,c4-architecture}/SKILL.md",
+      "disposition": "adapted",
+      "note": "Choose the entry path and level of detail for the reader. Skip fixed templates and mandatory C4 views.",
       "license": "MIT"
     },
     "Spielewoy/autoprompt-skill": {

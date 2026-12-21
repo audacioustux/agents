@@ -9,8 +9,13 @@ composer:
   shape: band
   tokenRate: false
   providerIcon: false
+terminal:
+  showImages: false
 tui:
   resizeScrollback: rebuild
+  renderSvg: false
+  renderEmbeds: false
+  autoGraph: "off"
 lsp:
   diagnosticsOnEdit: true
 

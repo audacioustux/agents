@@ -1,6 +1,14 @@
 # Delivery benchmarks, phases A–G
 
-**19–20 December 2026.** On one Linux laptop, native OMP ran 30 overlapping, narrowly scoped writers in C. The Relay pairs in F used six slots and just 12 writers. Native OMP did **not** consistently beat Relay in the two order-reversed comparisons. Both workflows passed the original feature checks in G while breaking the same existing API. Keep independent review of the combined revision; these runs do not establish a safe concurrency default or justify replacing a sandboxed queue.
+[How OMP runs a change](README.md) · [Interruption trials](recovery-trials.md)
+
+**December 19–20, 2026.** Native OMP ran 30 overlapping writers on one Linux laptop. That’s not a safe default for every workload.
+
+| Question | Finding |
+| --- | --- |
+| Does adding writers help? | In C, 16 and 30 writers finished in nearly the same total time once remote checks were included. |
+| Was OMP faster than Relay? | In F, the first workflow won both times. The six-slot runs used 12 writers, not 30. |
+| Were passing feature tests enough? | In G, both workflows broke the same existing API. Review the combined revision. |
 
 The experiments used OMP 19.8.4, Git and disposable checkouts on ZFS. The shared user cgroup had a 9 GiB memory ceiling and no explicit CPU quota. Process RSS, proportional resident memory (PSS) and cgroup usage measure different things. Cgroup samples include other processes and cache; mount usage includes unrelated writes. Background load, provider latency and remote check time varied. Unless repetitions are stated, each configuration ran once.
 

@@ -5,7 +5,7 @@ and the deployed stacks.
 
 Start at [`.agents/skills/README.md`](.agents/skills/README.md).
 
-[Delivery experiments and recovery limits](docs/delivery/README.md) compare supervised OMP batches with Relay and define what to test before unattended use.
+[How OMP runs a change](docs/delivery/README.md) covers model routing, supervised batches and recovery after interruption.
 
 [`relay/`](relay/README.md) queues coding-agent tasks for any repository and runs them as sandboxed,
 headless Claude Code sessions on whichever account has quota to spare. It replaces `lanes`.

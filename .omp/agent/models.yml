@@ -1,147 +1,131 @@
 providers:
   omniroute:
     baseUrl: https://omni.tux.bd/v1
-    apiKey: REDACTED
+    # Supply this environment variable locally. Never put its value in Git.
+    apiKey: OMNIROUTE_API_KEY
     api: openai-completions
     compat:
-      supportsReasoningEffort: true # OmniRoute understands reasoning_effort
-      supportsDeveloperRole: false # send system role, OmniRoute translates
-    # Explicit list keeps the cache key as bare `omniroute` so enabledModels
-    # validation can resolve `omniroute/<id>` patterns.
-    #
-    # All custom combos are created via OmniRoute's /api/combos.
-    # Mirrors enabledModels in config.yml.
+      supportsReasoningEffort: true
+      supportsDeveloperRole: false
+      thinkingFormat: openai
     models:
       - id: auto/smart
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: pro-chat
+      - id: auto/pro-chat
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: best-chat
+      - id: auto/best-chat
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: chat
+      - id: auto/chat
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: claude-opus
+      - id: auto/claude-opus
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 204800
-      - id: claude-sonnet
+      - id: cc/claude-opus-5-5
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 204800
-      - id: pro-coding
+      - id: cc/claude-sonnet-5-5
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [low, medium, high, xhigh, max] }
+        input: [text, image]
+        contextWindow: 204800
+      - id: cc/claude-haiku-5-5
+        reasoning: true
+        thinking: { mode: effort, efforts: [low, medium, high, xhigh, max] }
+        input: [text, image]
+        contextWindow: 204800
+      - id: cc/claude-fable-5-2
+        reasoning: true
+        thinking: { mode: effort, efforts: [low, medium, high, xhigh, max] }
+        input: [text, image]
+        contextWindow: 204800
+      - id: cx/gpt-6.3-astra
+        reasoning: true
+        thinking: { mode: effort, efforts: [low, medium, high, xhigh, max] }
+        input: [text, image]
+        contextWindow: 400000
+      - id: minimax/MiniMax-M3.1-Flash
+        reasoning: true
+        thinking: { mode: effort, efforts: [low, medium, high, xhigh, max] }
+        input: [text, image]
+        contextWindow: 204800
+      - id: auto/claude-sonnet
+        reasoning: true
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
+        input: [text, image]
+        contextWindow: 204800
+      - id: auto/pro-coding
+        reasoning: true
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: best-coding
+      - id: auto/best-coding
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: coding
+      - id: auto/coding
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: best-coding-fast
+      - id: auto/best-coding-fast
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: pro-fast
+      - id: auto/pro-fast
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: best-fast
+      - id: auto/best-fast
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: fast
+      - id: auto/fast
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: best-free
+      - id: auto/pro-reasoning
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
-        input: [text, image]
-        contextWindow: 131072
-      - id: pro-reasoning
-        reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: best-reasoning
+      - id: auto/best-reasoning
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: reasoning
+      - id: auto/reasoning
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: pro-vision
+      - id: auto/pro-vision
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000
-      - id: best-vision
+      - id: auto/best-vision
         reasoning: true
-        thinking:
-          mode: effort
-          efforts: [minimal, low, medium, high, xhigh, max]
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh, max] }
         input: [text, image]
         contextWindow: 512000

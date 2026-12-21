@@ -1,0 +1,7 @@
+advisors:
+  - name: Engineering
+    scope: main
+    includeReasoning: false
+    reviewMode: turn
+    reviewInterval: 5
+    tools: [read, grep, glob]

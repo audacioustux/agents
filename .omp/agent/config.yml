@@ -1,179 +1,78 @@
-setupVersion: 2
-theme: 
-  dark: dark-catppuccin
-  light: light-catppuccin
+setupVersion: 3
 symbolPreset: ascii
-statusLine: 
-  preset: default
-  separator: slash
+theme:
+  dark: dark-catppuccin
+  light: light
+statusLine:
   transparent: true
-  sessionAccent: true
-  compactThinkingLevel: false
-  contextLine: percentage
-display: 
-  showTokenUsage: false
-  shimmer: classic
-task: 
-  showResolvedModelBadge: true
-  enableLsp: true
-  maxRecursionDepth: 2
-  eager: preferred
-  isolation: 
-    commits: ai
-  maxConcurrency: 4
-  enableEffort: true
-  maxRuntimeMs: 0
-  agentAdvisor: 
-    task: "on"
-defaultThinkingLevel: auto
-memory: 
-  backend: mnemopi
-enabledModels: 
-  - omniroute/auto/smart
-  - omniroute/pro-chat
-  - omniroute/best-chat
-  - omniroute/chat
-  - omniroute/claude-opus
-  - omniroute/claude-sonnet
-  - omniroute/pro-coding
-  - omniroute/best-coding
-  - omniroute/coding
-  - omniroute/best-coding-fast
-  - omniroute/pro-fast
-  - omniroute/best-fast
-  - omniroute/fast
-  - omniroute/best-free
-  - omniroute/pro-reasoning
-  - omniroute/best-reasoning
-  - omniroute/reasoning
-  - omniroute/pro-vision
-  - omniroute/best-vision
-modelRoles: 
-  default: omniroute/best-chat:xhigh
-  smol: omniroute/chat
-  slow: omniroute/pro-chat:max
-  plan: omniroute/pro-reasoning:max
-  commit: omniroute/best-fast:low
-  vision: omniroute/best-vision
-  designer: omniroute/pro-vision:xhigh
-  task: omniroute/best-coding
-  advisor: omniroute/best-reasoning
-  tiny: omniroute/fast:low
-retry: 
-  enabled: true
-  maxRetries: 100
-  baseDelayMs: 10000
-  modelFallback: true
-  fallbackRevertPolicy: cooldown-expiry
-  fallbackChains: 
-    default: 
-      - omniroute/chat:xhigh
-    smol: 
-      - omniroute/best-chat:medium
-      - omniroute/best-free:xhigh
-      - omniroute/auto/smart
-    slow: 
-      - omniroute/best-chat:max
-    plan: 
-      - omniroute/pro-chat:max
-    commit: 
-      - omniroute/best-coding-fast:low
-      - omniroute/best-free
-      - omniroute/auto/smart
-    vision: 
-      - omniroute/pro-vision
-    designer: 
-      - omniroute/best-vision:max
-    task: 
-      - omniroute/coding:xhigh
-    advisor: 
-      - omniroute/reasoning:xhigh
-    tiny: 
-      - omniroute/best-fast:minimal
-      - omniroute/best-free:low
-      - omniroute/auto/smart
-tui: 
-  tight: false
-  hyperlinks: auto
-  imeSafeCursor: true
-advisor: 
-  enabled: true
-  syncBacklog: "1"
-features: 
-  unexpectedStopDetection: smart
-autolearn: 
-  enabled: true
-  autoContinue: true
-lsp: 
-  formatOnWrite: true
+composer:
+  shape: band
+  tokenRate: false
+  providerIcon: false
+tui:
+  resizeScrollback: rebuild
+lsp:
   diagnosticsOnEdit: true
-inspect_image: 
-  mode: auto
-checkpoint: 
+
+task:
+  showResolvedModelBadge: true
+  enableEffort: true
+  enableLsp: true
+  maxConcurrency: 16
+  maxEffort: xhigh
+  maxEffortByModel:
+    fable: high
+
+modelRoles:
+  default: omniroute/cx/gpt-6.3-astra:high
+  smol: omniroute/cx/gpt-6.3-astra:low
+  slow: omniroute/cx/gpt-6.3-astra:xhigh
+  task: omniroute/cc/claude-opus-5-5:medium
+  plan: omniroute/cc/claude-fable-5-2:high
+  advisor: omniroute/cc/claude-fable-5-2:medium
+  vision: omniroute/cc/claude-fable-5-2:medium
+  commit: omniroute/cc/claude-haiku-5-5:medium
+  tiny: omniroute/cc/claude-haiku-5-5:low
+
+advisor:
   enabled: true
-github: 
+  syncBacklog: "off"
+  maxNotesPerUpdate: 2
+
+# Session recovery, not a cap on HTTP attempts. All routes need the gateway.
+retry:
   enabled: true
-  cache: 
-    enabled: true
-secrets: 
-  enabled: true
-compaction: 
-  thresholdPercent: 90
-  thresholdTokens: -1
-  handoffSaveToDisk: true
-  idleEnabled: false
-  idleTimeoutSeconds: 3600
-  idleThresholdTokens: 400000
-  methodOrder: 
-    - remote
-    - snapcompact
-    - handoff
-    - shake
-    - soft
-terminal: 
-  showProgress: true
-interruptMode: immediate
-branchSummary: 
-  enabled: true
-bashInterceptor: 
-  enabled: false
-shellMinimizer: 
-  sourceOutlineLevel: default
-bash: 
-  autoBackground: 
-    enabled: false
-  enabled: true
-todo: 
-  eager: always
-contextPromotion: 
-  enabled: false
-browser: 
-  headless: true
-  enabled: true
-dev: 
-  autoqaConsent: denied
-providers: 
-  autoThinkingModel: online
-personality: default
-glob: 
-  enabled: true
-grep: 
-  enabled: true
-astEdit: 
-  enabled: true
-astGrep: 
-  enabled: true
-images: 
-  describeForTextModels: true
-mnemopi: 
-  polyphonicRecall: true
-  enhancedRecall: true
-  proactiveLinking: true
-security: 
-  enabled: true
-codexResets: 
-  autoRedeem: "yes"
-error: 
-  notify: "on"
-composer: 
-  shape: claude
+  maxRetries: 3
+  baseDelayMs: 1000
+  maxDelayMs: 30000
+  modelFallback: true
+  rateLimitWalksChain: true
+  fallbackRevertPolicy: cooldown-expiry
+  fallbackChains:
+    default:
+      - omniroute/cc/claude-opus-5-5:high
+      - omniroute/cc/claude-fable-5-2:high
+    smol:
+      - omniroute/cc/claude-haiku-5-5:medium
+      - omniroute/cc/claude-sonnet-5-5:low
+    slow:
+      - omniroute/cc/claude-fable-5-2:high
+      - omniroute/cc/claude-opus-5-5:xhigh
+    task:
+      - omniroute/cx/gpt-6.3-astra:medium
+      - omniroute/cc/claude-sonnet-5-5:high
+    plan:
+      - omniroute/cx/gpt-6.3-astra:xhigh
+      - omniroute/cc/claude-opus-5-5:high
+    advisor:
+      - omniroute/cc/claude-sonnet-5-5:medium
+      - omniroute/cc/claude-opus-5-5:medium
+    vision:
+      - omniroute/cx/gpt-6.3-astra:medium
+      - omniroute/cc/claude-opus-5-5:medium
+    commit:
+      - omniroute/cc/claude-sonnet-5-5:low
+      - omniroute/cx/gpt-6.3-astra:low
+    tiny:
+      - omniroute/cc/claude-sonnet-5-5:low
+      - omniroute/minimax/MiniMax-M3.1-Flash

@@ -20,6 +20,8 @@ If ownership is unclear, stop. A closed terminal does not prove a worker stopped
 
 ## Managed delivery
 
+**Experimental.** This section applies only if you installed `omp-delivery` from [PR #104](https://github.com/audacioustux/agents/pull/104). It isn’t part of standard OMP.
+
 Never replay a managed operator with `--restore` or `/restart`. From the original clone, run `omp-delivery status` and compare the Git common directory’s SQLite claims and private refs with the saved sessions, workspaces and patch digests. A second clone has no record of the first clone’s claims.
 
 | Interrupted at | Before continuing |

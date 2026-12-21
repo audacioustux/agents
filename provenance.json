@@ -1333,6 +1333,14 @@
     },
     "reviewing-ux-in-browser": {
       "disposition": "keep-as-is",
+      "references": [
+        {
+          "repo": "erkamyaman/unslop-anything",
+          "sha": "790064ca595e1218de6bcbed9c3d6da56bf666f4",
+          "path": "skills/unslop-anything/SKILL.md",
+          "license": "MIT"
+        }
+      ],
       "upstream": [
         {
           "repo": "audacioustux/agents",
@@ -1343,7 +1351,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "8ecd228ddb3ca5182e18e5367443339d2e3bf9f0a88ef4d8272e80a7421065f4",
+          "sha256": "c689548c28d299891fa0ef977e9748f56f61210586d58949e4d2ed920c327ee7",
           "upstream": {
             "status": "diverged",
             "sha256": "6726079ea77a416c18d1753d9bf0c54eea469f3854757a586af7e6df903f4931"
@@ -1353,7 +1361,7 @@
       "decisions": [
         "2026-11-13: two instances added from Leonxlnx/taste-skill's checker and report shape, restated: a visual frame that drew nothing at one of the inspected widths is a finding (step 3), and the report closes with what could not be checked and every assumption or stand-in the work ships (step 6). Procedure additions; not pressure-tested, since the scenario needs a rendered fixture, so they are owed a test."
       ],
-      "rationale": "audacioustux-owned, pristine",
+      "rationale": "Owned browser procedure. For visual cleanup, compare observed per-item outcomes, not the mere presence of source identifiers.",
       "owned": true
     },
     "speeding-up-rust-builds": {
@@ -2222,12 +2230,20 @@
     },
     "critiquing-visual-design": {
       "owned": true,
+      "references": [
+        {
+          "repo": "erkamyaman/unslop-anything",
+          "sha": "790064ca595e1218de6bcbed9c3d6da56bf666f4",
+          "path": "skills/unslop-anything/SKILL.md",
+          "license": "MIT"
+        }
+      ],
       "presentInTree": true,
       "origin": "native",
       "note": "2026-11-10: written test-first at the owner's request. Inspiration: three short lists by the designer Charles Liu (ways to unslop AI designs, AI design slop indicators, backgrounds that make a design less flat), shared by the owner; restated as prompts for looking, not reproduced. The owner's framing is the skill's premise: something is slop only if it looks weird, inconsistent, aesthetically not pleasing, or practically ruins something; the lists say what to measure and rethink, not what to follow or avoid. Most rules already had owners and stay there; this skill owns the judgement, the evidence a finding carries, and the composition questions no sibling covered. Tests (Sonnet unless noted) used rendered fixtures: an orders dashboard whose list-like items each do a job, a clean copy of it, and a landing page with ten planted defects. RED, 7 runs: list matches reported as 'confirmed slop' (a brand gradient, per-row status pills, table row rules), seven of them on the clean copy; offered the corpus, no reviewer opened a skill; a three-bullet request answered with vibes and false facts about the render. With the skill, 11 runs over the initial text, two refactor rounds and two review rounds: the dashboard's planted defects reported first and measured, list items kept with their jobs named, no list-match findings on the clean copy; loopholes closed for an installed owner left unread, header rules counted as the same role as row rules, a count of findings never written down, the answer to a list growing past the items present plus one line for those absent, and an unpleasant look reported with nothing to point at (under 'it is ugly, don't tell me it is fine', the last run named elements for every finding and labelled the rest preference). Known limit: Sonnet missed the 16/16/6 card radii and the non-concentric inset band in every run, and the icon styles in the post-review run; one Opus run, on the first refactor's text, found all ten.",
       "files": {
         "SKILL.md": {
-          "sha256": "8a47b9ac1f7cd3f47d2c705bd59e18443ceb972bcc126ba16c1f43cdb4281aff"
+          "sha256": "5cf6e8c748d3a2e948643fe71c3aa1a51f65784125449b9d26f162cf79819fc4"
         }
       }
     }
@@ -2436,6 +2452,14 @@
       "scope": "skills/apple-design/SKILL.md and WWDC18 session 803",
       "disposition": "adapted",
       "note": "Adapt pickup and velocity continuity without transferring native constants or product styling.",
+      "license": "MIT"
+    },
+    "erkamyaman/unslop-anything": {
+      "sha": "790064ca595e1218de6bcbed9c3d6da56bf666f4",
+      "examined": "2026-12-21",
+      "scope": "skills/unslop-anything/SKILL.md steps 10–11 and guardrails; docs/detector.md record and check behavior; LICENSE",
+      "disposition": "adapted",
+      "note": "Independently restated the preservation idea. Visual critique distinguishes repeated styling from redundant functionality. Browser review compares actions and outcomes before and after a cleanup, including secondary controls. No upstream text, detector, hook, scoring system or project files imported.",
       "license": "MIT"
     },
     "firecrawl/cli": {

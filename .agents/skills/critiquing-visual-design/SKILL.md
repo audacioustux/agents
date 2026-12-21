@@ -66,7 +66,8 @@ A tell reaches the report only through a harm. The eyebrow that repeats its head
 
 ## Composition questions no sibling owns
 
-- **Decoration doing no work.** For each badge, pill, eyebrow, divider, border, icon or ornament, name what it distinguishes. The same NEW pill on every card distinguishes nothing; a status pill that differs per row does. Remove it in your head: if no reading, grouping or action gets harder, it distinguishes nothing. That becomes a finding when its weight shows, because it competes with what matters or piles up until the screen reads as clutter; one quiet instance that harms nothing is a question at most.
+- **Decoration doing no work.** What does each badge, pill, eyebrow, divider, border, icon or ornament distinguish? Imagine it gone: would reading, grouping or acting get harder? A status that varies by row helps comparison. A NEW pill on every card doesn't distinguish them. Its weight is a finding when it competes with what matters or piles up into clutter. One quiet, harmless instance is a question at most.
+- **Repeated doesn't mean disposable.** A screenshot can show that a pill competes with the price, not whether it opens each item's release notes. If its job is unknown, ask what it does. For visible clutter, recommend less emphasis, not deletion. Before removing anything in an authorized cleanup, use the preservation check in `reviewing-ux-in-browser` if installed; otherwise compare the affected items before and after for lost information or actions.
 - **The main thing is the largest thing.** The product (its real interface, the real thing it sells, a photograph of the real place) is shown at a size that can be read. Illustration, glow and texture sit behind it and smaller. Detail drawn too small to read is texture, not information.
 - **Emphasis is a budget.** Italic, bold, monospace, capitals, colour and size each mark something as different from its neighbours. Spent on everything, or on words that share no meaning, they mark nothing. For each use, name what it marks.
 - **One role, one look.** Things in the same role look alike, and a single exception reads as a mistake, not as variety. Same role means the same job at the same level: the cards of one row, the icons of one set, the rows of one table. A table's header rule against its row rules, or a primary button against a secondary one, are different levels, and the difference between them is hierarchy, not inconsistency. What should match, and how, is the owners' rule (radius and rails, in the table below); an icon set's family (outline or fill, stroke weight, corner) has no other owner and is judged here.
@@ -108,8 +109,8 @@ A short review shortens the report, not the look: the pairwise comparison above 
 | Symptom | Fix |
 | --- | --- |
 | A finding whose only reason is that a list names it | Find the harm, or turn it into a question to the design's owner |
-| The same pill or badge repeated on every item in a set, piling up | Remove it, or make it carry the value that differs |
-| An eyebrow that repeats the heading or the brand | Delete it, or make it carry context the heading lacks |
+| Repeated badges crowd the content | Quiet the styling or show the value that differs; remove only confirmed decoration |
+| An eyebrow that repeats the heading or the brand | Give it missing context, or remove it if it serves no other purpose |
 | An illustration larger than the product it sells | Swap the scale; show the product at a readable size |
 | Items in one role with different radius, padding, icon style or rail | Apply the owner's rule from the table; redraw an odd icon in its set's family |
 | Text over a gradient, photograph or texture | Measure that pair as `building-color-systems` measures a rendered pair |

@@ -45,6 +45,14 @@ version of the vendor's documentation. Don't mirror an entire changing API.
 | Review, planning, debugging, testing workflow | Design-tool and IDE integrations |
 | Repository conventions and process | CLI and API surfaces owned by their publisher |
 
+## Parallel work
+
+Use `dispatching-parallel-agents` to split independent investigations and
+`subagent-driven-development` to execute an approved plan with subagents.
+`orchestrating-parallel-delivery` owns recovery, shared verification and landing
+when several independent results must become one release. It needs no particular
+runner. Managed OMP delivery is optional; see `delivery/README.md` in the repository at the installed revision.
+
 ## One home per rule
 
 Each rule lives in exactly one skill. Siblings name the owner rather than restating

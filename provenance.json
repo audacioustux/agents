@@ -2128,6 +2128,17 @@
         }
       }
     },
+    "orchestrating-parallel-delivery": {
+      "owned": true,
+      "presentInTree": true,
+      "origin": "native",
+      "note": "Original, portable method for bounded parallel writers and recovery. Derived from the owner’s Tickify delivery practice and isolated OMP 19.8.4 crash and verification exercises. No runner required. Capability distinction informed by ruvnet/ruflo@9c032d260830b225d9c75e995d664b1a8cdfe625 (MIT), .agents/skills/claims and plugins/ruflo-ai-team/skills/coordinate-team-work. Match measured throughput to representative workloads; no external runtime or automatic publication.",
+      "files": {
+        "SKILL.md": {
+          "sha256": "a35a99f0acbc4790a46b6407a67ef66facb824b6400436dcd5605616c54a06c0"
+        }
+      }
+    },
     "optimizing-rust-hot-paths": {
       "disposition": "keep-as-is",
       "rationale": "authored in this repo; runtime-cost counterpart to speeding-up-rust-builds. Distilled from the Rust Performance Book and Microsoft's Performance block; mimalloc and target-cpu deliberately not adopted as defaults. No text copied.",

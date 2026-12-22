@@ -40,11 +40,21 @@ services:
       resources:
         reservations:
           cpus: 1
-          memory: 16G
+          memory: 8G
         limits:
           cpus: 4
-          memory: 16G
+          memory: 32G
     env_file: .env
+    # Keep the heap and admission limits together across Dokploy redeploys.
+    environment:
+      OMNIROUTE_MEMORY_MB: "16384"
+      NODE_OPTIONS: --max-old-space-size=16384
+      OMNIROUTE_CHAT_MAX_HEAVY_IN_FLIGHT: "48"
+      OMNIROUTE_CHAT_ADMISSION_HEALTHY_HEADROOM: "16"
+      OMNIROUTE_CHAT_ADMISSION_HEAP_SHED_RATIO: "0.75"
+      OMNIROUTE_CHAT_ADMISSION_QUEUE_MS: "60000"
+      OMNIROUTE_CHAT_ADMISSION_MAX_QUEUED_BYTES: "134217728"
+      OMNIROUTE_CHAT_MAX_INFLIGHT_BYTES: "536870912"
     volumes:
       - omniroute-data:/app/data
     healthcheck:

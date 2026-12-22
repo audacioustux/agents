@@ -50,6 +50,7 @@ Use for:
 ### Keyboard and focus
 
 - All functionality must be reachable and operable by keyboard.
+- A held key repeats. Let arrow keys repeat, but fire a toggle, pick-up or submit once per press: when `event.repeat` is true, skip the action and still prevent the default.
 - Focus order should match visual/task order.
 - Style the focus-visible state rather than bare focus, so keyboard users get an indicator without forcing one onto every mouse click. Never remove the outline without a verified replacement.
 - Focus indicators must be visible and high-contrast in both light and dark themes, checked against every adjacent color the indicator crosses.
@@ -88,6 +89,7 @@ Use for:
 - Preserve page scroll and pinch zoom. On a custom horizontal drag, `touch-action: pan-y pinch-zoom` lets a vertical swipe scroll the page without changing the control. For ordinary taps, `manipulation` avoids the double-tap delay. Set the tap highlight deliberately.
 - Gestures (drag, swipe, pinch, path) need a tap and keyboard alternative unless the gesture is genuinely essential.
 - A drag that commits an action needs a stated commit threshold, and on release the element settles to a defined resting position rather than wherever the finger stopped. Below the threshold it returns to rest, so a hesitant drag is always cancellable.
+- A press becomes a drag only after some travel; short of that it is still a click. A fingertip wobbles more than a mouse, so choose the distance by `pointerType`. About 3px for a mouse and 10px for touch are starting points, not a standard.
 - Track the pointer that began a single-pointer drag. A second finger must not take over. Handle release even outside the control. On `pointercancel`, premature `lostpointercapture` or window blur, abort without committing, even past the threshold. Every exit clears drag state and releases any capture still held; the next drag must work immediately.
 - Suppress fling momentum on gestures that commit an action. Velocity deciding the outcome means a flick and a deliberate drag do different things, and the user cannot tell which they performed until it is done.
 - Where a drag reveals several actions, stage them by distance rather than showing all at once, so the shallow gesture offers the common action and the deeper one is deliberate.

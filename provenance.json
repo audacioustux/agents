@@ -92,14 +92,27 @@
       "note": "Split out of building-accessible-interfaces on 2026-09-07. Holds the motion-craft rules that carry no accessibility failure mode; the constraints they must satisfy stayed behind. Stated as a boundary rather than a count, since the rule set grows.",
       "files": {
         "SKILL.md": {
-          "sha256": "cbbb75d9aaf6db502059897140f6c6481ee6cd7d7ef889fa12008dc5883a117b"
+          "sha256": "376253a403907cf6ee8699d789e2b8399e8bbac38472deead801e850968fd966"
         }
       },
       "decisions": [
         "2026-11-13: two instances added from Leonxlnx/taste-skill's motion rules, restated: the 'un-animated state is the readable one' clause now covers every reveal, not only scroll timelines (the base styles carry the visible resting state, which is the fallback when the trigger never fires, and the entrance animates from a temporary hidden or offset start state to it; the PR 71 review corrected a first wording that had the direction backwards), and the 'motion added because a surface looked static' anti-pattern names the same entrance on every section as its common form. The second was the one motion default a RED run (Sonnet, bakery brief asking for a tech site's particle and fade-in look) still reached for after it had refused the particles; no GREEN run was made for a two-clause change.",
-        "2026-12-19: Track pickup position and release velocity for placement without letting a fling decide an action."
+        "2026-12-19: Track pickup position and release velocity for placement without letting a fling decide an action.",
+        "2026-12-23: Keep view transitions off controls people click in quick succession, and open hover surfaces only when the pointer itself moved. Both failed in a baseline on the smaller of two models and passed after the edit, held-out cases included."
       ],
       "references": [
+        {
+          "repo": "juandinella/microinteractions.dev",
+          "sha": "35a3a273ad7637866cacb0df53f712e1dbf60eb6",
+          "path": "src/content/studies/tab-indicator.mdx",
+          "license": "MIT"
+        },
+        {
+          "repo": "juandinella/microinteractions.dev",
+          "sha": "35a3a273ad7637866cacb0df53f712e1dbf60eb6",
+          "path": "src/content/studies/plucked-underline.mdx",
+          "license": "MIT"
+        },
         {
           "repo": "emilkowalski/skills",
           "sha": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
@@ -261,14 +274,30 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "b681315c31b07d718db894fab3333b2f6d1a4dd5e4e171becfbd364ca0882647",
+          "sha256": "183443ea9eddf153f7261d49dd5082d9e2f17db74c83870c56b018f2128218e7",
           "upstream": {
             "status": "diverged",
             "sha256": "6b526f7552bfd3a596ccf246f68da3b2c389026b987c65e6dbea9f59e6b8077a"
           }
         }
       },
-      "decisions": [],
+      "decisions": [
+        "2026-12-23: Fire a held key's toggle once per press, and size the travel that starts a drag by pointer type. Both failed in a baseline on the smaller of two models and passed after the edit, held-out cases included. Escape during a drag, settled announcements and range selection from a snapshot were tested too and left out: agents already did them."
+      ],
+      "references": [
+        {
+          "repo": "juandinella/microinteractions.dev",
+          "sha": "35a3a273ad7637866cacb0df53f712e1dbf60eb6",
+          "path": "src/content/studies/resize-handle.mdx",
+          "license": "MIT"
+        },
+        {
+          "repo": "juandinella/microinteractions.dev",
+          "sha": "35a3a273ad7637866cacb0df53f712e1dbf60eb6",
+          "path": "src/content/studies/drag-reorder.mdx",
+          "license": "MIT"
+        }
+      ],
       "rationale": "audacioustux-owned; local rules added beyond the upstream snapshot",
       "owned": true
     },
@@ -2459,6 +2488,14 @@
       "disposition": "unchanged",
       "note": "No new commit relative to the recorded lint source.",
       "license": "Apache-2.0"
+    },
+    "juandinella/microinteractions.dev": {
+      "sha": "35a3a273ad7637866cacb0df53f712e1dbf60eb6",
+      "examined": "2026-12-23",
+      "scope": "the 14 studies under src/content/studies and src/lib/agent-skill.ts; demos not run",
+      "disposition": "adapted",
+      "note": "Four behaviours restated in our own words. Not taken: the skill, which fetches each study from the author's site at use time; the React and shadcn components; exact timings, which are one designer's tuning; hold-to-confirm, since undo is preferred here; and touch-action: pan-y, which blocks pinch zoom.",
+      "license": "MIT"
     },
     "emilkowalski/skills": {
       "sha": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",

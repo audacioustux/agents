@@ -119,6 +119,12 @@ its values can interpolate and that the transition still applies in that directi
 A one-shot keyframe sequence won't retarget by itself, but a controlled animation
 can reverse playback from its current position.
 
+`document.startViewTransition()` does not retarget. While one runs, its overlay
+takes the pointer, so by default a second click is lost. From the keyboard, or with
+pointer events passed through, a second start skips the first to its end and the
+element jumps. Keep it for changes of page or view. For a tab underline, or anything
+people click in quick succession, move one persistent element with a CSS transition.
+
 A timed transition can preserve position but change speed abruptly. Keep
 linear motion for something representing elapsed time.
 
@@ -134,6 +140,11 @@ transform that leaves layout alone can move the link out from under the pointer:
 hover ends, the link returns, and the cycle repeats. Deepen the shadow or lift a
 child inside the stationary link. Clip the moving surface or keep purely decorative
 layers out of hit testing so they cannot steal a neighbour's clicks.
+
+Scrolling slides content under a mouse that hasn't moved, and the browser can report
+it as entering the item now beneath it. Open a hover card or reveal only once the
+pointer's own coordinates have changed, then open what is under it on that first real
+move. Keyboard focus still opens it.
 
 For motion tied to scrolling, `animation-timeline: scroll()` tracks a scroller's
 progress and `view()` tracks an element's passage through the viewport. Neither

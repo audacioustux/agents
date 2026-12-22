@@ -38,13 +38,17 @@ modelRoles:
   vision: omniroute/cc/claude-fable-5-2:medium
   commit: omniroute/cc/claude-haiku-5-5:medium
   tiny: omniroute/cc/claude-haiku-5-5:low
+  memory: omniroute/cc/claude-sonnet-5-5:low
+  widget: omniroute/cc/claude-haiku-5-5:low
+  judge: omniroute/cc/claude-haiku-5-5
+  web: web/parallel
 
 advisor:
   enabled: true
   syncBacklog: "off"
   maxNotesPerUpdate: 2
 
-# Session recovery, not a cap on HTTP attempts. All routes need the gateway.
+# Model calls use the gateway. Web searches go directly to the engines below.
 retry:
   enabled: true
   maxRetries: 3
@@ -81,3 +85,15 @@ retry:
     tiny:
       - omniroute/cc/claude-sonnet-5-5:low
       - omniroute/minimax/MiniMax-M3.1-Flash
+    memory:
+      - omniroute/cx/gpt-6.3-astra:low
+      - omniroute/cc/claude-haiku-5-5:medium
+    widget:
+      - omniroute/cx/gpt-6.3-astra:low
+      - omniroute/cc/claude-sonnet-5-5:low
+    judge:
+      - omniroute/cx/gpt-6.3-astra
+      - omniroute/cc/claude-sonnet-5-5
+    web:
+      - web/exa
+      - web/duckduckgo

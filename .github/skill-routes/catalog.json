@@ -15,7 +15,7 @@
   ["r014", "Design a new checkout step consistent with the rest of the app.", ["following-repo-ui-conventions"]],
   ["r015", "How should we store user passwords and issue secure session cookies?", ["handling-secrets-and-credentials"]],
   ["r016", "This screenshot feels AI-generated. Critique how the page looks without editing it.", ["critiquing-visual-design"]],
-  ["r017", "Run a read-only question via the relay ask CLI under its no-resume contract.", ["relay"]],
+  ["r017", "Run a read-only question via the relay ask CLI under its no-resume contract.", []],
   ["r019", "Two consumers disagree on who owns the selected tab. Decide controlled versus uncontrolled state and the reusable component API.", ["designing-component-systems"]],
   ["r020", "Add a required column on a live 200 million row table while older app versions are still writing.", ["migrating-live-data"]],
   ["r021", "Prepare the independent second review of a completed patch where the only change is removing two red assertions.", ["requesting-code-review"]],

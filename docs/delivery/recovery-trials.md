@@ -82,7 +82,7 @@ No test replaced a host, lost a disk, severed SSH, recovered a live shell or con
 
 ## When to test a queue
 
-**Proposal only.** Compare a local batch, Relay and a repository workflow first. Count time to a verified result, including corrections and wasted work. If none can finish an independent job after host loss, test a queue on disposable inputs with an approved spending limit.
+**Proposal only.** Compare a supervised OMP batch with a repository workflow first. Count time to a verified result, including corrections and wasted work. If neither can finish an independent job after host loss, test a queue on disposable inputs with an approved spending limit.
 
 ```mermaid
 sequenceDiagram

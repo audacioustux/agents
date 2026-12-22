@@ -25,17 +25,15 @@ task:
   enableLsp: true
   maxConcurrency: 16
   maxEffort: xhigh
-  maxEffortByModel:
-    fable: high
 
 modelRoles:
   default: omniroute/cx/gpt-6.3-astra:high
   smol: omniroute/cx/gpt-6.3-astra:low
   slow: omniroute/cx/gpt-6.3-astra:xhigh
   task: omniroute/cc/claude-opus-5-6:medium
-  plan: omniroute/cc/claude-fable-5-2:high
-  advisor: omniroute/cc/claude-fable-5-2:medium
-  vision: omniroute/cc/claude-fable-5-2:medium
+  plan: omniroute/cc/claude-opus-5-6:high
+  advisor: omniroute/cc/claude-opus-5-6:medium
+  vision: omniroute/cc/claude-opus-5-6:medium
   commit: omniroute/cc/claude-haiku-5-5:medium
   tiny: omniroute/cc/claude-haiku-5-5:low
   memory: omniroute/cc/claude-sonnet-5-6:low
@@ -60,25 +58,25 @@ retry:
   fallbackChains:
     default:
       - omniroute/cc/claude-opus-5-6:high
-      - omniroute/cc/claude-fable-5-2:high
+      - omniroute/cc/claude-sonnet-5-6:high
     smol:
       - omniroute/cc/claude-haiku-5-5:medium
       - omniroute/cc/claude-sonnet-5-6:low
     slow:
-      - omniroute/cc/claude-fable-5-2:high
       - omniroute/cc/claude-opus-5-6:xhigh
+      - omniroute/cc/claude-sonnet-5-6:high
     task:
       - omniroute/cx/gpt-6.3-astra:medium
       - omniroute/cc/claude-sonnet-5-6:high
     plan:
       - omniroute/cx/gpt-6.3-astra:xhigh
-      - omniroute/cc/claude-opus-5-6:high
+      - omniroute/cc/claude-sonnet-5-6:high
     advisor:
       - omniroute/cc/claude-sonnet-5-6:medium
-      - omniroute/cc/claude-opus-5-6:medium
+      - omniroute/cx/gpt-6.3-astra:medium
     vision:
       - omniroute/cx/gpt-6.3-astra:medium
-      - omniroute/cc/claude-opus-5-6:medium
+      - omniroute/cc/claude-sonnet-5-6:medium
     commit:
       - omniroute/cc/claude-sonnet-5-6:low
       - omniroute/cx/gpt-6.3-astra:low

@@ -92,13 +92,13 @@
       "note": "Split out of building-accessible-interfaces on 2026-09-07. Holds the motion-craft rules that carry no accessibility failure mode; the constraints they must satisfy stayed behind. Stated as a boundary rather than a count, since the rule set grows.",
       "files": {
         "SKILL.md": {
-          "sha256": "376253a403907cf6ee8699d789e2b8399e8bbac38472deead801e850968fd966"
+          "sha256": "cf94c85b7579e58487ad1a32e818f9b7941ddc9b7e2d56e313d48722149e21cc"
         }
       },
       "decisions": [
         "2026-11-13: two instances added from Leonxlnx/taste-skill's motion rules, restated: the 'un-animated state is the readable one' clause now covers every reveal, not only scroll timelines (the base styles carry the visible resting state, which is the fallback when the trigger never fires, and the entrance animates from a temporary hidden or offset start state to it; the PR 71 review corrected a first wording that had the direction backwards), and the 'motion added because a surface looked static' anti-pattern names the same entrance on every section as its common form. The second was the one motion default a RED run (Sonnet, bakery brief asking for a tech site's particle and fade-in look) still reached for after it had refused the particles; no GREEN run was made for a two-clause change.",
         "2026-12-19: Track pickup position and release velocity for placement without letting a fling decide an action.",
-        "2026-12-23: Keep view transitions off controls people click in quick succession, and open hover surfaces only when the pointer itself moved. Both failed in a baseline on the smaller of two models and passed after the edit, held-out cases included."
+        "2026-12-23: Keep view transitions off controls people click in quick succession, and open hover surfaces only when the pointer itself moved. Two models, three runs a case. The smaller model failed both baselines 3 of 3 and passed 3 of 3 after the edit; the larger passed throughout. The held-out hover case went from 0 to 3 of 3; the held-out view-transition case passed before and after, so that rule rests on one prompt. Wording corrected after review and rerun: every rule case passed 3 of 3 on both models. Page navigation, which should still use view transitions, passed 10 of 12 on the smaller model against 11 of 12 with the shipped text."
       ],
       "references": [
         {
@@ -274,7 +274,7 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "183443ea9eddf153f7261d49dd5082d9e2f17db74c83870c56b018f2128218e7",
+          "sha256": "66b488f21638fe90eea27e6e278ac77708725fcc7295705916d4ab490009ea4b",
           "upstream": {
             "status": "diverged",
             "sha256": "6b526f7552bfd3a596ccf246f68da3b2c389026b987c65e6dbea9f59e6b8077a"
@@ -282,7 +282,7 @@
         }
       },
       "decisions": [
-        "2026-12-23: Fire a held key's toggle once per press, and size the travel that starts a drag by pointer type. Both failed in a baseline on the smaller of two models and passed after the edit, held-out cases included. Escape during a drag, settled announcements and range selection from a snapshot were tested too and left out: agents already did them."
+        "2026-12-23: Fire a held key's toggle once per press, and size the travel that starts a drag by pointer type. Two models, three runs a case. The smaller model went from 1 to 3 of 3 on each; the larger passed throughout. The held-out drag case went from 0 to 3 of 3; the held-out key case passed before and after. The native button clause and other wording were added after review; the rerun passed 3 of 3 on every case on both models. The held-out key case graded only Space: read by hand, a held Enter was guarded in 2 of its 6 baseline runs and 5 of 6 reruns, the miss on the smaller model. Escape during a drag, settled announcements, range selection from a snapshot and reserving the widest label were tested too and left out: agents already did them."
       ],
       "references": [
         {

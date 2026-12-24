@@ -8,7 +8,8 @@ GitHub plan; jobs run here instead of drawing on the hosted-runner quota.
 
 | Service | Scope | Label | Replicas |
 |---|---|---|---|
-| `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod` | 2 (10 CPUs each) |
+| `runner-tickify-nonprod` | org `stage-crew` | `dokploy-tickify-nonprod`, `dokploy-tickify-train` | 1 (10 CPUs) |
+| `runner-tickify-train` | org `stage-crew` | `dokploy-tickify-train` only | 1 (10 CPUs) |
 | `runner-tickify` | org `stage-crew` | `dokploy-tickify` only | 1 (4 CPUs, 8 GB) |
 | `runner-optics` | org `nobinalo` | `dokploy-optics` only | 2 (4 CPUs each, default weight) |
 | `runner-optics-main` | org `nobinalo` | `dokploy-optics-main` only | 2 (4 CPUs each, default weight): Optics' full Check on main |
@@ -38,7 +39,7 @@ repositories — and, for the Optics pool, the workflows — that should use it:
 
 | Pool | Group | Repositories | Allowed workflows |
 |---|---|---|---|
-| `runner-tickify-nonprod`, `runner-tickify` | `tickify-ci` (stage-crew) | `stage-crew/tickify` | any workflow in that repo |
+| `runner-tickify-nonprod`, `runner-tickify-train`, `runner-tickify` | `tickify-ci` (stage-crew) | `stage-crew/tickify` | any workflow in that repo |
 | `runner-optics`, `runner-optics-main`, `runner-thegrid` | `grid-ci` (nobinalo) | `nobinalo/Optics`, `nobinalo/TheGrid` | Optics' `check.yml`, `dev-shell.yml`; TheGrid's `ci.yml` (Optics' `pr.yml`, not on that list, took grid-ci's runners on 12 Dec 2026: run 48980322455) |
 
 `RUNNER_GROUP` in the compose file is what puts a pool's runners in that
@@ -102,7 +103,14 @@ to nobody — a visible failure rather than a silent one.
 ## Pointing workflows at a pool
 
 Tickify: `runs-on: dokploy-tickify-nonprod` for every job but production's,
-`runs-on: dokploy-tickify` for production's. GitHub has no job priority, so a
+`runs-on: dokploy-tickify` for production's.
+Trains and main take `runs-on: dokploy-tickify-train` (15 Dec 2026), a
+runner no PR job requests, so a train never waits behind PR runs; it sits
+idle while no train or main run is queued. `runner-tickify-nonprod` carries
+that label as well, so a train's second shard takes whichever runner frees
+first. Order: deploy this compose
+first, then route tickify's ci.yml; the other way round, a train or main
+run requests a label no runner has and waits until the runner arrives. GitHub has no job priority, so a
 runner only production requests is what keeps a production deploy from
 queueing behind CI's shards: each label is carried by one service alone, so no
 production job can take a CI runner and no CI job can take production's. Keep
@@ -118,7 +126,7 @@ production's jobs (tickify's `ci/prod-runner-labels`); until then the CI pool
 is the only runner with the bare label, and tickify's CI relies on it.
 
 CPU: the services' limits sum to 48 CPUs on the host's 20 (production 4, CI
-2 x 10, Optics 2 x 4 for pull requests and 2 x 4 for main, TheGrid 2 x 4). The owner allowed 32 on 20 Oct;
+1 x 10 and trains 1 x 10, Optics 2 x 4 for pull requests and 2 x 4 for main, TheGrid 2 x 4). The owner allowed 32 on 20 Oct;
 TheGrid's 8 run at a small weight (64), on idle cores. A limit is a cap and
 not a reservation, and a busy host divides CPU by weight: production's runner,
 at the default weight beside CI's two replicas and Optics' two, all at the

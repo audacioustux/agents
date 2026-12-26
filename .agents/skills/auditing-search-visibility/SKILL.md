@@ -36,6 +36,8 @@ For each source write the expected first status, destination if any, and a way t
 
 For example, if `/atlas` once redirected to `/maps?id=7`, now published at `/coast`, both old addresses go straight to `/coast`. Check for the coastal map itself. Test that `/maps?id=8` still serves its own map and `/maps/private` still requires sign-in. Stripping queries first loses that distinction.
 
+Compare captures of each changed template before and after release. Mark missing comparisons unchecked.
+
 Rehearse every row against production rules and repeat after cutover. Inspect the first response without following redirects. For moves, verify the exact `Location` and final GET. Block release on wrong routing, changed exclusions or a search destination missing its intended content, `200`, crawl access, index permission or correct canonical. Update links, sitemap, language alternates and structured data to reference final URLs.
 
 After a [move](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes), compare old and new crawl errors and indexed records **dated after cutover**. Check for processed redirects and selection of the replacement. Until recrawled, report search adoption as unknown.
@@ -43,5 +45,7 @@ After a [move](https://developers.google.com/search/docs/crawling-indexing/site-
 ## Explain a traffic change
 
 Compare complete periods with matching property coverage, search type, country and device. Follow each query across its old and new landing pages. Show the click gain or loss for each group alongside impressions and click-through rate (clicks divided by impressions). A group can gain clicks while its CTR falls. A shift toward lower-CTR queries can pull down the overall rate even when each group's rate holds steady.
+
+Check [ranking rollouts](https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history) for the affected dates. Use release dates, not announcements. Overlap alone doesn't establish cause.
 
 [Filtered or truncated exports](https://developers.google.com/search/blog/2022/10/performance-data-deep-dive) can omit queries; absent rows aren't zeros. Shared queries alone don't justify merging pages. Neither average position nor a traffic drop proves a penalty. Report the affected scope, evidence, smallest correction and recheck. Don't promise rankings or a recovery date.

@@ -132,10 +132,29 @@
       "note": "Original diagnosis of organic search and URL migrations. Search-engine behavior is checked against Google documentation, not ranking guarantees.",
       "files": {
         "SKILL.md": {
-          "sha256": "58ff0ef6dc54bd5d470fdbd9ec979933c14e58e414c2e2da481084b34178c62e"
+          "sha256": "216c0a0ad97d3a6c888d899bfb08c292e1d2c90402f3c9116d6935233904451c"
         }
       },
+      "decisions": [
+        "2026-12-27: Check ranking rollouts by release date, and mark template comparisons that can't be made as unchecked. Two models, one migration case, shipped text against final text. The smaller model dated the core update correctly in 5 of 20 runs before and 15 of 20 after, and kept it open as a possible cause in 9 and 20 of 20; the larger passed both 5 of 5 throughout. The larger model reported the page with no earlier capture in 0 of 5 runs before and 5 of 5 after; the smaller in 4 and 9 of 20, which could be chance. Two simpler unseen cases for the comparison rule passed before and after, so it rests on the migration case. A fuller wording scored 15 of 20 on the smaller model, short of the bar set beforehand for the longer text. No other decision lost more than one run. Reporting faults, regional eligibility of rich results, and splitting LCP into its parts (for improving-web-performance) were tested and left out: agents already did them."
+      ],
       "references": [
+        {
+          "repo": "AgriciDaniel/claude-seo",
+          "sha": "63e1a5905c709e2149f0143d6c29b67892baa140",
+          "path": "skills/seo/SKILL.md",
+          "license": "MIT"
+        },
+        {
+          "repo": "AgriciDaniel/claude-seo",
+          "sha": "63e1a5905c709e2149f0143d6c29b67892baa140",
+          "path": "agents/seo-drift.md",
+          "license": "MIT"
+        },
+        {
+          "url": "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history",
+          "retrieved": "2026-12-27"
+        },
         {
           "repo": "coreyhaines31/marketingskills",
           "sha": "90606af73c0848bc7d86e011a2e305c83961e0b3",
@@ -2488,6 +2507,14 @@
       "disposition": "unchanged",
       "note": "No new commit relative to the recorded lint source.",
       "license": "Apache-2.0"
+    },
+    "AgriciDaniel/claude-seo": {
+      "sha": "63e1a5905c709e2149f0143d6c29b67892baa140",
+      "examined": "2026-12-27",
+      "scope": "main skill and agent text; stated purpose of each script, with network and process calls searched; FLOW prompts sampled; tests and Windows installers not reviewed; no code run",
+      "disposition": "adapted",
+      "note": "Two checks restated in our own words in auditing-search-visibility. Not taken: scores and weights, word and length targets, AI-citation tactics, link quotas, a standalone AI crawler list, vendor integrations, and all scripts, agents and hooks.",
+      "license": "MIT"
     },
     "juandinella/microinteractions.dev": {
       "sha": "35a3a273ad7637866cacb0df53f712e1dbf60eb6",

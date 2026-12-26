@@ -5,8 +5,14 @@ theme:
   light: light
 statusLine:
   transparent: true
+  separator: block
+  compactThinkingLevel: true
+display:
+  toolActivity: concise
+dev:
+  autoqaConsent: denied
 composer:
-  shape: band
+  shape: box
   tokenRate: false
   providerIcon: false
 terminal:

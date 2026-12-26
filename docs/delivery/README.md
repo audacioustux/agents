@@ -11,8 +11,8 @@ flowchart TB
     accTitle: Local OMP execution and model routing
     accDescr: The main agent starts local tasks and sends updates to a read-only advisor. Their model requests all go through OmniRoute. Tools run on the host.
     subgraph local["Agent host"]
-        main[Main · Astra] -->|delegates| task[Task · Opus]
-        main -->|every 5 turns| advisor[Advisor · Opus]
+        main[Main · Opus] -->|delegates| task[Task · Opus]
+        main -->|every 5 turns| advisor[Advisor · Astra]
     end
     main -->|default| gateway[OmniRoute]
     task -->|task| gateway
@@ -22,7 +22,8 @@ flowchart TB
 These are the [portable defaults](../../.omp/agent/), not a claim about every session. OMP chooses a model and effort. OmniRoute chooses the upstream account. Tool execution stays with the agent unless a command explicitly sends work elsewhere.
 
 - **Advisor.** The [Engineering watchdog](../../.omp/agent/WATCHDOG.yml) uses the advisor role and watches only the main session. It can read, search and send notes. Interactive work doesn’t wait for its backlog. [Print mode can wait at exit](https://github.com/can1357/oh-my-pi/blob/main/docs/advisor-watchdog.md).
-- **Fallback.** For the default role, try Astra, then Opus, then Sonnet when eligible. A large context can rule out a fallback. Three session retries do not cap HTTP attempts. All configured routes need the same gateway.
+- **Astra.** Only the slow, plan and advisor roles are assigned to it, and no configured fallback chain names it. One exception is built into OMP: if both judge models fail, a judgment falls back to the session's active model, which is Astra while planning.
+- **Fallback.** For the default role, try Opus, then Sonnet when eligible. A large context can rule out a fallback. Three session retries do not cap HTTP attempts. All configured routes need the same gateway.
 - **Review.** An advisor note isn’t an independent assessment of a finished patch. Follow the [review rule](../../.omp/rules/reviewer-gate-around-commits.md) and any stricter project requirements.
 
 ## Supervised delivery (experimental)

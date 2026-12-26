@@ -5,8 +5,14 @@ theme:
   light: light
 statusLine:
   transparent: true
+  separator: block
+  compactThinkingLevel: true
+display:
+  toolActivity: concise
+dev:
+  autoqaConsent: denied
 composer:
-  shape: band
+  shape: box
   tokenRate: false
   providerIcon: false
 terminal:
@@ -29,13 +35,13 @@ task:
     sonic: "@mechanical"
 
 modelRoles:
-  default: omniroute/cx/gpt-6.3-astra:high
-  smol: omniroute/cx/gpt-6.3-astra:low
+  default: omniroute/cc/claude-opus-5-6:high
+  smol: omniroute/cc/claude-sonnet-5-6:low
   slow: omniroute/cx/gpt-6.3-astra:xhigh
   task: omniroute/cc/claude-opus-5-6:medium
   mechanical: omniroute/cc/claude-sonnet-5-6:medium
-  plan: omniroute/cc/claude-opus-5-6:high
-  advisor: omniroute/cc/claude-opus-5-6:medium
+  plan: omniroute/cx/gpt-6.3-astra:xhigh
+  advisor: omniroute/cx/gpt-6.3-astra:medium
   vision: omniroute/cc/claude-opus-5-6:medium
   commit: omniroute/cc/claude-haiku-5-5:medium
   tiny: omniroute/cc/claude-haiku-5-5:low
@@ -60,43 +66,34 @@ retry:
   fallbackRevertPolicy: cooldown-expiry
   fallbackChains:
     mechanical:
-      - omniroute/cx/gpt-6.3-astra:low
       - omniroute/cc/claude-opus-5-6:medium
     default:
-      - omniroute/cc/claude-opus-5-6:high
       - omniroute/cc/claude-sonnet-5-6:high
     smol:
       - omniroute/cc/claude-haiku-5-5:medium
-      - omniroute/cc/claude-sonnet-5-6:low
     slow:
       - omniroute/cc/claude-opus-5-6:xhigh
       - omniroute/cc/claude-sonnet-5-6:high
     task:
-      - omniroute/cx/gpt-6.3-astra:medium
       - omniroute/cc/claude-sonnet-5-6:high
     plan:
-      - omniroute/cx/gpt-6.3-astra:xhigh
+      - omniroute/cc/claude-opus-5-6:high
       - omniroute/cc/claude-sonnet-5-6:high
     advisor:
+      - omniroute/cc/claude-opus-5-6:medium
       - omniroute/cc/claude-sonnet-5-6:medium
-      - omniroute/cx/gpt-6.3-astra:medium
     vision:
-      - omniroute/cx/gpt-6.3-astra:medium
       - omniroute/cc/claude-sonnet-5-6:medium
     commit:
       - omniroute/cc/claude-sonnet-5-6:low
-      - omniroute/cx/gpt-6.3-astra:low
     tiny:
       - omniroute/cc/claude-sonnet-5-6:low
       - omniroute/minimax/MiniMax-M3.1-Flash
     memory:
-      - omniroute/cx/gpt-6.3-astra:low
       - omniroute/cc/claude-haiku-5-5:medium
     widget:
-      - omniroute/cx/gpt-6.3-astra:low
       - omniroute/cc/claude-sonnet-5-6:low
     judge:
-      - omniroute/cx/gpt-6.3-astra
       - omniroute/cc/claude-sonnet-5-6
     web:
       - web/exa

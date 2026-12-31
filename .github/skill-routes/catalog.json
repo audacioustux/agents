@@ -108,5 +108,6 @@
   ["r109", "Deslop this email to my board while keeping my voice and all quotations exactly as given.", ["editing-prose"]],
   ["r110", "Turn these service notes into a README that shows new engineers where requests go and how to get started.", ["writing-technical-documentation"]],
   ["r111", "Restructure our recovery runbook so the on-call engineer can tell when to stop and how to confirm success.", ["writing-technical-documentation"]],
-  ["r112", "The selective commit leaves out two files from the reviewed patch. Does the review still cover what we intend to publish?", ["requesting-code-review"]]
+  ["r112", "The selective commit leaves out two files from the reviewed patch. Does the review still cover what we intend to publish?", ["requesting-code-review"]],
+  ["r113", "Our sister product already has a seat map and its repo is checked out next door. Bring it into this app so it looks and works the same.", ["designing-component-systems"]]
 ]

@@ -61,7 +61,7 @@ Current UI ownership boundaries:
 | `building-color-systems` | Ramp construction, color token tiers, notation and gamut, measuring rendered pairs, dark-mode palettes |
 | `refining-typography` | Text rendering: scale, line-height, measure, wrapping, truncation, numerals, font faces |
 | `writing-interface-copy` | User-facing wording: headlines, labels, errors, empty states, terminology, translation-safe strings, rhetorical devices as a budget, specifics true or absent |
-| `designing-component-systems` | Component APIs, composition, state ownership, token consumption |
+| `designing-component-systems` | Component APIs, composition, state ownership, token consumption, rebuilding UI from a reference |
 | `animating-interface-motion` | Whether to animate, continuity, entrance and exit shaping, technique choice |
 | `following-repo-ui-conventions` | Repository convention precedence, theme safety, styling discipline |
 | `designing-visual-direction` | Original visual concepts, references, focal points and composition when the existing style is not the answer |
@@ -98,7 +98,7 @@ flowchart TD
   type --> a11y & color & copy & perf & layout
   color --> a11y & comp & type
   copy --> type & a11y
-  comp --> color & type
+  comp --> color & type & browser
   motion --> a11y
   perf --> layout
   data["visualizing-data<br/>quantitative comparisons"] --> a11y
@@ -111,7 +111,7 @@ flowchart TD
 `following-repo-ui-conventions` is the entry point and takes no inbound deferral on
 purpose: it sets the local style, not exceptions to usability or accessibility.
 `reviewing-ux-in-browser` verifies the others, so its verification arrow is dashed;
-the solid arrow into it hands over the capture of rendered
+the solid arrows into it hand over the capture of rendered
 states, not a rule. `critiquing-visual-design` is a judgement rather than a layer: it
 decides whether what a reviewer sees is a defect or taste and what evidence a finding
 carries, then hands each defect's rule to the layer that owns it. That is why it points

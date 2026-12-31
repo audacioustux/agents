@@ -1,10 +1,12 @@
 ---
 name: designing-component-systems
-description: Use when building or reviewing UI components, component APIs, design tokens, theming, slots/composition, controlled and uncontrolled state, reusable styling, documentation or component library boundaries, or when rebuilding editable UI from a screenshot, mockup or screen recording.
+description: Use when building or reviewing UI components, component APIs, design tokens, theming, slots/composition, controlled and uncontrolled state, reusable styling, documentation or component library boundaries, or when rebuilding or porting UI from a reference such as another product's code, a live page, a screenshot, mockup or screen recording.
 uses:
   - name: building-color-systems
     source: audacioustux/agents
   - name: refining-typography
+    source: audacioustux/agents
+  - name: reviewing-ux-in-browser
     source: audacioustux/agents
 ---
 
@@ -37,6 +39,18 @@ Use these distinctions when deciding what to extract:
 Do not prematurely extract a component just because code repeats once. Extract when reuse improves consistency, accessibility, theme safety, or maintenance.
 
 ## Reconstructing editable UI
+
+### When the reference can be opened
+
+If you can reach the reference's code or running page, work from its markup, computed styles, states and handlers. Captures help you compare; they stand alone only when nothing else can be reached.
+
+1. **Record the version you read:** a commit or release, or the date for a live page.
+2. **Write the checklist before any code,** one row per small piece: a tile, a step's head, a button, an empty state. A whole card or page is too big for one row.
+3. **Build one piece, settle it and mark its row before writing the next.** Writing the whole card and then filling in the rows skips this step, however well you know the reference. To settle a piece, put it beside the reference at phone and desktop width, in each theme and every state, and press everything pressable in both. Stop short of anything with a real effect, such as an order, a message or a changed setting, and mark that behavior `unchecked`. Use `reviewing-ux-in-browser` for the walkthrough if available. Without a browser, test the behavior and mark the look `unchecked`.
+4. **Mark a piece `same` only when look and behavior both match.** Fix a mismatch nobody chose. Mark a chosen one `adapted`, with the difference, the reason and who decided. "Ported" hides the gap: time slots can look like the reference's buttons and be plain text.
+5. **Check for a newer version before calling the work complete.** Ask the source, not your local copy, which may be behind. Reopen the rows a newer version changes, or report them as outstanding.
+
+### When only a capture exists
 
 When a capture is the target, separate **what it shows** from **what you propose** in the handoff. A recording may show a row expanding. A still with a chevron alone proves neither what opens nor how. Neither shows the original component tree. Mark unreadable content as unknown and label inferred interactions, responsive rules and token mappings as such.
 

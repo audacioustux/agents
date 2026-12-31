@@ -489,14 +489,16 @@
       "state": "owned-normalized",
       "files": {
         "SKILL.md": {
-          "sha256": "43db6219f0b8648ec684ba4c8735277ccf5270b82d964bcbf38643964dc4e812",
+          "sha256": "b91a96e54266ebfe51129747408aa0ac7cceed1c9b24c929d944bbf9684aff46",
           "upstream": {
             "status": "diverged",
             "sha256": "b01dfb838a4f2e72c5287e6f56beb374fc65b61b422a230107964c2db28ee637"
           }
         }
       },
-      "decisions": [],
+      "decisions": [
+        "2026-12-31: Extend reconstruction from captures to references whose code or running page can be opened. Opus 5.6 and Sonnet 5.6, shipped text against new text, small samples. Porting one panel: with the shipped text 0 of 6 runs looked for a newer reference, and 6 of 6 wrote the whole component before the first test, with one to four checklist rows for the panel. A first draft fixed the version check, but 2 of 2 still wrote everything at once and filled in the rows afterwards. After tightening, 3 of 3 wrote the checklist first and built in steps: nine, ten and, in one Sonnet run, five for twelve rows. Held-out case, finishing a port whose checklist wrongly said ported: every run found the missing behavior with either text. The version check went from 0 of 6 to 8 of 8 across the three wordings, and rows now separate behavior from unchecked look, but every run still made its fixes in one edit. Two clauses added after review, stopping short of real effects and fixing mismatches nobody chose, were rerun on the held-out case only, with the same result in 2 of 2; the first was then widened beyond orders, messages and deletions without another run. With only a still to work from, 6 of 6 kept the unknowns unknown before and after; that case and the live-page plan ran on the first draft. No trial had a browser, so the side-by-side comparison was planned, never carried out. The trigger now covers porting. All 111 routing cases pass on both models. A port from a neighbouring repository had gone elsewhere on Opus, and a wrongly ticked port elsewhere on both; each now arrives here."
+      ],
       "rationale": "audacioustux-owned, pristine",
       "owned": true
     },
